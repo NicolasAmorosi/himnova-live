@@ -4,7 +4,7 @@ import { MediaPanel } from "@renderer/components/ui";
 import { MediaTrackRow } from "@renderer/components/shared/media-track-row";
 import { UtilityTrackRow } from "@renderer/components/shared/utility-track-row";
 import { PlateTrackRow } from "@renderer/components/shared/plate-track-row";
-import { selectOutputMemo, selectSlideClipVolume, useProjectionStore } from "@renderer/stores/projection.store";
+import { selectOutputMemo, selectSlideClipVolume, selectVideoLoop, useProjectionStore } from "@renderer/stores/projection.store";
 import { useAudioStore } from "@renderer/stores/audio.store";
 import { useLiveHeading } from "@renderer/lib/hooks/use-live";
 import {
@@ -51,6 +51,8 @@ export function LiveMediaPanel() {
   const slideClipVolume = useProjectionStore(selectSlideClipVolume);
   const slideVideoPaused = useProjectionStore((s) => s.slideVideoPaused);
   const videoPaused = useProjectionStore((s) => s.videoPaused);
+  const loop = useProjectionStore(selectVideoLoop);
+  const toggleLoop = useProjectionStore((s) => s.toggleVideoLoop);
   const videoVolume = useProjectionStore((s) => s.videoVolume);
   // The whole record, not a per-target selector: the number of rows below is
   // dynamic (0..N audio tracks), so there is no fixed set of hooks to call
@@ -87,11 +89,13 @@ export function LiveMediaPanel() {
         key="video"
         kind="video"
         label={heading ?? ""}
+        looping={loop}
         offAir
         onDelete={clearBaseContent}
         onRestart={() => restartMedia({ kind: "video" })}
         onSeek={(seconds) => seekMedia({ kind: "video" }, seconds)}
         onTogglePause={toggleVideoPause}
+        onToggleLoop={toggleLoop}
         onVolumeChange={(volume) => setMediaVolume({ kind: "video" }, volume)}
         paused={videoPaused}
         volume={videoVolume}

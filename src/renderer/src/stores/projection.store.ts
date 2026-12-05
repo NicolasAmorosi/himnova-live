@@ -143,6 +143,7 @@ export type ProjectionStoreState = {
   transitionDurationMs: number;
   /** `projection.videoEnd`, mirrored by `App.tsx` like the transition. */
   videoEnd: VideoEndAction;
+  videoLoopOverride: boolean | null;
   /** The LIVE master in effect (`liveMasterVolume`: the LIVE strip's fader, 100 % with the strips off), mirrored by
    *  `App.tsx` like the transition. `selectOutput` multiplies it into each live video's level (`busVolume`), so the
    *  projector and the media engine get the level they play at as state; the audio tracks get it in
@@ -292,6 +293,7 @@ export type ProjectionStoreState = {
   beginScene: () => void;
   setTransitionSettings: (style: TransitionStyle, durationMs: number) => void;
   setVideoEnd: (videoEnd: VideoEndAction) => void;
+  toggleVideoLoop: () => void;
   setLiveMasterVolume: (volume: number) => void;
   setLiveMeters: (on: boolean) => void;
   setLiveAudioOut: (audioOut: AudioOut) => void;
@@ -440,6 +442,7 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     transitionStyle: "crossfade",
     transitionDurationMs: 300,
     videoEnd: "logo",
+    videoLoopOverride: null,
     liveMasterVolume: 1,
     liveMeters: false,
     liveAudioOut: DEFAULT_AUDIO_OUT,
@@ -453,6 +456,7 @@ export const useProjectionStore = create<ProjectionStoreState>()(
         const next = {
           base,
           videoPaused: false,
+          videoLoopOverride: null,
           videoVolume: defaultMediaVolume(),
           slideEntry: null,
           slideEntryMs: 0,
@@ -696,6 +700,8 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     setTransitionSettings: (transitionStyle, transitionDurationMs) =>
       set({ transitionStyle, transitionDurationMs }),
     setVideoEnd: (videoEnd) => set({ videoEnd }),
+    toggleVideoLoop: () =>
+      set((state) => state.base?.kind === "video" ? { videoLoopOverride: !selectVideoLoop(state) } : state),
     setLiveMasterVolume: (liveMasterVolume) => set({ liveMasterVolume }),
     setLiveMeters: (liveMeters) => set({ liveMeters }),
     setLiveAudioOut: (liveAudioOut) =>
@@ -782,7 +788,7 @@ function selectVideoUnderlay(state: ProjectionStoreState): VideoUnderlay {
     paused: state.videoPaused,
     startAtSeconds: state.base.startAtSeconds,
     volume: busVolume(state.videoVolume, state.liveMasterVolume),
-    loop: state.videoEnd === "loop",
+    loop: selectVideoLoop(state),
   };
 }
 
@@ -1004,13 +1010,17 @@ type OutputInputs = readonly [
   ProjectionStoreState["livePlates"],
 ];
 
+export function selectVideoLoop(state: ProjectionStoreState): boolean {
+  return state.videoLoopOverride ?? state.videoEnd === "loop";
+}
+
 function outputInputs(state: ProjectionStoreState): OutputInputs {
   return [
     state.base,
     state.overlay,
     state.logoUrl,
     state.logoScene,
-    state.videoEnd === "loop",
+    selectVideoLoop(state),
     state.videoPaused,
     state.videoVolume,
     state.base?.kind === "video" || liveSlideClip(state) !== null ? state.liveMasterVolume : null,

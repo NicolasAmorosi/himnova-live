@@ -31,7 +31,7 @@ import { getCachedMediaAsset } from "@renderer/lib/hooks/use-media-asset";
 import type { AssetKind } from "@shared/constants";
 import { assetUrl } from "@shared/urls";
 import { prepareSong } from "@renderer/lib/actions/songs";
-import { songBackgroundVideo } from "@renderer/lib/song-output";
+import { mediaSongBackground, songBackgroundVideo } from "@renderer/lib/song-output";
 import { jumpTo, stepSong, type SongJumpTarget } from "@shared/song-jump";
 import { counters } from "@renderer/lib/counters";
 
@@ -317,8 +317,16 @@ function goLiveWithUtilityScene(sceneId: number, scheduleIndex: number | null): 
  * and, like a deck, guarded by the live intent across that wait. Says whether
  * it went live; the caller places the on-air rail (`settleRail`).
  */
-async function goLiveWithSong(songId: number, startSlideIndex: number, intent: number): Promise<boolean> {
-  const prepared = await prepareSong(songId);
+async function goLiveWithSong(
+  songId: number,
+  startSlideIndex: number,
+  intent: number,
+  backgroundAssetId?: number,
+): Promise<boolean> {
+  const override = backgroundAssetId === undefined
+    ? null
+    : mediaSongBackground(await api.library.get(survivingAssetId(backgroundAssetId)));
+  const prepared = await prepareSong(songId, "both", override);
   if (!prepared || prepared.resolved.slides.length === 0 || !isCurrentLiveIntent(intent)) return false;
   useAudioStore.getState().setDeckTrack(null);
   useBibleStore.getState().setCurrentVerseIndex(null);
@@ -333,6 +341,7 @@ async function goLiveWithSong(songId: number, startSlideIndex: number, intent: n
     lyricsHidden: false,
     enterSeq: 0,
     theme: prepared.theme,
+    ...(override ? { backgroundOverride: override } : {}),
     sizeCqw: prepared.sizeCqw,
     backgroundVideo: songBackgroundVideo(prepared.theme, null),
     // Both languages first (owner, 2026-11-05); the LIVE row switches.
@@ -494,7 +503,7 @@ async function goLiveWithScheduleItem(
       return goLiveWithUtilityScene(item.utilitySceneId, index) ? "base" : "failed";
     }
     case "song": {
-      const live = await goLiveWithSong(item.songId, startSlideIndex, intent);
+      const live = await goLiveWithSong(item.songId, startSlideIndex, intent, item.backgroundAssetId);
       if (live) settleRail();
       return live ? "base" : "failed";
     }
@@ -609,7 +618,10 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
   }
   if (base?.kind === "song") {
     const song = target.kind === "song" ? target.songId : item?.kind === "song" ? item.songId : null;
-    return song === base.songId;
+    const background = item?.kind === "song" ? item.backgroundAssetId : undefined;
+    const onAir = base.backgroundOverride?.assetId;
+    return song === base.songId &&
+      (background === undefined ? onAir === undefined : onAir !== undefined && survivingAssetId(background) === survivingAssetId(onAir));
   }
   // An image sent again faded into itself: the same file in a later row, or picked again from the library. One
   // that failed to load is sent again, the operator's retry, as a failed video is.

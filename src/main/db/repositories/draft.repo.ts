@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import type { SQLiteColumn } from "drizzle-orm/sqlite-core";
 import type { Db } from "../client";
 import {
@@ -199,8 +199,26 @@ export class DraftRepo {
       if (item.kind === "song") return liveSongs.has(item.songId);
       return true;
     });
-    return withLiveBibleIds(this.db, alive);
+    return withLiveSongBackgrounds(this.db, withLiveBibleIds(this.db, alive));
   }
+}
+
+/** A removed or invalid background never removes the song using it. */
+export function withLiveSongBackgrounds(db: Db, items: ProgramItemUpsert[]): ProgramItemUpsert[] {
+  const ids = [...new Set(items.flatMap((item) =>
+    item.kind === "song" && Number.isSafeInteger(item.backgroundAssetId) ? [item.backgroundAssetId!] : [],
+  ))];
+  const available = new Set(ids.length === 0 ? [] : db
+    .select({ id: mediaAssets.id })
+    .from(mediaAssets)
+    .where(and(inArray(mediaAssets.id, ids), inArray(mediaAssets.kind, ["image", "video"])))
+    .all()
+    .map(({ id }) => id));
+  return items.map((item) => {
+    if (item.kind !== "song" || item.backgroundAssetId === undefined || available.has(item.backgroundAssetId)) return item;
+    const { backgroundAssetId: _, ...song } = item;
+    return song;
+  });
 }
 
 /** Which of `ids` still have a row, as a set. `inArray` with an empty list

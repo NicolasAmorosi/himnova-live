@@ -6,6 +6,8 @@ import { ASSET_EXTENSIONS, ASSET_KINDS, type AssetKind } from "@shared/constants
  *  (dropped on another row to reorder). Kept distinct so a single `onDrop`
  *  can tell them apart. */
 export const MEDIA_ASSET_MIME = "application/x-worship-media-asset";
+/** Chromium exposes drag types before the drop, but keeps their data private. */
+export const SONG_BACKGROUND_MIME = "application/x-worship-song-background";
 export const BIBLE_VERSE_MIME = "application/x-worship-bible-verse";
 export const SCHEDULE_INDEX_MIME = "application/x-worship-schedule-index";
 /** A row of the saved-programs list, dropped on another row to reorder the
@@ -66,6 +68,7 @@ export type DraggedVerse = {
 export function setMediaAssetDrag(e: DragEvent, payload: DraggedAsset): void {
   e.dataTransfer.effectAllowed = "copy";
   e.dataTransfer.setData(MEDIA_ASSET_MIME, JSON.stringify(payload));
+  if (payload.kind === "image" || payload.kind === "video") e.dataTransfer.setData(SONG_BACKGROUND_MIME, "1");
 }
 
 export function readMediaAssetDrag(e: DragEvent): DraggedAsset | null {

@@ -1,6 +1,6 @@
 import type { BrowserWindow, WebContents } from "electron";
-import { engineAssetIdOfUrl, engineClipOfUrl, linkedAudioAssetIdOfUrl, liveEngineFrameKey, previewEngineFrameKey } from "@shared/urls";
-import type { MediaCommand, MediaTarget, PreviewEngineVideo } from "@shared/types/projection";
+import { engineAssetIdOfUrl, engineClipOfUrl, linkedAudioAssetIdOfUrl, liveEngineFrameKey, previewEngineFrameKey, previewSongFrameKey } from "@shared/urls";
+import type { MediaCommand, MediaTarget, PreviewEngineVideo, PreviewSongSurface } from "@shared/types/projection";
 import { getMediaRepo, getSlidesRepo } from "../services/repos";
 import { broadcast, controlWindows } from "../services/broadcast";
 import { projectionState } from "../services/projection-state";
@@ -59,6 +59,7 @@ const videos: Record<VideoTarget, Session | null> = { video: null, slideVideo: n
 /** By `trackId`. Audio has no picture, so no window is shown its frames. */
 const audio = new Map<string, Session>();
 let preview: Session | null = null;
+const previewSongs = new Map<PreviewSongSurface, Session>();
 /** Where each bus sounds (mpv's `audio-device` names, `EngineDevice.name`): null is the system's default, and then
  *  nothing is sent, as before there was a choice. */
 const devices: { live: string | null; preview: string | null } = { live: null, preview: null };
@@ -354,6 +355,32 @@ export function stopPreviewEngine(): void {
   previewAsked = null;
   preview?.engine?.quit();
   preview = null;
+  for (const session of previewSongs.values()) session.engine?.quit();
+  previewSongs.clear();
+}
+
+/** A silent song background has no transport or audio route to preview or transfer to Live. */
+export function setPreviewSongVideo(
+  surface: PreviewSongSurface,
+  video: { url: string; epoch: number } | null,
+  contents: WebContents,
+): void {
+  const previous = previewSongs.get(surface);
+  if (previous && keepsSession(previous, video)) return;
+  previous?.engine?.quit();
+  previewSongs.delete(surface);
+  if (!video) return;
+  const session: Session = { ...video, engine: null, paused: false, volume: 0, loop: true };
+  previewSongs.set(surface, session);
+  start(session, { startAtSeconds: 0, audio: false, device: null }, previewSongFrameKey(surface, video.epoch), {
+    error: (error) => {
+      if (previewSongs.get(surface) !== session) return;
+      if (!fellBackToChromium(session.url, error)) {
+        broadcast("preview-song-video-error", { surface, epoch: session.epoch });
+      }
+    },
+  });
+  session.engine?.show(contents);
 }
 
 export function setPreviewVideo(video: PreviewEngineVideo | null, contents: WebContents): void {
@@ -364,12 +391,12 @@ export function setPreviewVideo(video: PreviewEngineVideo | null, contents: WebC
   }
   if (!video) return;
   if (preview) {
-    applyToSession(preview, { paused: video.paused, volume: video.volume });
+    applyToSession(preview, video);
     return;
   }
   // Audio decoded at PREVIEW's own volume, 0 to start (owner, 2026-11-05: «todo
   // como en vivo pero con el volumen a 0; si le suben el volumen se escucha»).
-  const session: Session = { engine: null, url: video.url, epoch: 0, paused: video.paused, volume: video.volume, loop: false };
+  const session: Session = { engine: null, url: video.url, epoch: 0, paused: video.paused, volume: video.volume, loop: video.loop };
   preview = session;
   start(session, { startAtSeconds: video.startAtSeconds, audio: true, device: devices.preview }, video.picture ? previewEngineFrameKey(video.url) : "", {
     status: (status) => {
@@ -432,4 +459,7 @@ export function redrawEngineFrame(key: string, sender: WebContents): void {
     else if (session.hold.waiting.delete(sender.id) && !session.hold.waiting.size) releaseHold(session);
   }
   if (preview && key === previewEngineFrameKey(preview.url)) preview.engine?.redraw();
+  for (const [surface, session] of previewSongs) {
+    if (key === previewSongFrameKey(surface, session.epoch)) session.engine?.redraw();
+  }
 }

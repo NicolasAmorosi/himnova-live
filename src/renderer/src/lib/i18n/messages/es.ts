@@ -18,6 +18,8 @@ const es = {
     closeDisplay: "Cerrar pantalla",
   },
   schedule: {
+    removeBackground: "Quitar el fondo asignado",
+    removeBackgroundNamed: "Quitar el fondo asignado: {name}",
     title: "Programa",
     empty: "Programa vacío",
     emptyHint: "Agregá elementos o arrastrá archivos",
@@ -767,6 +769,9 @@ const es = {
     cancel: "Cancelar",
   },
   media: {
+    loopVideo: "Repetir video",
+    loopOn: "Repetición activada",
+    loopOff: "Repetición desactivada",
     takeDown: "Ocultar",
     play: "Reproducir",
     pause: "Pausar",

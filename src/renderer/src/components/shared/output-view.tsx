@@ -34,7 +34,7 @@ import {
 } from "@renderer/lib/transition";
 import { loadSlideModel } from "@renderer/lib/slide-models";
 import { api } from "@renderer/lib/api";
-import { isEngineUrl, liveEngineFrameKey, previewEngineFrameKey } from "@shared/urls";
+import { isEngineUrl, liveEngineFrameKey, previewEngineFrameKey, previewSongFrameKey } from "@shared/urls";
 import { ModelSlide } from "./slide-view/ModelSlide";
 import { BibleScene } from "./bible-scene";
 import { LogoScene } from "./logo-scene";
@@ -658,11 +658,13 @@ function SlideVideoLayer({
  */
 function SongVideoLayer({
   covered,
+  frameKey,
   onError,
   paced,
   songVideo,
 }: {
   covered: boolean;
+  frameKey: string;
   onError: (code: number | null) => void;
   paced: boolean;
   songVideo: SongVideo;
@@ -690,7 +692,7 @@ function SongVideoLayer({
       {isEngineUrl(songVideo.url) ? (
         <EngineVideo
           className="absolute inset-0 size-full"
-          frameKey={liveEngineFrameKey("songVideo", songVideo.epoch)}
+          frameKey={frameKey}
           paced={paced}
           style={fit}
         />
@@ -1060,6 +1062,8 @@ type OutputViewProps = {
    *  the projector (`EngineVideo`), not as they land. Drawn on arrival, a 30 fps video alternated 17 and 50 ms there
    *  (2026-11-15 audit, A32). Always so in `mode === "live"`. */
   pacedVideo?: boolean | undefined;
+  /** Selects the engine frames for a Preview or theme editor song background. */
+  previewSongSurface?: import("@shared/types/projection").PreviewSongSurface;
   /** Urls the *projector* reported as failed. What makes the LIVE monitor's
    *  notice describe the projector rather than its own second, independently
    *  decoding copy of the same file — the monitor may well be able to play
@@ -1204,6 +1208,7 @@ export function OutputView({
   onMediaError,
   output,
   pacedVideo = false,
+  previewSongSurface,
   reportedErrorUrls,
   slideVideoRef,
   slideVideoStatus,
@@ -1627,9 +1632,9 @@ export function OutputView({
       : liveEngineFrameKey("video", output.videoUnderlay.epoch)
     : "";
 
-  /** The song's video background plays here — not in PREVIEW, which never
-   *  starts a video on its own, nor where the still stands in, nor once it
-   *  failed: then each song layer paints its still instead. A song leaving
+  /** The song's video background plays on the projector and in its own
+   *  previews. Still-only surfaces and failed sources use the poster.
+   *  A song leaving
    *  for anything else keeps it, paused, under its fade until its layer goes:
    *  the push's output has none, and dropping it there turned the leaving song
    *  black with its still before it faded (2026-11-15 audit, A13). Borrowed,
@@ -1638,9 +1643,9 @@ export function OutputView({
   const borrowed = !output.songVideo;
   const songVideo = output.songVideo ?? layers[0]?.output.songVideo ?? null;
   const songVideoMounted =
-    songVideo !== null && videoMounted && mode !== "preview" && !hasFailed(songVideo.url);
+    songVideo !== null && videoMounted && (mode !== "preview" || previewSongSurface !== undefined) && !hasFailed(songVideo.url);
   const videoBehind = (layer: Layer) =>
-    songVideoMounted && layer.output.kind === "song" && (!borrowed || layer === layers[0]);
+    songVideoMounted && layer.output.kind === "song" && layer.output.songVideo?.epoch === songVideo.epoch;
 
   const incoming = layers[1];
   // A song over its video is see-through: what it replaces fades out instead
@@ -1662,6 +1667,9 @@ export function OutputView({
       {songVideo && songVideoMounted ? (
         <SongVideoLayer
           covered={output.kind !== "song" || borrowed}
+          frameKey={previewSongSurface
+            ? previewSongFrameKey(previewSongSurface, songVideo.epoch)
+            : liveEngineFrameKey("songVideo", songVideo.epoch)}
           key={songVideo.epoch}
           onError={handleSongVideoError}
           paced={paced}

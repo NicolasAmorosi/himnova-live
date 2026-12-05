@@ -1,5 +1,7 @@
 import { useEffect, useRef, type DragEvent } from "react";
-import { Icon, ListRow } from "@renderer/components/ui";
+import { Icon, IconButton, ListRow, Tooltip } from "@renderer/components/ui";
+import { useT } from "@renderer/lib/i18n/i18n-provider";
+import { useMediaAsset } from "@renderer/lib/hooks/use-media-asset";
 import { useItemLabel, useItemPath } from "@renderer/lib/hooks/use-program-item-display";
 import { useAudioStore } from "@renderer/stores/audio.store";
 import { survivingAssetId } from "@renderer/stores/program.store";
@@ -15,6 +17,7 @@ type ScheduleRowProps = {
    *  — where its first slide lives. */
   deckStatus?: DeckStatusSummary | undefined;
   dragOver: boolean;
+  backgroundDrop: boolean;
   index: number;
   item: ProgramItemDTO;
   /** Stage one: preview only. */
@@ -22,6 +25,7 @@ type ScheduleRowProps = {
   /** Stage two: straight to the projector. */
   onDoubleClick: () => void;
   onDragStart: (e: DragEvent<HTMLLIElement>) => void;
+  onRemoveBackground: () => void;
   selected: boolean;
 };
 
@@ -29,13 +33,18 @@ export function ScheduleRow({
   active,
   deckStatus,
   dragOver,
+  backgroundDrop,
   index,
   item,
   onClick,
   onDoubleClick,
   onDragStart,
+  onRemoveBackground,
   selected,
 }: ScheduleRowProps) {
+  const t = useT();
+  const backgroundId = item.kind === "song" ? item.backgroundAssetId : undefined;
+  const background = useMediaAsset(backgroundId ?? null);
   const label = useItemLabel(item);
   // Where the file is (owner, 2026-11-21): two «558» from two hymnals, or a copy on another drive, told apart.
   const path = useItemPath(item);
@@ -68,7 +77,7 @@ export function ScheduleRow({
       dropBefore={dragOver}
       grip
       index={index + 1}
-      className="py-1"
+      className={backgroundDrop ? "py-1 bg-active ring-1 ring-inset ring-accent" : "py-1"}
       leading={<ProgramItemThumb deckStatus={deckStatus} item={item} />}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
@@ -76,7 +85,24 @@ export function ScheduleRow({
       ref={ref}
       selected={selected}
       trailing={
-        sounding ? (
+        backgroundId !== undefined ? (
+          <Tooltip content={background
+            ? t("schedule.removeBackgroundNamed", { name: background.name })
+            : t("schedule.removeBackground")}>
+            <IconButton
+              aria-label={t("schedule.removeBackground")}
+              onClick={(event) => {
+                event.stopPropagation();
+                onRemoveBackground();
+              }}
+              size="xs"
+              variant="ghost"
+            >
+              <Icon className="text-accent-ink" name={background?.kind === "video" ? "video" : "image"} />
+              <Icon name="close" />
+            </IconButton>
+          </Tooltip>
+        ) : sounding ? (
           <Icon className="size-3.5 text-badge-audio-ink motion-safe:animate-pulse" name="audio" />
         ) : item.kind === "plate" ? (
           // A plate never claims the on-air rail either — the content row

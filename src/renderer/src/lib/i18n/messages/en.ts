@@ -17,6 +17,8 @@ const en: Messages = {
     closeDisplay: "Close projector",
   },
   schedule: {
+    removeBackground: "Remove background override",
+    removeBackgroundNamed: "Remove background override: {name}",
     title: "Schedule",
     empty: "Empty schedule",
     emptyHint: "Add items or drag files here",
@@ -762,6 +764,9 @@ const en: Messages = {
     cancel: "Cancel",
   },
   media: {
+    loopVideo: "Loop video",
+    loopOn: "Loop is on",
+    loopOff: "Loop is off",
     takeDown: "Hide",
     play: "Play",
     pause: "Pause",

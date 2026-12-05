@@ -28,6 +28,8 @@ export function PreviewMediaBar({ asset }: PreviewMediaBarProps) {
   const positionSeconds = usePreviewStore((s) => s.positionSeconds);
   const previewDuration = usePreviewStore((s) => s.durationSeconds);
   const playing = usePreviewStore((s) => s.playing);
+  const loop = usePreviewStore((s) => s.loop);
+  const toggleLoop = usePreviewStore((s) => s.toggleLoop);
   const volume = usePreviewStore((s) => s.volume);
   const setVolume = usePreviewStore((s) => s.setVolume);
   const isVideo = asset.kind === "video";
@@ -46,10 +48,12 @@ export function PreviewMediaBar({ asset }: PreviewMediaBarProps) {
         error={soundFailed ? t("media.loadError") : undefined}
         kind={isVideo ? "video" : "audio"}
         label={asset.name}
+        looping={loop}
         onDelete={clearPreview}
         onRestart={duration ? () => seekPreview(0) : undefined}
         onSeek={duration ? seekPreview : undefined}
         onTogglePause={togglePreviewPlayback}
+        onToggleLoop={isVideo ? toggleLoop : undefined}
         // Like EN VIVO's row, at PREVIEW's own level: 0 with every new item
         // unless PREVIEW has an output of its own, heard only once raised.
         onVolumeChange={setVolume}

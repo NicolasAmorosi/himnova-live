@@ -11,6 +11,7 @@ import type { DeckStatusSummary } from "@shared/types/deck";
 import { api } from "@renderer/lib/api";
 import {
   SCHEDULE_INDEX_MIME,
+  SONG_BACKGROUND_MIME,
   hideDragGhost,
   readBibleVerseDrag,
   readMediaAssetDrag,
@@ -45,9 +46,10 @@ export function SchedulePanel() {
   const moveUp = useProgramStore((s) => s.moveUp);
   const reorder = useProgramStore((s) => s.reorder);
   const addItem = useProgramStore((s) => s.addItem);
+  const setSongBackground = useProgramStore((s) => s.setSongBackground);
   const dirty = useProgramStore((s) => s.dirty);
   const refreshLibrary = useLibraryStore((s) => s.refresh);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [dragTarget, setDragTarget] = useState<{ index: number; background: boolean } | null>(null);
 
   // Where each deck's first slide lives, for the rows' thumbnails: one
   // `deck:statuses` round-trip for the whole schedule, asked again when a deck
@@ -128,17 +130,26 @@ export function SchedulePanel() {
     }
   }
 
-  function dropTargetIndex(e: DragEvent<HTMLDivElement>): number {
+  function dropTarget(e: DragEvent<HTMLDivElement>, canAssignBackground: boolean) {
     const li = (e.target as HTMLElement).closest<HTMLElement>("li[data-index]");
-    return li ? Number(li.dataset.index) : items.length;
+    if (!li) return { index: items.length, background: false };
+    const index = Number(li.dataset.index);
+    if (!canAssignBackground || items[index]?.kind !== "song") return { index, background: false };
+    const { top, height } = li.getBoundingClientRect();
+    const offset = e.clientY - top;
+    // The edges still insert a standalone media row.
+    const edge = Math.min(8, height / 4);
+    if (offset < edge) return { index, background: false };
+    if (offset > height - edge) return { index: index + 1, background: false };
+    return { index, background: true };
   }
 
   function handleDragOver(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     // `dragover` fires continuously while the pointer moves — dozens of times
     // a second — and only a change of target row is worth anything.
-    const next = dropTargetIndex(e);
-    setDragOverIndex((current) => (current === next ? current : next));
+    const next = dropTarget(e, e.dataTransfer.types.includes(SONG_BACKGROUND_MIME));
+    setDragTarget((current) => current?.index === next.index && current.background === next.background ? current : next);
   }
 
   function handleDragLeave(e: DragEvent<HTMLDivElement>) {
@@ -147,7 +158,7 @@ export function SchedulePanel() {
     // made the drop indicator blink off and on all the way down the list.
     const leavingTo = e.relatedTarget as Node | null;
     if (leavingTo && e.currentTarget.contains(leavingTo)) return;
-    setDragOverIndex(null);
+    setDragTarget(null);
   }
 
   async function handleDrop(e: DragEvent<HTMLDivElement>) {
@@ -159,14 +170,23 @@ export function SchedulePanel() {
     const draggedPlate = readOverlayPlateDrag(e);
     const draggedSong = readSongDrag(e);
     const osFiles = readOsFilesDrag(e);
-    const targetIndex = dropTargetIndex(e);
-    setDragOverIndex(null);
+    const { index: targetIndex, background } = dropTarget(
+      e,
+      draggedAsset?.kind === "image" || draggedAsset?.kind === "video",
+    );
+    setDragTarget(null);
 
     if (reorderFrom !== "") {
       reorder(Number(reorderFrom), targetIndex);
       return;
     }
     if (draggedAsset) {
+      const row = items[targetIndex];
+      if (background && row?.kind === "song") {
+        setSongBackground(row.id, draggedAsset.assetId);
+        if (selectedIndex !== targetIndex) previewScheduleItem(targetIndex);
+        return;
+      }
       addAssetItem(draggedAsset.assetId, draggedAsset.kind, targetIndex);
       return;
     }
@@ -240,7 +260,8 @@ export function SchedulePanel() {
                 <ScheduleRow
                   active={activeIndex === index}
                   deckStatus={item.kind === "ppt" ? deckStatuses[item.mediaAssetId] : undefined}
-                  dragOver={dragOverIndex === index}
+                  dragOver={dragTarget?.index === index && !dragTarget.background}
+                  backgroundDrop={dragTarget?.index === index && dragTarget.background}
                   index={index}
                   item={item}
                   key={item.id}
@@ -257,9 +278,13 @@ export function SchedulePanel() {
                     // translucent ghost trailing sideways is pure noise.
                     hideDragGhost(e);
                   }}
+                  onRemoveBackground={() => setSongBackground(item.id, null)}
                   selected={selectedIndex === index}
                 />
               ))}
+              {dragTarget?.index === items.length ? (
+                <li aria-hidden className="h-0.5 rounded-full bg-accent" />
+              ) : null}
             </ul>
           )}
         </PanelBody>

@@ -14,10 +14,10 @@ import { platePreviewOutput } from "@renderer/lib/plate-output";
 import { useLiveVideoPoster } from "@renderer/lib/hooks/use-live-video-poster";
 import { findPlate, useOverlayStore } from "@renderer/stores/overlay.store";
 import { findSong, resolveSong, themeForSong, useSongStore } from "@renderer/stores/song.store";
-import { footerAt, slideLines, slideTranslation, songOutputFor } from "@renderer/lib/song-output";
+import { footerAt, mediaSongBackground, slideLines, slideTranslation, songOutputFor } from "@renderer/lib/song-output";
 import { useSongFit } from "@renderer/lib/song-fit";
 import { useSettingsStore } from "@renderer/stores/settings.store";
-import type { ResolvedSong, Song, SongTheme } from "@shared/types/song";
+import type { ResolvedSong, Song, SongMediaBackground, SongTheme } from "@shared/types/song";
 import { assetUrl } from "@shared/urls";
 import type { MediaAsset } from "@shared/types/media";
 import type { UtilityScene } from "@shared/types/utility";
@@ -107,10 +107,11 @@ export function usePreviewContent(): PreviewContent | null {
   const themes = useSongStore((s) => s.themes);
   const defaultThemeId = useSettingsStore((s) => s.settings["songs.defaultThemeId"]);
   const license = useSettingsStore((s) => s.settings["songs.ccliLicense"]);
-  const songContent = (id: number): PreviewContent | null => {
+  const songContent = (id: number, override?: SongMediaBackground | null): PreviewContent | null => {
     const song = findSong(songs, id);
     if (!song) return null;
-    const theme = themeForSong(song, themes, defaultThemeId);
+    const savedTheme = themeForSong(song, themes, defaultThemeId);
+    const theme = override ? { ...savedTheme, background: override } : savedTheme;
     return { kind: "song", song, resolved: resolveSong(song, theme, license), theme };
   };
 
@@ -121,6 +122,7 @@ export function usePreviewContent(): PreviewContent | null {
   // Both lookups are unconditional: hooks can't be called behind a branch, and
   // useMediaAsset(null) is a no-op.
   const scheduleAsset = useMediaAsset(scheduleAssetId);
+  const scheduleBackground = useMediaAsset(scheduleItem?.kind === "song" ? scheduleItem.backgroundAssetId ?? null : null);
   const directAsset = useMediaAsset(target?.kind === "asset" ? target.assetId : null);
   const scheduleParallel = useScheduleItemParallel(scheduleItem?.kind === "bible" ? scheduleItem : null);
 
@@ -206,7 +208,7 @@ export function usePreviewContent(): PreviewContent | null {
       return plate ? { kind: "plate", plate } : null;
     }
     case "song":
-      return songContent(scheduleItem.songId);
+      return songContent(scheduleItem.songId, mediaSongBackground(scheduleBackground));
   }
 }
 
@@ -232,6 +234,7 @@ export function usePreviewOutput(content: PreviewContent | null): ProjectionOutp
 function usePreviewOutputWithoutPlates(content: PreviewContent | null): ProjectionOutput | null {
   const slideIndex = usePreviewStore((s) => s.slideIndex);
   const playing = usePreviewStore((s) => s.playing);
+  const loop = usePreviewStore((s) => s.loop);
   const volume = usePreviewStore((s) => s.volume);
   const run = useUtilityStore((s) => s.run);
   const liveBase = useProjectionStore((s) => s.base);
@@ -311,8 +314,7 @@ function usePreviewOutputWithoutPlates(content: PreviewContent | null): Projecti
         // because `PreviewMonitor` passes `audible`; every other view of this
         // output stays muted.
         const url = playableUrl ?? assetUrl(content.asset.id);
-        // PREVIEW plays a video once: what happens at its end is the projector's.
-        const underlay = { url, epoch: 0, paused: !playing, startAtSeconds: 0, volume, loop: false };
+        const underlay = { url, epoch: 0, paused: !playing, startAtSeconds: 0, volume, loop };
         return {
           kind: "video",
           url: underlay.url,

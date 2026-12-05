@@ -22,6 +22,7 @@ import type {
   MediaCommand,
   MediaStatus,
   PreviewEngineVideo,
+  PreviewSongSurface,
   PreviewVideoStatus,
   ProjectionMediaError,
   ProjectionOutput,
@@ -131,6 +132,7 @@ export type IpcContract = {
    *  when it shows anything else. Declarative: main loads a new url, and only
    *  pauses or resumes the same one. */
   "preview:setVideo": { req: PreviewEngineVideo | null; res: void };
+  "preview:setSongVideo": { req: { surface: PreviewSongSurface; video: { url: string; epoch: number } | null }; res: void };
   "preview:seekVideo": { req: { seconds: number }; res: void };
 
   /** The media engine's name for each of these Chromium outputs (`matchEngineDevice`, `EngineOutputNames`). */
@@ -528,6 +530,7 @@ export type IpcEvents = {
   /** The PREVIEW monitor's engine (`preview:setVideo`), ~4/s. */
   "preview-video-status": PreviewVideoStatus;
   "preview-video-error": { url: string };
+  "preview-song-video-error": { surface: PreviewSongSurface; epoch: number };
   /** An engine session could not open the output it was told (`device`, mpv's name) or lost it (`ok: false`), or
    *  has it again: the control window then routes that bus to the default whole (`effects/audio-route.ts`). */
   "audio-out": { device: string; ok: boolean };

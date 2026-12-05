@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Button, IconButton, Icon, MediaScrubber, VolumeControl, type IconName } from "@renderer/components/ui";
+import { Button, IconButton, Icon, MediaScrubber, Tooltip, VolumeControl, type IconName } from "@renderer/components/ui";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { cn, formatClock } from "@renderer/lib/utils";
 import { useSettingsStore } from "@renderer/stores/settings.store";
@@ -52,6 +52,8 @@ type MediaTrackRowProps = {
   /** Present only for a row that actually controls playback (the live panel).
    *  Absent in the preview bar, which only picks a start point. */
   onTogglePause?: (() => void) | undefined;
+  onToggleLoop?: (() => void) | undefined;
+  looping?: boolean | undefined;
   /** Accessible names for that button. A timer is never «played»: it is
    *  started, paused and resumed, and which of the two words a stopped one
    *  deserves is the caller's to know (see `UtilityTrackRow`). */
@@ -175,6 +177,8 @@ export function MediaTrackRow({
   onStop,
   onTakeDown,
   onTogglePause,
+  onToggleLoop,
+  looping = false,
   pauseLabel,
   playLabel,
   paused = false,
@@ -258,6 +262,21 @@ export function MediaTrackRow({
           <IconButton aria-label={t("media.restart")} onClick={onRestart} size="sm" variant="ghost">
             <Icon name="restart" />
           </IconButton>
+        ) : null}
+
+        {onToggleLoop ? (
+          <Tooltip content={t(looping ? "media.loopOn" : "media.loopOff")}>
+            <IconButton
+              aria-label={t("media.loopVideo")}
+              aria-pressed={looping}
+              onClick={onToggleLoop}
+              size="sm"
+              toggled={looping}
+              variant="ghost"
+            >
+              <Icon name="loop" />
+            </IconButton>
+          </Tooltip>
         ) : null}
 
         {onVolumeChange && volume !== undefined && !strips ? (

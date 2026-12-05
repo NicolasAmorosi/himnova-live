@@ -11,6 +11,7 @@ import type {
   ResolvedSong,
   Song,
   SongLanguage,
+  SongMediaBackground,
   SongSortOrder,
   SongTheme,
   SongThemeRow,
@@ -44,11 +45,13 @@ export async function loadSongs(): Promise<void> {
 export async function prepareSong(
   songId: number,
   language: SongLanguage = "both",
+  backgroundOverride?: SongMediaBackground | null,
 ): Promise<{ resolved: ResolvedSong; theme: SongTheme; sizeCqw: number } | null> {
   const { songs, themes } = useSongStore.getState();
   const song = findSong(songs, songId);
   if (!song) return null;
-  const theme = themeForSong(song, themes);
+  const savedTheme = themeForSong(song, themes);
+  const theme = backgroundOverride ? { ...savedTheme, background: backgroundOverride } : savedTheme;
   const resolved = resolveSong(song, theme, undefined, language);
   const fit = await fitSongSize(resolved, theme, currentMeasureAspect());
   return { resolved, theme, sizeCqw: fit.sizeCqw };
@@ -81,10 +84,11 @@ export function sameSlideIn(previous: ResolvedSong, slideIndex: number, next: Re
 export async function refreshLiveSong(songId: number | null = null): Promise<void> {
   const base = useProjectionStore.getState().base;
   if (base?.kind !== "song" || (songId !== null && base.songId !== songId)) return;
-  const prepared = await prepareSong(base.songId, base.language);
+  const { sceneEpoch } = useProjectionStore.getState();
+  const prepared = await prepareSong(base.songId, base.language, base.backgroundOverride);
   // The operator may have moved on while it was measured.
   const now = useProjectionStore.getState().base;
-  if (!prepared || now?.kind !== "song" || now.songId !== base.songId) return;
+  if (!prepared || now?.kind !== "song" || useProjectionStore.getState().sceneEpoch !== sceneEpoch || now.language !== base.language) return;
   useProjectionStore
     .getState()
     .setLiveSong(
@@ -101,9 +105,10 @@ export async function refreshLiveSong(songId: number | null = null): Promise<voi
 export async function setLiveSongLanguage(language: SongLanguage): Promise<void> {
   const base = useProjectionStore.getState().base;
   if (base?.kind !== "song" || base.language === language) return;
-  const prepared = await prepareSong(base.songId, language);
+  const { sceneEpoch } = useProjectionStore.getState();
+  const prepared = await prepareSong(base.songId, language, base.backgroundOverride);
   const now = useProjectionStore.getState().base;
-  if (!prepared || now?.kind !== "song" || now.songId !== base.songId) return;
+  if (!prepared || now?.kind !== "song" || useProjectionStore.getState().sceneEpoch !== sceneEpoch) return;
   // A language can cut a section into more slides or fewer: the same slide,
   // never the same number.
   useProjectionStore

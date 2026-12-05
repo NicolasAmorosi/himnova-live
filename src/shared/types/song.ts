@@ -221,6 +221,7 @@ export const SONG_THEME_VERSION = 1;
  *  the media engine, like a live video. */
 export type SongVideoBackground = { kind: "video"; assetId: number; fit: BackgroundFit };
 export type SongBackground = SceneBackground | SongVideoBackground;
+export type SongMediaBackground = Extract<SongBackground, { kind: "image" | "video" }>;
 
 /**
  * How a song looks — every knob of the theme editor (owner: «que se puedan

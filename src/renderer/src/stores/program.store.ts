@@ -39,6 +39,7 @@ type ProgramStoreState = {
   /** `insertAt` places the item before that position; omitted (or past the end)
    *  appends — the default every non-drop caller wants. */
   addItem: (item: ProgramItemUpsert, insertAt?: number) => void;
+  setSongBackground: (rowId: number, assetId: number | null) => void;
   removeAt: (index: number) => void;
   removeByMediaAsset: (assetId: number) => void;
   /** A relocate merged row `from` into its twin `to` (`MediaRepo.relocate`). */
@@ -280,25 +281,45 @@ export const useProgramStore = create<ProgramStoreState>((set, get) => ({
    *  pointing at it must go, wherever it sits in the schedule — unlike
    *  `removeAt`, which only ever removes one row by position and (as a known,
    *  separate bug) doesn't remap `selectedIndex`/`activeIndex` either. */
+  setSongBackground: (rowId, assetId) =>
+    set((state) => {
+      const row = state.items.find((item) => item.id === rowId);
+      if (row?.kind !== "song" || (row.backgroundAssetId ?? null) === assetId) return state;
+      return {
+        items: state.items.map((item) => item === row ? withSongBackground(row, assetId) : item),
+        dirty: true,
+      };
+    }),
+
   removeByMediaAsset: (assetId) =>
-    set((state) =>
-      removeWhere(
+    set((state) => {
+      const next = removeWhere(
         state,
         (item) => (item.kind === "media" || item.kind === "ppt") && item.mediaAssetId === assetId,
-      ),
-    ),
+      );
+      if (!next.items.some((item) => item.kind === "song" && item.backgroundAssetId === assetId)) return next;
+      return {
+        ...next,
+        items: next.items.map((item) => item.kind === "song" && item.backgroundAssetId === assetId
+          ? withSongBackground(item, null)
+          : item),
+      };
+    }),
 
   // Rows stay where they are, so do both cursors: the on-air rail still names its row. `dirty` untouched: main
   // moved the saved rows in the same merge, and the draft autosave writes the new id.
   remapMediaAsset: (from, to) => {
     mergedInto.set(from, to);
     set((state) =>
-      state.items.some((item) => (item.kind === "media" || item.kind === "ppt") && item.mediaAssetId === from)
+      state.items.some((item) => item.kind === "song" ? item.backgroundAssetId === from
+        : (item.kind === "media" || item.kind === "ppt") && item.mediaAssetId === from)
         ? {
             items: state.items.map((item) =>
-              (item.kind === "media" || item.kind === "ppt") && item.mediaAssetId === from
-                ? { ...item, mediaAssetId: to }
-                : item,
+              item.kind === "song" && item.backgroundAssetId === from
+                ? withSongBackground(item, to)
+                : (item.kind === "media" || item.kind === "ppt") && item.mediaAssetId === from
+                  ? { ...item, mediaAssetId: to }
+                  : item,
             ),
           }
         : state,
@@ -396,3 +417,8 @@ export const useProgramStore = create<ProgramStoreState>((set, get) => ({
   select: (selectedIndex) => set({ selectedIndex }),
   setActive: (activeIndex) => set({ activeIndex }),
 }));
+
+function withSongBackground(row: Extract<ProgramItemDTO, { kind: "song" }>, assetId: number | null) {
+  const { backgroundAssetId: _, ...song } = row;
+  return assetId === null ? song : { ...song, backgroundAssetId: assetId };
+}

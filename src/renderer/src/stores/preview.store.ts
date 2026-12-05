@@ -54,6 +54,7 @@ type PreviewStoreState = {
    *  This never reaches `projection.store` — it's local to the control
    *  window and never crosses IPC. */
   playing: boolean;
+  loop: boolean;
   /** Reported by the real preview `<video>` element once its metadata loads;
    *  0 until then (and always 0 for audio, which still uses the detached
    *  `useMediaDuration` probe instead). */
@@ -72,6 +73,7 @@ type PreviewStoreState = {
   setTarget: (target: PreviewTarget) => void;
   setPositionSeconds: (seconds: number) => void;
   setPlaying: (playing: boolean) => void;
+  toggleLoop: () => void;
   setDurationSeconds: (seconds: number) => void;
   setVolume: (volume: number) => void;
 };
@@ -84,6 +86,7 @@ export const usePreviewStore = create<PreviewStoreState>((set) => ({
   target: null,
   positionSeconds: 0,
   playing: false,
+  loop: false,
   durationSeconds: 0,
   volume: 0,
 
@@ -93,6 +96,7 @@ export const usePreviewStore = create<PreviewStoreState>((set) => ({
       slideIndex: 1,
       positionSeconds: 0,
       playing: false,
+      loop: false,
       durationSeconds: 0,
       volume: nextVolume(s.volume),
     })),
@@ -105,11 +109,13 @@ export const usePreviewStore = create<PreviewStoreState>((set) => ({
       slideIndex: 1,
       positionSeconds: 0,
       playing: false,
+      loop: false,
       durationSeconds: 0,
       volume: nextVolume(s.volume),
     })),
   setPositionSeconds: (seconds) => set({ positionSeconds: Math.max(0, seconds) }),
   setPlaying: (playing) => set({ playing }),
+  toggleLoop: () => set((state) => ({ loop: !state.loop })),
   setDurationSeconds: (seconds) => set({ durationSeconds: Math.max(0, seconds) }),
   setVolume: (volume) => set({ volume: Math.min(1, Math.max(0, volume)) }),
 }));

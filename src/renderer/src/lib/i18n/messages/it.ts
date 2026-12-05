@@ -17,6 +17,8 @@ const it: Messages = {
     closeDisplay: "Chiudi proiezione",
   },
   schedule: {
+    removeBackground: "Rimuovi lo sfondo assegnato",
+    removeBackgroundNamed: "Rimuovi lo sfondo assegnato: {name}",
     title: "Scaletta",
     empty: "Scaletta vuota",
     emptyHint: "Aggiungi elementi o trascina qui dei file",
@@ -766,6 +768,9 @@ const it: Messages = {
     cancel: "Annulla",
   },
   media: {
+    loopVideo: "Ripeti video",
+    loopOn: "Ripetizione attiva",
+    loopOff: "Ripetizione disattivata",
     takeDown: "Nascondi",
     play: "Riproduci",
     pause: "Pausa",

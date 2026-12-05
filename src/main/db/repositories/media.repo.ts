@@ -397,7 +397,8 @@ export class MediaRepo {
       .from(mediaAssets)
       .where(
         sql`${mediaAssets.inLibrary} = 1 OR ${mediaAssets.id} IN
-              (SELECT media_asset_id FROM program_items WHERE media_asset_id IS NOT NULL)`,
+              (SELECT media_asset_id FROM program_items WHERE media_asset_id IS NOT NULL
+               UNION SELECT song_background_asset_id FROM program_items WHERE song_background_asset_id IS NOT NULL)`,
       )
       .all();
     const changedKinds = new Set<AssetKind>();
@@ -568,6 +569,7 @@ export class MediaRepo {
       if (duplicate && duplicate.id !== id) {
         for (const statement of [
           "UPDATE program_items SET media_asset_id = ? WHERE media_asset_id = ?",
+          "UPDATE program_items SET song_background_asset_id = ? WHERE song_background_asset_id = ?",
           "UPDATE overlay_plates SET image_asset_id = ? WHERE image_asset_id = ?",
           "UPDATE slide_decks SET media_asset_id = ? WHERE media_asset_id = ?",
         ]) {

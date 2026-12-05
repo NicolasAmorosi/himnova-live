@@ -1,4 +1,4 @@
-import { useProjectionStore, type ProjectionStoreState } from "@renderer/stores/projection.store";
+import { selectVideoLoop, useProjectionStore, type ProjectionStoreState } from "@renderer/stores/projection.store";
 import { DECK_AUDIO_STATUS_KEY } from "@renderer/stores/audio.store";
 import {
   clearBaseContent,
@@ -27,6 +27,7 @@ function selectFinishedLiveContent(state: ProjectionStoreState): "video" | "deck
   if (!base) return null;
 
   if (base.kind === "video") {
+    if (selectVideoLoop(state)) return null;
     const status = state.mediaStatus[VIDEO_STATUS_KEY];
     if (status?.ended && status.epoch === base.epoch) return "video";
     return null;
@@ -59,7 +60,7 @@ export function startEndOfPlaybackEffects(): () => void {
     // row offering «Pausar» over a still picture, and its first press paused
     // nothing. Paused, «Reproducir» plays it again from the top.
     const { setVideoPaused, videoEnd } = useProjectionStore.getState();
-    if (videoEnd === "hold") setVideoPaused(true);
+    if (videoEnd === "hold" || videoEnd === "loop") setVideoPaused(true);
     if (videoEnd === "logo" || videoEnd === "black") clearBaseContentUnder(videoEnd);
     // Nothing after it in the schedule (or not from the schedule): the logo.
     if (videoEnd === "next") void goLiveWithNextScheduleItem().then((moved) => moved || clearBaseContent());

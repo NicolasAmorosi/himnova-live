@@ -17,6 +17,8 @@ const pt: Messages = {
     closeDisplay: "Fechar tela",
   },
   schedule: {
+    removeBackground: "Remover fundo atribuído",
+    removeBackgroundNamed: "Remover fundo atribuído: {name}",
     title: "Roteiro",
     empty: "Roteiro vazio",
     emptyHint: "Adicione itens ou arraste arquivos",
@@ -763,6 +765,9 @@ const pt: Messages = {
     cancel: "Cancelar",
   },
   media: {
+    loopVideo: "Repetir vídeo",
+    loopOn: "Repetição ativada",
+    loopOff: "Repetição desativada",
     takeDown: "Retirar",
     play: "Reproduzir",
     pause: "Pausar",

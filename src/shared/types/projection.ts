@@ -13,7 +13,7 @@ import type { SlideTextSettings } from "./slide-model";
 import type { TimerClock, TimerFormat } from "./timer";
 import type { SlideTransition, TransitionSpec } from "./transition";
 import type { UtilityScene } from "./utility";
-import type { ResolvedSong, SongChord, SongLanguage, SongTheme } from "./song";
+import type { ResolvedSong, SongChord, SongLanguage, SongMediaBackground, SongTheme } from "./song";
 import type { SongDetour } from "../song-jump";
 import type { AudioOut } from "./audio";
 
@@ -285,6 +285,7 @@ export type ProjectionPlate = {
  * on every slide. Always silent; `epoch` is a new GO LIVE of a song.
  */
 export type SongVideo = { url: string; epoch: number; fit: BackgroundFit; posterUrl: string };
+export type PreviewSongSurface = "preview" | "theme";
 
 export type ProjectionOutput = ProjectionOutputKind & {
   videoUnderlay: VideoUnderlay;
@@ -396,7 +397,7 @@ export type MediaStatus = {
  *  `paused` and `volume` (0..1, PREVIEW's own, 0 to start — owner, 2026-11-05)
  *  are declarative, like `VideoUnderlay`'s; `startAtSeconds` only applies to a
  *  new `url`. */
-export type PreviewEngineVideo = { url: string; paused: boolean; startAtSeconds: number; volume: number; picture: boolean };
+export type PreviewEngineVideo = { url: string; paused: boolean; startAtSeconds: number; volume: number; picture: boolean; loop: boolean };
 
 /** The PREVIEW engine's `MediaStatus`. Its own event and not a `MediaTarget`,
  *  for the reason `use-preview-media-status.ts` gives: the preview's clock must
@@ -483,6 +484,8 @@ export type BaseContent =
        *  `enter`. */
       enterSeq: number;
       theme: SongTheme;
+      /** The schedule's background as it went live, retained through lyric or theme refreshes. */
+      backgroundOverride?: SongMediaBackground;
       sizeCqw: number;
       /** The theme's video, as the projector plays it (`playableAssetUrl`),
        *  resolved when the song went live and kept while it is the same file. */
