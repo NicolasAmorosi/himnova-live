@@ -206,6 +206,7 @@ export const TIMER_FORMAT_VALIDATORS: Record<keyof TimerFormat, (value: unknown)
 };
 
 export const TIMER_CONFIG_VALIDATORS: Record<keyof TimerConfig, (value: unknown) => boolean> = {
+  useCurrentBackground: (v) => v === undefined || isBoolean(v),
   durationMs: isNumberIn(TIMER_MIN_DURATION_MS, TIMER_MAX_DURATION_MS),
   targetMinuteOfDay: isIntegerIn(0, MINUTES_PER_DAY - 1),
   endMessage: isTextOrNull(SCENE_TEXT_MAX_LENGTH),
@@ -242,6 +243,7 @@ export function normalizeTimerConfig(value: unknown): TimerConfig {
   };
   if (!isRecord(value)) return fallback;
   return {
+    ...(value.useCurrentBackground === true ? { useCurrentBackground: true } : {}),
     durationMs: keepOr(
       TIMER_CONFIG_VALIDATORS.durationMs(value.durationMs),
       value.durationMs,

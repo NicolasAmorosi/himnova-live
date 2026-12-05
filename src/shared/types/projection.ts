@@ -295,6 +295,8 @@ export type ProjectionOutput = ProjectionOutputKind & {
   /** At most one per kind and one per edge (`platesCollide`), and always empty under BLACK, LOGO and "nothing
    *  live" — `selectOutput` decides, the projector only draws. */
   plates: readonly ProjectionPlate[];
+  /** A transparent timer above the scene, with an independent clock and lifetime. */
+  countdownOverlay?: { sceneId: number; timer: Extract<ProjectionOutputKind, { kind: "timer" }> };
   transition: SceneTransition;
   /** Where LIVE sounds: the projector's elements play through its `sinkId` (main's engine sessions get the same route
    *  in `audioRoute:set`). Absent, the system's default output. */

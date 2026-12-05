@@ -13,6 +13,7 @@ import { previewReachedEnd, stopPreviewPlayback } from "@renderer/lib/actions/pr
 import {
   dropSentPreview,
   followChain,
+  previewFollowingRow,
   previewedScheduleItem,
   previewJustTookItself,
 } from "@renderer/lib/actions/preview";
@@ -34,6 +35,8 @@ import { prepareSong } from "@renderer/lib/actions/songs";
 import { mediaSongBackground, songBackgroundVideo } from "@renderer/lib/song-output";
 import { jumpTo, stepSong, type SongJumpTarget } from "@shared/song-jump";
 import { counters } from "@renderer/lib/counters";
+import { isTimerOverlay } from "@shared/types/utility";
+import { initialClock, resumeClock } from "@shared/timer";
 
 /** Sends a standalone audio asset live. Unlike every other kind of content,
  *  this never touches `base`/`overlay` — audio is never what's on screen, so
@@ -279,7 +282,7 @@ async function goLiveWithMediaAsset(
 function goLiveWithUtilityScene(sceneId: number, scheduleIndex: number | null): boolean {
   const utility = useUtilityStore.getState();
   const scene = findScene(utility.scenes, sceneId);
-  if (!scene) return false;
+  if (!scene || isTimerOverlay(scene)) return false;
 
   // Already on the projector: nothing to send, only to uncover. Taking the
   // path below restarted a running countdown at its full duration — PREVIEW
@@ -418,6 +421,39 @@ async function goLiveWithPlate(plateId: number): Promise<boolean> {
   return true;
 }
 
+async function goLiveWithPreviewTimer(staged: NonNullable<ReturnType<typeof usePreviewStore.getState>["timerOverlay"]>): Promise<void> {
+  await useDisplayStore.getState().openIfNeeded();
+  const preview = usePreviewStore.getState();
+  if (preview.timerOverlay !== staged) return;
+  const { row, sceneId } = staged;
+  const utility = useUtilityStore.getState();
+  const scene = findScene(utility.scenes, sceneId);
+  if (!scene || !isTimerOverlay(scene) || (row && rowIndexOf(row) < 0)) {
+    preview.setTimerOverlay(null);
+    return;
+  }
+
+  // Like a plate, this never claims the content rail, cuts the decoder, or lifts a cover.
+  const projection = useProjectionStore.getState();
+  if (projection.timerOverlay?.scene.id === sceneId) {
+    projection.setTimerOverlayVisibility(sceneId, true);
+  } else {
+    const now = Date.now();
+    const run = utility.run?.sceneId === sceneId ? utility.run : null;
+    const clock = run?.started ? run.clock : resumeClock(run?.clock ?? initialClock(scene.tool, scene.config, now), now);
+    projection.setTimerOverlay({ scene, clock, started: true, visible: true });
+  }
+  preview.setTimerOverlay(null);
+  if (row) previewFollowingRow(row);
+}
+
+function isOverlayRow(item: ProgramItemDTO): boolean {
+  if (item.kind === "plate") return true;
+  if (item.kind !== "utility") return false;
+  const scene = findScene(useUtilityStore.getState().scenes, item.utilitySceneId);
+  return scene !== null && isTimerOverlay(scene);
+}
+
 /** The plate a preview target puts up, if it is one — straight from the
  *  Overlays list or from a `plate` row of the schedule (`item`). */
 function previewedPlateId(target: PreviewTarget, item: ProgramItemDTO | undefined): number | null {
@@ -548,7 +584,7 @@ export async function goLiveWithNextScheduleItem(): Promise<boolean> {
   const next = items.findIndex(
     (item, index) =>
       index > activeIndex &&
-      item.kind !== "plate" &&
+      !isOverlayRow(item) &&
       !(item.kind === "media" && getCachedMediaAsset(item.mediaAssetId)?.kind === "audio"),
   );
   const row = items[next];
@@ -580,7 +616,7 @@ export async function goLiveWithNextScheduleAudio(ended: LiveAudioTrack): Promis
   const playing = ended.assetId === null ? null : survivingAssetId(ended.assetId);
   const from = byId >= 0 ? byId : items.findIndex((item) => item.kind === "media" && item.mediaAssetId === playing);
   if (from < 0) return;
-  const next = items.slice(from + 1).find((item) => item.kind !== "plate");
+  const next = items.slice(from + 1).find((item) => !isOverlayRow(item));
   if (next?.kind !== "media") return;
   // Observed, never claimed — an audio is not what is on screen; CLEAR during
   // the read below still means silence.
@@ -641,8 +677,10 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
  * one there.
  */
 export async function goLive(): Promise<void> {
-  const { slideIndex, target } = usePreviewStore.getState();
-  if (!target || previewJustTookItself()) return;
+  const { slideIndex, target, timerOverlay } = usePreviewStore.getState();
+  if (previewJustTookItself()) return;
+  if (timerOverlay !== null) return goLiveWithPreviewTimer(timerOverlay);
+  if (!target) return;
   const positionSeconds = previewReachedEnd() ? 0 : usePreviewStore.getState().positionSeconds;
   // Everything PREVIEW names is pinned here, before the first `await`: the operator keeps working while the
   // projector opens (up to 5 s), and the row clicked meanwhile used to be what went out (2026-11-15 audit, A5).
@@ -764,6 +802,7 @@ async function sendPreviewed(
 export function clearLive(): void {
   claimLiveIntent();
   const store = useProjectionStore.getState();
+  store.setTimerOverlay(null);
   store.beginScene();
   store.setOverlay("none");
   store.setBase(null);

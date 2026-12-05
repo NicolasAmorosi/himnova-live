@@ -69,6 +69,10 @@ test("drag a schedule-only background, keep it through sections, and restore the
   await row.click();
   await expect.poll(() => moving(app.control, PREVIEW_MOTION)).toBe(true);
   const previewKey = (await engineCanvas(app.control, PREVIEW_MOTION))?.key;
+  await preview.getByRole("button", { name: "Letra simple" }).click();
+  await app.liveColumn().getByRole("button", { name: "Letra simple" }).click();
+  await expect(preview.locator('[data-lyric-index="1"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(app.liveColumn().locator('[data-lyric-index="1"]')).toHaveAttribute("aria-current", "true");
   await app.control.keyboard.press("ArrowRight");
   await expect(projector.getByText(CHORUS, { exact: true })).toBeVisible();
   await expect(previewStage.getByText(VERSE, { exact: true })).toBeVisible();
@@ -77,6 +81,10 @@ test("drag a schedule-only background, keep it through sections, and restore the
   await app.control.keyboard.press("ArrowDown");
   await expect(previewStage.getByText(CHORUS, { exact: true })).toBeVisible();
   await expect(projector.getByText(BRIDGE, { exact: true })).toBeVisible();
+  await expect(preview.locator('[data-lyric-index="2"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(app.liveColumn().locator('[data-lyric-index="3"]')).toHaveAttribute("aria-current", "true");
+  await preview.getByRole("button", { name: "Miniaturas" }).click();
+  await expect(previewStage.getByText(CHORUS, { exact: true })).toBeVisible();
   expect((await engineCanvas(projector, LIVE_MOTION))?.key).toBe(liveKey);
   expect((await engineCanvas(app.control, PREVIEW_MOTION))?.key).toBe(previewKey);
   await expect.poll(() => moving(projector, LIVE_MOTION)).toBe(true);

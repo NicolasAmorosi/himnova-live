@@ -1758,6 +1758,15 @@ export function OutputView({
       {/* Above every scene layer and both videos, outside all of them — see
           `PlateLayer`. */}
       <PlateLayer onImageError={handlePlateImageError} plates={output.plates} />
+      {output.countdownOverlay ? (
+        <div className="pointer-events-none absolute inset-0 z-30" data-countdown-overlay="">
+          <TimerScene
+            key={output.countdownOverlay.sceneId}
+            output={output.countdownOverlay.timer}
+            transparent
+          />
+        </div>
+      ) : null}
 
       {/* Last of all, above every layer and the video: the operator has to be
           able to read it whatever is (or isn't) painting underneath. */}

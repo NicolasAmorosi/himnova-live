@@ -12,9 +12,9 @@ import {
   type SceneTextStyle,
   type SceneVerticalAlign,
 } from "@shared/types/scene-style";
-import type { ProjectionOutput } from "@shared/types/projection";
+import type { ProjectionOutputKind } from "@shared/types/projection";
 
-export type TimerOutput = Extract<ProjectionOutput, { kind: "timer" }>;
+export type TimerOutput = Extract<ProjectionOutputKind, { kind: "timer" }>;
 
 /** `cqw` and not `cqh`, which is what these two were until it was measured:
  *  `OutputView`'s root is an `inline-size` container, so it has no block axis
@@ -79,9 +79,11 @@ type Composition = {
 export function TimerScene({
   onImageError,
   output,
+  transparent = false,
 }: {
   onImageError?: ((url: string) => void) | undefined;
   output: TimerOutput;
+  transparent?: boolean;
 }) {
   const { backgroundUrl, clock, endMessage, format, style, title } = output;
   const now = useTimerNow(clock, format);
@@ -114,9 +116,9 @@ export function TimerScene({
 
   return (
     <>
-      {background ? <div className="absolute inset-0" style={{ background }} /> : null}
+      {!transparent && background ? <div className="absolute inset-0" style={{ background }} /> : null}
 
-      {imageBackground && backgroundUrl ? (
+      {!transparent && imageBackground && backgroundUrl ? (
         <StageImage
           className="absolute inset-0 size-full"
           onError={() => onImageError?.(backgroundUrl)}

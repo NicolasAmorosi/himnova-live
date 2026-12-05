@@ -486,6 +486,62 @@ const en: Messages = {
       bottomRight: "Bottom right",
     },
   },
+  alive: {
+    guideTopics: {
+      schedule: {
+        title: "Schedule and projection",
+        intro: "Prepare the order of service and choose what goes on screen.",
+        steps: "Add resources to the Schedule and drag the rows into service order. Use Save to keep the schedule for later." + "\n" +
+          "Click a Schedule or library row to prepare it in Preview. Choose the starting slide or verse, then use GO LIVE or Enter to send it to the projector." + "\n" +
+          "Use the Live navigation controls or Left and Right to change what is already on air. BLACK and LOGO cover the projection. Use LIVE to uncover it.",
+      },
+      songs: {
+        title: "Songs and lyrics",
+        intro: "Import songs, find a section and choose a background for the service.",
+        steps: "In Songs, use Import and choose the EasyWorship Songs.db file. Search the imported library and add the song to the Schedule." + "\n" +
+          "Choose Thumbnails or Simple Lyrics below either song monitor. Click a lyric row in Preview to stage it, or click one in Live to change the projection. Use the section buttons to jump between sections." + "\n" +
+          "Drag a video from Media onto a scheduled song to assign a temporary motion background. Use Remove background override on the schedule row to return to the song theme. The video continues playing across lyric slides.",
+      },
+      media: {
+        title: "Images, video and slides",
+        intro: "Cue a media file or walk through a presentation.",
+        steps: "Use Media to import or link files. Pick an image, video, PowerPoint or PDF to preview it. For PowerPoint or PDF, select the starting slide or page before going live." + "\n" +
+          "Use the video transport to play, pause or scrub. Use Loop video in Preview or Live to repeat the clip. Each column has its own setting. When looping is off in Live, the video uses the configured end action.",
+      },
+      bible: {
+        title: "Bible",
+        intro: "Install a bundled Bible or bring your own translation.",
+        steps: "Under Settings → Bible, install Ang Dating Biblia (1905) and Cebuano Ang Biblia (1917) from the included copies or import a Bible file. Choose the language or enter a custom label." + "\n" +
+          "In the Bible browser, choose the version, then search or select the book, chapter and verse. Preview a verse or add it to the Schedule. Use GO LIVE when the reference is ready.",
+      },
+      countdowns: {
+        title: "Countdowns",
+        intro: "Run a standalone countdown or show it over media already playing.",
+        steps: "Open Functions → Timers → Edit scenes. Set the duration, text, typography and end message. For a standalone countdown, choose a solid, gradient or image background." + "\n" +
+          "For an overlay, enable Transparent / Use Current Background in Background. First send your media live. Pick the countdown to stage it in Preview, then use GO LIVE to show it over the live picture." + "\n" +
+          "In the Live countdown row, pause, resume or reset the timer. Use Hide to take it off screen and GO LIVE on that row to show it again. BLACK and LOGO also cover the countdown.",
+      },
+      settings: {
+        title: "Displays and backups",
+        intro: "Set display roles and keep a recovery copy.",
+        steps: "In Settings → Screens, choose the projection display. Assign a stage display separately if you use one. Check the picture on the actual display before the service." + "\n" +
+          "In Settings → Backups, create and keep a backup before a major change. To restore, choose the intended backup and review the confirmation. Keep a separate copy of linked media files.",
+      },
+    },
+    closeGuide: "Close guide",
+    countdownRelease: "Transparent countdowns use the current picture and can be shown or hidden independently.",
+    guideRelease: "The operator guide is available offline in Settings → About.",
+    lyricView: "Song navigation view",
+    thumbnails: "Thumbnails",
+    simpleLyrics: "Simple Lyrics",
+    transparentCountdown: "Transparent / Use Current Background",
+    transparentCountdownHint: "Show the countdown text over the current picture.",
+    guide: "ALIVE Presenter guide",
+    guideDescription: "Read the operator guide in the app, even offline.",
+    openGuide: "Open guide",
+    foundation: "Based on Himnova Live v2.16.0",
+    lyricsTour: "Use Simple Lyrics in Preview or Live for a compact list of verses, choruses and other sections.",
+  },
   songs: {
     import: "Import",
     importHint: "Import songs into the library: OpenLyrics, SongSelect, ChordPro, OpenLP (songs.sqlite) or EasyWorship (Songs.db).",
@@ -1178,9 +1234,6 @@ const en: Messages = {
     version: "Version",
     aboutTagline: "Presentation software for churches",
     versionDesc: "The one to mention when you report a problem.",
-    onlineGuide: "Online guide",
-    onlineGuideDesc: "Every feature explained step by step, on the Himnova Live website. Needs internet.",
-    onlineGuideOpen: "Open in the browser",
     whatsNew: "What's new",
     whatsNewDesc: "What's new in {version}, the screen that shows up once after updating.",
     whatsNewOpen: "See what's new",

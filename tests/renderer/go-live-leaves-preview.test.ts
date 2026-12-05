@@ -20,12 +20,15 @@ import { useBibleStore } from "@renderer/stores/bible.store";
 import { useDisplayStore } from "@renderer/stores/display.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useProgramStore } from "@renderer/stores/program.store";
-import { useProjectionStore } from "@renderer/stores/projection.store";
+import { selectOutputMemo, useProjectionStore } from "@renderer/stores/projection.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
+import { useUtilityStore } from "@renderer/stores/utility.store";
 import type { BibleVerseDTO } from "@shared/types/bible";
 import type { MediaAsset } from "@shared/types/media";
 import type { ProgramItemDTO } from "@shared/types/program";
 import { mediaErrorKey } from "@shared/types/projection";
+import { DEFAULT_SCENE_STYLE } from "@shared/types/scene-style";
+import { DEFAULT_TIMER_FORMAT } from "@shared/types/timer";
 import { assetUrl } from "@shared/urls";
 
 const asset = (id: number, kind: MediaAsset["kind"], missingSince: number | null = null): MediaAsset => ({
@@ -94,6 +97,7 @@ beforeEach(() => {
   useAudioStore.setState(initialAudio, true);
   useSettingsStore.setState(initialSettings, true);
   useAudioRouteStore.setState(initialRoute, true);
+  useUtilityStore.getState().setScenes([]);
   usePreviewStore.getState().clear();
   useDisplayStore.setState({ openIfNeeded: async () => {} });
 });
@@ -137,6 +141,38 @@ test("the last row leaves PREVIEW empty, so an extra Enter has nothing to send",
   const epoch = useProjectionStore.getState().sceneEpoch;
   await goLive();
   expect(useProjectionStore.getState().sceneEpoch).toBe(epoch);
+});
+
+test("a transparent timer in the schedule goes over the current row and advances Preview", async () => {
+  useUtilityStore.getState().setScenes([{
+    id: 1, name: "Countdown", tool: "countdown", title: "Service begins", message: null,
+    style: DEFAULT_SCENE_STYLE,
+    config: {
+      durationMs: 60_000, targetMinuteOfDay: 600, endMessage: null, format: DEFAULT_TIMER_FORMAT,
+      useCurrentBackground: true,
+    },
+  }]);
+  const timerRow = { id: 11, position: 1, kind: "utility", utilitySceneId: 1, title: null } as const;
+  useProgramStore.setState({ items: [row(10, 1), timerRow, row(12, 2)] });
+  previewScheduleItem(0);
+  await goLive();
+
+  const before = useProjectionStore.getState();
+  expect(before.base).toMatchObject({ kind: "image", assetId: 1 });
+  expect(usePreviewStore.getState().target).toBeNull();
+  expect(usePreviewStore.getState().timerOverlay).toMatchObject({ row: timerRow });
+  await goLive();
+  expect(useProjectionStore.getState().timerOverlay).toBeNull();
+
+  later();
+  await goLive();
+  const shown = useProjectionStore.getState();
+  expect(shown.base).toBe(before.base);
+  expect(shown.sceneEpoch).toBe(before.sceneEpoch);
+  expect(selectOutputMemo(shown)).toMatchObject({ kind: "image", countdownOverlay: { sceneId: 1 } });
+  expect(useProgramStore.getState().activeIndex).toBe(0);
+  expect(useProgramStore.getState().selectedIndex).toBe(2);
+  expect(usePreviewStore.getState().timerOverlay).toBeNull();
 });
 
 test("the next row is found where the edits made during the wait put it", async () => {

@@ -8,6 +8,8 @@ import type { ProgramItemDTO } from "@shared/types/program";
 import { findSong, resolveSong, themeForSong, useSongStore } from "@renderer/stores/song.store";
 import { previewItemVerse } from "@renderer/lib/actions/bible";
 import { useSettingsStore } from "@renderer/stores/settings.store";
+import { findScene, useUtilityStore } from "@renderer/stores/utility.store";
+import { isTimerOverlay } from "@shared/types/utility";
 
 /**
  * Selecting something only ever previews it — nothing here touches
@@ -20,6 +22,8 @@ import { useSettingsStore } from "@renderer/stores/settings.store";
  */
 
 export function previewScheduleItem(index: number): void {
+  const item = useProgramStore.getState().items[index];
+  if (item?.kind === "utility" && stageTimerOverlay(item.utilitySceneId, item)) return;
   useProgramStore.getState().select(index);
   useLibraryStore.getState().select(null);
   usePreviewStore.getState().setTarget({ kind: "scheduleItem" });
@@ -42,9 +46,17 @@ export function previewAsset(assetId: number, assetKind: AssetKind): void {
  *  clicked a row is a countdown nobody asked for. Starting it is the
  *  transport's job, or `goLive()`'s. */
 export function previewUtilityScene(sceneId: number): void {
+  if (stageTimerOverlay(sceneId)) return;
   useProgramStore.getState().select(null);
   useLibraryStore.getState().select(null);
   usePreviewStore.getState().setTarget({ kind: "utility", sceneId });
+}
+
+function stageTimerOverlay(sceneId: number, row?: ProgramItemDTO): boolean {
+  const scene = findScene(useUtilityStore.getState().scenes, sceneId);
+  if (!scene || !isTimerOverlay(scene)) return false;
+  usePreviewStore.getState().setTimerOverlay(row ? { sceneId, row } : { sceneId });
+  return true;
 }
 
 /** A saved overlay plate. Putting it up is `goLive()`'s job, like everything
@@ -140,21 +152,36 @@ export function advancePreview(direction: 1 | -1): void {
  */
 export function dropSentPreview(sent: PreviewTarget, row?: ProgramItemDTO): void {
   if (usePreviewStore.getState().target !== sent) return;
-  if (row && useSettingsStore.getState().settings["projection.previewNext"]) {
-    const at = rowIndexOf(row);
-    if (at >= 0 && at + 1 < useProgramStore.getState().items.length) {
-      previewScheduleItem(at + 1);
-      tookItself = { target: usePreviewStore.getState().target, at: performance.now() };
-      return;
-    }
-  }
+  if (row && previewFollowingRow(row)) return;
   useProgramStore.getState().select(null);
   useLibraryStore.getState().select(null);
   usePreviewStore.getState().clear();
 }
 
+export function previewFollowingRow(row: ProgramItemDTO): boolean {
+  if (!useSettingsStore.getState().settings["projection.previewNext"]) return false;
+  const at = rowIndexOf(row);
+  if (at < 0 || at + 1 >= useProgramStore.getState().items.length) return false;
+  const before = usePreviewStore.getState().target;
+  previewScheduleItem(at + 1);
+  const { target, timerOverlay } = usePreviewStore.getState();
+  if (target === before && timerOverlay && before?.kind === "scheduleItem" && previewedScheduleItem()?.id === row.id) {
+    // The overlay is the next selection. The picture that just went live must
+    // leave Preview as usual, while the staged layer stays ready to send.
+    useProgramStore.getState().select(null);
+    usePreviewStore.getState().clear();
+    usePreviewStore.getState().setTimerOverlay(timerOverlay);
+  }
+  tookItself = { target: usePreviewStore.getState().target, timerOverlay, at: performance.now() };
+  return true;
+}
+
 /** The row PREVIEW took on its own after GO LIVE, and when. Picking anything, that row included, is a new target. */
-let tookItself: { target: PreviewTarget | null; at: number } | null = null;
+let tookItself: {
+  target: PreviewTarget | null;
+  timerOverlay: ReturnType<typeof usePreviewStore.getState>["timerOverlay"];
+  at: number;
+} | null = null;
 
 /** The second press of a double click, or an Enter that bounced, came ~200 ms after the first, and sent the row
  *  PREVIEW had just taken: the hymn flashed and its music cut (owner, 2026-11-22, RV-1). That row waits this long. */
@@ -162,8 +189,9 @@ const TOOK_ITSELF_HOLD_MS = 500;
 
 /** PREVIEW still holds the row it took on its own (not one the operator picked). */
 export function previewTookItself(): boolean {
-  const { target } = usePreviewStore.getState();
-  return target !== null && target === tookItself?.target;
+  const { target, timerOverlay } = usePreviewStore.getState();
+  return (target !== null || timerOverlay !== null) &&
+    target === tookItself?.target && timerOverlay === tookItself.timerOverlay;
 }
 
 /** PREVIEW took its row on its own less than `TOOK_ITSELF_HOLD_MS` ago: GO LIVE does nothing yet. */
@@ -184,9 +212,9 @@ function previewedRow(target: PreviewTarget): ProgramItemDTO | undefined {
  * chain started (the welcome waiting while the music plays on), or anything else the operator put there, stays.
  */
 export function followChain(ended: ProgramItemDTO | undefined, sent: ProgramItemDTO): void {
-  const { target } = usePreviewStore.getState();
+  const { target, timerOverlay } = usePreviewStore.getState();
   const held = target ? previewedRow(target) : undefined;
-  if (!target || !held) return;
+  if (!target || !held || timerOverlay) return;
   const at = rowIndexOf(held);
   const from = ended ? rowIndexOf(ended) : -1;
   const sentAt = rowIndexOf(sent);

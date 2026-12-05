@@ -491,6 +491,62 @@ const es = {
       bottomRight: "Abajo a la derecha",
     },
   },
+  alive: {
+    guideTopics: {
+      schedule: {
+        title: "Programa y proyección",
+        intro: "Prepara el orden del culto y elige qué sale en pantalla.",
+        steps: "Agrega recursos al Programa y arrastra las filas para ordenarlas. Usa Guardar para conservar el programa." + "\n" +
+          "Selecciona una fila del Programa o la biblioteca para verla en PREVIEW. Elige la diapositiva o el versículo inicial y pulsa EN VIVO o Enter." + "\n" +
+          "Usa los controles de EN VIVO o las flechas izquierda y derecha para avanzar. NEGRO y LOGO cubren la proyección. Pulsa VIVO para recuperarla.",
+      },
+      songs: {
+        title: "Canciones y letra",
+        intro: "Importa canciones, busca una sección y elige un fondo para el culto.",
+        steps: "En Canciones, usa Importar y selecciona el archivo Songs.db de EasyWorship. Busca la canción importada y agrégala al Programa." + "\n" +
+          "Elige Miniaturas o Letra simple debajo del monitor. Selecciona una fila en PREVIEW para prepararla o en EN VIVO para proyectarla. Los botones de sección permiten saltar entre partes." + "\n" +
+          "Arrastra un video de Medios sobre una canción del Programa para asignarle un fondo temporal. Usa Quitar el fondo asignado para volver al tema de la canción. El video sigue al cambiar de diapositiva.",
+      },
+      media: {
+        title: "Imágenes, video y presentaciones",
+        intro: "Prepara un archivo o recorre una presentación.",
+        steps: "En Medios, importa o vincula archivos. Selecciona una imagen, video, PowerPoint o PDF para verlo en PREVIEW. Elige la diapositiva o página inicial antes de proyectar." + "\n" +
+          "Usa los controles del video para reproducir, pausar o buscar un punto. Repetir video se configura por separado en PREVIEW y EN VIVO. Si EN VIVO no repite, se aplica la acción de fin configurada.",
+      },
+      bible: {
+        title: "Biblia",
+        intro: "Instala una Biblia incluida o importa tu traducción.",
+        steps: "En Configuración → Biblia, instala las copias incluidas de Ang Dating Biblia (1905) y Ang Biblia en cebuano (1917), o importa un archivo. Elige el idioma o escribe una etiqueta personalizada." + "\n" +
+          "En la pestaña Biblia, elige la versión y busca o selecciona el libro, capítulo y versículo. Prepara el versículo o agrégalo al Programa y pulsa EN VIVO cuando esté listo.",
+      },
+      countdowns: {
+        title: "Cuentas regresivas",
+        intro: "Usa una cuenta con fondo propio o sobre el contenido que ya está al aire.",
+        steps: "Abre Funciones → Utilidades → Editar escenas. Configura duración, texto, tipografía y mensaje final. Para una cuenta independiente, elige un fondo sólido, degradado o de imagen." + "\n" +
+          "Para superponerla, activa Transparente / Usar el fondo actual en Fondo. Envía primero el medio a EN VIVO. Selecciona la cuenta para prepararla en PREVIEW y pulsa EN VIVO para mostrarla." + "\n" +
+          "En la fila de la cuenta en EN VIVO puedes pausar, reanudar o reiniciar. Usa Ocultar y pulsa EN VIVO en esa fila para volver a mostrarla. NEGRO y LOGO también la cubren.",
+      },
+      settings: {
+        title: "Pantallas y copias de seguridad",
+        intro: "Asigna las pantallas y conserva una copia de recuperación.",
+        steps: "En Configuración → Pantallas, elige la salida de proyección. Si usas una pantalla de escenario, asígnala por separado. Comprueba la imagen en la pantalla real antes del culto." + "\n" +
+          "En Configuración, usa las copias de seguridad antes de un cambio importante. Para restaurar, elige la copia correcta y revisa la confirmación. Guarda por separado los archivos multimedia vinculados.",
+      },
+    },
+    closeGuide: "Cerrar guía",
+    countdownRelease: "Las cuentas regresivas transparentes usan la imagen actual y se pueden mostrar u ocultar por separado.",
+    guideRelease: "La guía del operador está disponible sin conexión en Configuración → Acerca de.",
+    lyricView: "Vista de navegación de la canción",
+    thumbnails: "Miniaturas",
+    simpleLyrics: "Letra simple",
+    transparentCountdown: "Transparente / Usar el fondo actual",
+    transparentCountdownHint: "Muestra el texto de la cuenta regresiva sobre la imagen actual.",
+    guide: "Guía de ALIVE Presenter",
+    guideDescription: "Consulta la guía del operador en la aplicación, también sin internet.",
+    openGuide: "Abrir guía",
+    foundation: "Basado en Himnova Live v2.16.0",
+    lyricsTour: "Usa Letra simple en la vista previa o en vivo para ver una lista compacta de versos, estribillos y otras secciones.",
+  },
   songs: {
     import: "Importar",
     importHint: "Importar canciones a la biblioteca: OpenLyrics, SongSelect, ChordPro, OpenLP (songs.sqlite) o EasyWorship (Songs.db).",
@@ -1191,9 +1247,6 @@ const es = {
     version: "Versión",
     aboutTagline: "Proyección para iglesias",
     versionDesc: "La que hay que mencionar al reportar un problema.",
-    onlineGuide: "Guía en línea",
-    onlineGuideDesc: "Cada función explicada paso a paso, en el sitio de Himnova Live. Necesita internet.",
-    onlineGuideOpen: "Abrir en el navegador",
     whatsNew: "Novedades",
     whatsNewDesc: "Lo nuevo de la {version}, la pantalla que aparece una vez después de actualizar.",
     whatsNewOpen: "Ver novedades",

@@ -6,7 +6,7 @@ import { useProgramStore } from "@renderer/stores/program.store";
 import { goLive, setOverlayDirect, toggleOverlay } from "@renderer/lib/actions/playback";
 import { hasUnsavedChanges, newProgram, saveCurrentProgram } from "@renderer/lib/actions/programs";
 import { ConfirmModal } from "@renderer/components/shared/modal";
-import { usePreviewContent } from "@renderer/lib/hooks/use-preview";
+import { usePreviewContent, usePreviewTimerOverlay } from "@renderer/lib/hooks/use-preview";
 
 type TopBarProps = {
   onOpenPrograms: (opts?: { mode: "create" }) => void;
@@ -36,6 +36,7 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
   const outputKind = useProjectionStore((s) => (s.presentationOpen ? selectOutputMemo(s).kind : null));
   const base = useProjectionStore((s) => s.base);
   const previewContent = usePreviewContent();
+  const timerOverlay = usePreviewTimerOverlay();
   const currentProgramId = useProgramStore((s) => s.currentProgramId);
   const currentProgramName = useProgramStore((s) => s.currentProgramName);
   const dirty = useProgramStore((s) => s.dirty);
@@ -121,7 +122,7 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
             (owner, 2026-11-06). They keep their width and their words. */}
         <div className="flex items-center justify-end px-3">
           <Tooltip content={<>{t("footerHints.goLive")}<Kbd>{t("keys.enter")}</Kbd></>}>
-            <Button disabled={previewContent === null} onClick={() => void goLive()} size="sm" variant="live">
+            <Button disabled={previewContent === null && !timerOverlay} onClick={() => void goLive()} size="sm" variant="live">
               <Icon name="play" /> {t("actions.goLive")}
             </Button>
           </Tooltip>

@@ -40,6 +40,8 @@ type PreviewStoreState = {
   /** 1-based cursor inside the previewed deck, independent of the live one. */
   slideIndex: number;
   target: PreviewTarget | null;
+  timerOverlay: { sceneId: number; row?: ProgramItemDTO } | null;
+  setTimerOverlay: (overlay: PreviewStoreState["timerOverlay"]) => void;
   /** For a video/audio target: where the preview currently is. Doubles as
    *  where GO LIVE should start it — the same value whether the preview is
    *  paused (the old "pick a start point" flow) or was actually playing.
@@ -84,6 +86,8 @@ const nextVolume = (volume: number): number => (previewKeepsLevel(useAudioRouteS
 export const usePreviewStore = create<PreviewStoreState>((set) => ({
   slideIndex: 1,
   target: null,
+  timerOverlay: null,
+  setTimerOverlay: (timerOverlay) => set({ timerOverlay }),
   positionSeconds: 0,
   playing: false,
   loop: false,
@@ -93,6 +97,7 @@ export const usePreviewStore = create<PreviewStoreState>((set) => ({
   clear: () =>
     set((s) => ({
       target: null,
+      timerOverlay: null,
       slideIndex: 1,
       positionSeconds: 0,
       playing: false,
@@ -106,6 +111,7 @@ export const usePreviewStore = create<PreviewStoreState>((set) => ({
   setTarget: (target) =>
     set((s) => ({
       target,
+      timerOverlay: null,
       slideIndex: 1,
       positionSeconds: 0,
       playing: false,

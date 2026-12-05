@@ -488,6 +488,62 @@ const it: Messages = {
       bottomRight: "In basso a destra",
     },
   },
+  alive: {
+    guideTopics: {
+      schedule: {
+        title: "Scaletta e proiezione",
+        intro: "Prepara l’ordine del culto e scegli cosa mostrare.",
+        steps: "Aggiungi risorse alla scaletta e trascina le righe per ordinarle. Usa Salva per conservare la scaletta." + "\n" +
+          "Seleziona una riga della scaletta o della libreria per prepararla in anteprima. Scegli la diapositiva o il versetto iniziale, poi premi il pulsante di proiezione o Invio." + "\n" +
+          "Usa i controlli del riquadro dal vivo o le frecce sinistra e destra per avanzare. I comandi del nero e del logo coprono la proiezione. Usa il comando per tornare dal vivo.",
+      },
+      songs: {
+        title: "Canti e testi",
+        intro: "Importa i canti, trova una sezione e scegli uno sfondo per il culto.",
+        steps: "In Canti, usa il comando di importazione e scegli il file Songs.db di EasyWorship. Cerca il canto importato e aggiungilo alla scaletta." + "\n" +
+          "Scegli Miniature o Testo semplice sotto il monitor. Seleziona una riga nell’anteprima per prepararla o nel riquadro dal vivo per proiettarla. I pulsanti di sezione portano direttamente a strofe, ritornelli e ponti." + "\n" +
+          "Trascina un video dalla libreria multimediale su un canto in scaletta per assegnargli uno sfondo temporaneo. Rimuovi lo sfondo assegnato per tornare al tema del canto. Il video continua tra le diapositive.",
+      },
+      media: {
+        title: "Immagini, video e diapositive",
+        intro: "Prepara un file o scorri una presentazione.",
+        steps: "Importa o collega i file nella libreria multimediale. Seleziona un’immagine, un video, un PowerPoint o un PDF per l’anteprima. Per PowerPoint e PDF, scegli la diapositiva o la pagina iniziale." + "\n" +
+          "Usa i controlli del video per riprodurre, mettere in pausa o cambiare posizione. La ripetizione si imposta separatamente in anteprima e dal vivo. Se è disattivata dal vivo, si applica l’azione di fine configurata.",
+      },
+      bible: {
+        title: "Bibbia",
+        intro: "Installa una Bibbia inclusa o importa la tua traduzione.",
+        steps: "Nelle impostazioni della Bibbia, installa le copie incluse di Ang Dating Biblia (1905) o Ang Biblia in cebuano (1917), oppure importa un file. Scegli la lingua o inserisci un’etichetta personalizzata." + "\n" +
+          "Nella scheda Bibbia, scegli la versione e cerca o seleziona libro, capitolo e versetto. Prepara il versetto o aggiungilo alla scaletta, quindi mandalo in proiezione.",
+      },
+      countdowns: {
+        title: "Conti alla rovescia",
+        intro: "Usa uno sfondo dedicato o sovrapponi il conto al contenuto già in onda.",
+        steps: "Nelle funzioni, apri l’editor delle scene temporizzate. Imposta durata, testi, tipografia e messaggio finale. Per un conto autonomo scegli uno sfondo a tinta unita, sfumato o con immagine." + "\n" +
+          "Per sovrapporlo, attiva Trasparente / Usa lo sfondo attuale nelle impostazioni dello sfondo. Manda prima il contenuto in proiezione. Prepara il conto in anteprima, poi mandalo dal vivo." + "\n" +
+          "Nella riga del conto dal vivo puoi mettere in pausa, riprendere o ripartire. Nascondilo o mostralo di nuovo dalla stessa riga. Anche nero e logo lo coprono.",
+      },
+      settings: {
+        title: "Schermi e backup",
+        intro: "Assegna gli schermi e conserva una copia di ripristino.",
+        steps: "Nelle impostazioni degli schermi, scegli l’uscita di proiezione. Assegna a parte lo schermo di palco, se lo usi. Verifica l’immagine sullo schermo fisico prima del culto." + "\n" +
+          "Crea un backup nelle impostazioni prima di modifiche importanti. Per ripristinare, scegli il backup corretto e controlla la conferma. Conserva a parte i file multimediali collegati.",
+      },
+    },
+    closeGuide: "Chiudi guida",
+    countdownRelease: "I conti alla rovescia trasparenti usano l’immagine corrente e possono essere mostrati o nascosti separatamente.",
+    guideRelease: "La guida è disponibile offline in Impostazioni → Informazioni.",
+    lyricView: "Vista di navigazione del brano",
+    thumbnails: "Miniature",
+    simpleLyrics: "Testo semplice",
+    transparentCountdown: "Trasparente / Usa lo sfondo attuale",
+    transparentCountdownHint: "Mostra il testo del conto alla rovescia sopra l’immagine attuale.",
+    guide: "Guida di ALIVE Presenter",
+    guideDescription: "Consulta la guida nell’app, anche senza internet.",
+    openGuide: "Apri la guida",
+    foundation: "Basato su Himnova Live v2.16.0",
+    lyricsTour: "Usa Testo semplice in anteprima o dal vivo per un elenco compatto di strofe, ritornelli e altre sezioni.",
+  },
   songs: {
     import: "Importa",
     importHint: "Importa canti nella libreria: OpenLyrics, SongSelect, ChordPro, OpenLP (songs.sqlite) o EasyWorship (Songs.db).",
@@ -1182,9 +1238,6 @@ const it: Messages = {
     version: "Versione",
     aboutTagline: "Proiezione per chiese",
     versionDesc: "Quella da indicare quando segnali un problema.",
-    onlineGuide: "Guida online",
-    onlineGuideDesc: "Ogni funzione spiegata passo per passo, sul sito di Himnova Live. Serve internet.",
-    onlineGuideOpen: "Apri nel browser",
     whatsNew: "Novità",
     whatsNewDesc: "Le novità della {version}, la schermata che compare una volta dopo l'aggiornamento.",
     whatsNewOpen: "Vedi le novità",

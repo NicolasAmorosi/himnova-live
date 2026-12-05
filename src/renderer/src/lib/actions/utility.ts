@@ -7,7 +7,9 @@ import { useProgramStore } from "@renderer/stores/program.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { holdClock, initialClock, isTimerRunning, resumeClock, seekCountdown } from "@shared/timer";
 import type { TimerClock } from "@shared/types/timer";
-import type { UtilityScene, UtilitySceneUpsert, UtilitySceneUsage } from "@shared/types/utility";
+import { isTimerOverlay, type UtilityScene, type UtilitySceneUpsert, type UtilitySceneUsage } from "@shared/types/utility";
+
+export type TimerTransport = "scene" | "previewOverlay" | "liveOverlay";
 
 /**
  * The transport: start, pause, resume, reset and seek a scene's clock.
@@ -34,8 +36,10 @@ function isLive(scene: UtilityScene): boolean {
 }
 
 /** The clock this scene is being drawn with at this instant, wherever it lives. */
-function currentClock(scene: UtilityScene): TimerClock {
-  return clockForScene(useProjectionStore.getState().base, useUtilityStore.getState().run, scene, Date.now());
+function currentClock(scene: UtilityScene, transport: TimerTransport): TimerClock {
+  const { base, timerOverlay } = useProjectionStore.getState();
+  if (transport === "liveOverlay" && timerOverlay?.scene.id === scene.id) return timerOverlay.clock;
+  return clockForScene(transport === "scene" ? base : null, useUtilityStore.getState().run, scene, Date.now());
 }
 
 /** Whether this scene's count was ever started — the bit `TimerClock`
@@ -43,9 +47,10 @@ function currentClock(scene: UtilityScene): TimerClock {
  *  offers START or RESUME. A live scene reached the projector through
  *  `ensureStarted`, so it counts as started even after the armed slot has
  *  moved on to another scene. */
-function isStarted(scene: UtilityScene): boolean {
+function isStarted(scene: UtilityScene, transport: TimerTransport): boolean {
+  if (transport === "liveOverlay") return useProjectionStore.getState().timerOverlay?.started ?? false;
   const { run } = useUtilityStore.getState();
-  return run?.sceneId === scene.id ? run.started : isLive(scene);
+  return run?.sceneId === scene.id ? run.started : transport === "scene" && isLive(scene);
 }
 
 /**
@@ -62,8 +67,12 @@ function isStarted(scene: UtilityScene): boolean {
  * scene's timer is armed: the operator prepared that other countdown on
  * purpose, and pausing what is on screen is no reason to throw it away.
  */
-function commitClock(scene: UtilityScene, clock: TimerClock, started: boolean): void {
-  const live = isLive(scene);
+function commitClock(scene: UtilityScene, clock: TimerClock, started: boolean, transport: TimerTransport): void {
+  if (transport === "liveOverlay") {
+    useProjectionStore.getState().updateTimerOverlayClock(scene.id, clock, started);
+    return;
+  }
+  const live = transport === "scene" && isLive(scene);
   if (live) useProjectionStore.getState().setTimerClock(clock);
   const { run, arm } = useUtilityStore.getState();
   if (!live || run?.sceneId === scene.id) arm(scene.id, clock, started);
@@ -71,8 +80,8 @@ function commitClock(scene: UtilityScene, clock: TimerClock, started: boolean): 
 
 /** Back to the scene's starting value, stopped: what the row's «restart» and
  *  the list's STOP both do. */
-export function resetTimer(scene: UtilityScene): void {
-  commitClock(scene, initialClock(scene.tool, scene.config, Date.now()), false);
+export function resetTimer(scene: UtilityScene, transport: TimerTransport = "scene"): void {
+  commitClock(scene, initialClock(scene.tool, scene.config, Date.now()), false, transport);
 }
 
 /**
@@ -85,10 +94,10 @@ export function resetTimer(scene: UtilityScene): void {
  * on the same clock — the difference is only what the button is CALLED, which
  * is `isStarted`'s job.
  */
-export function toggleTimer(scene: UtilityScene): void {
+export function toggleTimer(scene: UtilityScene, transport: TimerTransport = "scene"): void {
   const now = Date.now();
-  const clock = currentClock(scene);
-  commitClock(scene, isTimerRunning(clock) ? holdClock(clock, now) : resumeClock(clock, now), true);
+  const clock = currentClock(scene, transport);
+  commitClock(scene, isTimerRunning(clock) ? holdClock(clock, now) : resumeClock(clock, now), true, transport);
 }
 
 /**
@@ -99,8 +108,9 @@ export function toggleTimer(scene: UtilityScene): void {
  * running: a paused countdown stays paused where it landed, and one that was
  * never started stays un-started, so the button still reads START.
  */
-export function seekTimer(scene: UtilityScene, remainingMs: number): void {
-  commitClock(scene, seekCountdown(currentClock(scene), remainingMs, Date.now()), isStarted(scene));
+export function seekTimer(scene: UtilityScene, remainingMs: number, transport: TimerTransport = "scene"): void {
+  const clock = seekCountdown(currentClock(scene, transport), remainingMs, Date.now());
+  commitClock(scene, clock, isStarted(scene, transport), transport);
 }
 
 /* -------------------------------------------------------------------------
@@ -149,13 +159,17 @@ export async function saveScene(input: UtilitySceneUpsert): Promise<UtilityScene
         : await api.utility.update({ ...input, id: input.id });
     await loadScenes();
 
-    useProjectionStore.getState().setLiveScene(scene);
+    const projection = useProjectionStore.getState();
+    projection.setLiveScene(scene);
+    const preview = usePreviewStore.getState();
+    if (!isTimerOverlay(scene) && preview.timerOverlay?.sceneId === scene.id) preview.setTimerOverlay(null);
     if (previous !== null && previous.tool !== scene.tool) {
       // Only where a clock for this scene actually exists. Anywhere else
       // `resetTimer` would ARM the scene (see `commitClock`), turning an edit
       // in a modal into "the operator armed this timer", which they did not.
       const { run } = useUtilityStore.getState();
       if (run?.sceneId === scene.id || isLive(scene)) resetTimer(scene);
+      if (projection.timerOverlay?.scene.id === scene.id) resetTimer(scene, "liveOverlay");
     }
     return scene;
   } catch (error) {
@@ -203,8 +217,9 @@ export async function deleteScene(id: number, force = false): Promise<boolean> {
     await api.utility.remove(id, force);
     await loadScenes();
     useProgramStore.getState().removeByUtilityScene(id);
-    const target = usePreviewStore.getState().target;
-    if (target?.kind === "utility" && target.sceneId === id) usePreviewStore.getState().clear();
+    const preview = usePreviewStore.getState();
+    if (preview.target?.kind === "utility" && preview.target.sceneId === id) preview.clear();
+    if (preview.timerOverlay?.sceneId === id) preview.setTimerOverlay(null);
     return true;
   } catch (error) {
     console.warn("[utility] could not delete the scene", error);

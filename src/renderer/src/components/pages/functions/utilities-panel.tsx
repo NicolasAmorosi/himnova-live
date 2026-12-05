@@ -59,8 +59,9 @@ export function UtilitiesPanel() {
   const runSceneId = useUtilityStore((s) => s.run?.sceneId ?? null);
   const runStarted = useUtilityStore((s) => s.run?.started ?? false);
   // Only the id of its own kind, never the whole PREVIEW target (2026-11-15 audit, R28; as Songs, agent7-03).
-  const previewedId = usePreviewStore((s) => (s.target?.kind === "utility" ? s.target.sceneId : null));
+  const previewedId = usePreviewStore((s) => s.timerOverlay?.sceneId ?? (s.target?.kind === "utility" ? s.target.sceneId : null));
   const liveSceneId = useProjectionStore((s) => (s.base?.kind === "utility" ? s.base.sceneId : null));
+  const liveOverlayId = useProjectionStore((s) => s.timerOverlay?.scene.id ?? null);
   const addItem = useProgramStore((s) => s.addItem);
 
   // Whose clock is actually going: the projected one, and the armed one once
@@ -105,7 +106,7 @@ export function UtilitiesPanel() {
           <ul aria-label={t("utilities.listLabel")} className="flex flex-col gap-0.5">
             {shown.map((scene) => (
               <ListRow
-                active={liveSceneId === scene.id}
+                active={liveSceneId === scene.id || liveOverlayId === scene.id}
                 key={scene.id}
                 // No on-air rail here: the live scene is already the one
                 // showing a running clock on its right (`SceneReadout`), and a
@@ -124,8 +125,8 @@ export function UtilitiesPanel() {
                 onDragStart={(e) => setUtilitySceneDrag(e, scene.id)}
                 selected={previewedId === scene.id}
                 trailing={
-                  scene.id === liveSceneId || scene.id === startedSceneId ? (
-                    <SceneReadout scene={scene} />
+                  scene.id === liveSceneId || scene.id === liveOverlayId || scene.id === startedSceneId ? (
+                    <SceneReadout liveOverlay={liveOverlayId === scene.id} scene={scene} />
                   ) : scene.name === t(TOOL_LABEL[scene.tool]) ? null : (
                     // The kind, unless the name already says it: «Reloj · Reloj» (2026-11-05 review).
                     <span className="text-xs text-subtle">{t(TOOL_LABEL[scene.tool])}</span>

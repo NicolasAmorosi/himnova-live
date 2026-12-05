@@ -8,7 +8,7 @@
  * the built-in defaults below without anything having to be rewritten.
  */
 import { DEFAULT_SCENE_STYLE, type SceneStyle } from "./scene-style";
-import { DEFAULT_TIMER_FORMAT, type TimerConfig, type TimerTool } from "./timer";
+import { DEFAULT_TIMER_FORMAT, isCountdownTool, type TimerConfig, type TimerTool } from "./timer";
 
 export type UtilityScene = {
   id: number;
@@ -27,6 +27,10 @@ export type UtilityScene = {
 /** Only the fields the editor can change; `id` distinguishes an update from a
  *  create, exactly like `ProgramUpsert`. */
 export type UtilitySceneUpsert = Omit<UtilityScene, "id"> & { id?: number };
+
+export function isTimerOverlay(scene: UtilityScene): boolean {
+  return isCountdownTool(scene.tool) && scene.config.useCurrentBackground === true;
+}
 
 /** Which saved programs reference a scene, for the "delete anyway"
  *  confirmation — the FK violation itself does not say which program. Same

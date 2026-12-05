@@ -3,6 +3,7 @@ import { OutputView } from "@renderer/components/shared/output-view";
 import { timerOutputFor } from "@renderer/lib/utility-output";
 import { editorRestingClock } from "@shared/timer";
 import { isCountdownTool } from "@shared/types/timer";
+import { isTimerOverlay } from "@shared/types/utility";
 import { INSTANT_TRANSITION } from "@shared/types/projection";
 import type { TimerClock } from "@shared/types/timer";
 import type { SceneDraft } from "./scene-draft";
@@ -44,8 +45,9 @@ export function ScenePreview({ atEnd, draft }: { atEnd: boolean; draft: SceneDra
       atEnd && isCountdownTool(draft.tool)
         ? { mode: "countdown", state: "held", remainingMs: 0 }
         : editorRestingClock(draft.tool, draft.config, Date.now());
+    const timer = timerOutputFor(scene, clock);
     return {
-      ...timerOutputFor(scene, clock),
+      ...(isTimerOverlay(scene) ? { kind: "black" as const, countdownOverlay: { sceneId: scene.id, timer } } : timer),
       videoUnderlay: null,
       slideVideo: null,
       plates: [],

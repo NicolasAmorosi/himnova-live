@@ -20,7 +20,7 @@ import { useSettingsStore } from "@renderer/stores/settings.store";
 import type { ResolvedSong, Song, SongMediaBackground, SongTheme } from "@shared/types/song";
 import { assetUrl } from "@shared/urls";
 import type { MediaAsset } from "@shared/types/media";
-import type { UtilityScene } from "@shared/types/utility";
+import { isTimerOverlay, type UtilityScene } from "@shared/types/utility";
 import type { Plate } from "@shared/types/overlay";
 import { INSTANT_TRANSITION } from "@shared/types/projection";
 import type { BibleParallel, ProjectionOutput } from "@shared/types/projection";
@@ -226,9 +226,26 @@ export function usePreviewOutput(content: PreviewContent | null): ProjectionOutp
   const live = useProjectionStore((s) => (isPlate ? selectOutputMemo(s) : null));
   const liveVideoAssetId = useProjectionStore((s) => (isPlate && s.base?.kind === "video" ? s.base.assetId : null));
   const videoStillUrl = useLiveVideoPoster(liveVideoAssetId);
-  const output = usePreviewOutputWithoutPlates(content);
-  if (content?.kind === "plate" && live) return platePreviewOutput(live, content.plate, videoStillUrl);
+  const underlying = usePreviewOutputWithoutPlates(content);
+  const output = content?.kind === "plate" && live ? platePreviewOutput(live, content.plate, videoStillUrl) : underlying;
+  const timer = usePreviewTimerOverlay();
+  const run = useUtilityStore((s) => (timer ? s.run : null));
+  if (timer) {
+    const clock = clockForScene(null, run, timer, Date.now());
+    return {
+      ...(output ?? { kind: "black", plates: [], slideVideo: null, videoUnderlay: null, transition: INSTANT_TRANSITION }),
+      countdownOverlay: { sceneId: timer.id, timer: timerOutputFor(timer, clock) },
+    };
+  }
   return output;
+}
+
+export function usePreviewTimerOverlay(): UtilityScene | null {
+  const id = usePreviewStore((s) => s.timerOverlay?.sceneId ?? null);
+  return useUtilityStore((s) => {
+    const scene = id === null ? null : findScene(s.scenes, id);
+    return scene && isTimerOverlay(scene) ? scene : null;
+  });
 }
 
 function usePreviewOutputWithoutPlates(content: PreviewContent | null): ProjectionOutput | null {

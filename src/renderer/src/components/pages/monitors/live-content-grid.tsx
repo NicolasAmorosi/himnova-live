@@ -11,7 +11,7 @@ import {
 import { useBibleStore } from "@renderer/stores/bible.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { gotoSlide, gotoSongSlide } from "@renderer/lib/actions/playback";
-import { SongSlideGrid } from "@renderer/components/shared/song-slide-grid";
+import { SongNavigation } from "@renderer/components/shared/song-navigation";
 import { projectVerse } from "@renderer/lib/actions/bible";
 import { ModelSlide } from "@renderer/components/shared/slide-view/ModelSlide";
 import { DamagedSlideMark } from "@renderer/components/shared/damaged-slide";
@@ -93,9 +93,10 @@ export function LiveContentGrid() {
   if (base?.kind === "song") {
     const live = base.detour ? null : base.slideIndex;
     return (
-      <SongSlideGrid
+      <SongNavigation
         liveIndex={live}
         onSelect={gotoSongSlide}
+        panel="live"
         scrollToIndex={base.slideIndex}
         selectedIndex={live}
         song={base.song}

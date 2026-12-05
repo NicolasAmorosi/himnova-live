@@ -22,11 +22,11 @@ import { useBibleStore } from "@renderer/stores/bible.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
-import { type PreviewContent, usePreviewContent } from "@renderer/lib/hooks/use-preview";
+import { type PreviewContent, usePreviewContent, usePreviewTimerOverlay } from "@renderer/lib/hooks/use-preview";
 import { clearPreview, previewVerse, setPreviewSlide } from "@renderer/lib/actions/preview";
 import { goLive, gotoSongSlide } from "@renderer/lib/actions/playback";
 import { sameSlideIn } from "@renderer/lib/actions/songs";
-import { SongSlideGrid } from "@renderer/components/shared/song-slide-grid";
+import { SongNavigation } from "@renderer/components/shared/song-navigation";
 import { SongSectionButtons } from "@renderer/components/shared/song-section-buttons";
 import { jumpTo } from "@shared/song-jump";
 import type { BibleVerseDTO } from "@shared/types/bible";
@@ -47,6 +47,7 @@ import { PreviewMediaBar } from "./preview-media-bar";
 export function SlidesPanel() {
   const t = useT();
   const content = usePreviewContent();
+  const timerOverlay = usePreviewTimerOverlay();
   const verses = useBibleStore((s) => s.verses);
   const liveVerseIndex = useBibleStore((s) => s.currentVerseIndex);
   const target = usePreviewStore((s) => s.target);
@@ -121,7 +122,7 @@ export function SlidesPanel() {
       // PREVIEW shows both languages; the live song may be in one, cut into
       // other slides — the same slide there, never the same number.
       return (
-        <SongSlideGrid
+        <SongNavigation
           // On a detour no slide of the order is on air.
           liveIndex={live && !live.detour ? sameSlideIn(live.song, live.slideIndex, content.resolved) : null}
           onActivate={(index) => {
@@ -130,6 +131,7 @@ export function SlidesPanel() {
             else void goLive();
           }}
           onSelect={setPreviewSlide}
+          panel="preview"
           scrollToIndex={previewSlideIndex}
           selectedIndex={previewSlideIndex}
           song={content.resolved}
@@ -245,6 +247,16 @@ export function SlidesPanel() {
         <MonitorWithStrip bus="preview">
           <PreviewMonitor />
         </MonitorWithStrip>
+        {timerOverlay ? (
+          <MediaPanel className="w-full">
+            <UtilityTrackRow
+              onDelete={() => usePreviewStore.getState().setTimerOverlay(null)}
+              onGoLive={() => void goLive()}
+              scene={timerOverlay}
+              transport="previewOverlay"
+            />
+          </MediaPanel>
+        ) : null}
         {mediaBar}
         <PanelBody className="p-1.5">{body()}</PanelBody>
       </div>

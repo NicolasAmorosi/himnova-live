@@ -19,7 +19,7 @@ import {
 import { transitionDurationOptions, transitionStyleOptions } from "@renderer/lib/transition";
 import { SCENE_TEXT_MAX_LENGTH } from "@shared/scene-validators";
 import { formatDuration, formatMinuteOfDay, parseDuration, parseMinuteOfDay } from "@shared/timer";
-import type { SceneStyle, SceneTextStyle } from "@shared/types/scene-style";
+import { DEFAULT_SCENE_STYLE, type SceneStyle, type SceneTextStyle } from "@shared/types/scene-style";
 import {
   isCountdownTool,
   TIMER_MAX_DURATION_MS,
@@ -175,13 +175,35 @@ export function SceneForm({ addingImages, imageAssets, onAddImages, onChange, on
       </InspectorSection>
 
       <InspectorSection id="background" title={t("style.groups.background")}>
-        <BackgroundFields
-          addingImages={addingImages}
-          imageAssets={imageAssets}
-          onAddImages={onAddImages}
-          onChange={(background) => patchStyle({ background })}
-          value={value.style.background}
-        />
+        {isCountdownTool(value.tool) ? (
+          <FieldRow description={t("alive.transparentCountdownHint")} label={t("alive.transparentCountdown")}>
+            <Switch
+              aria-label={t("alive.transparentCountdown")}
+              checked={value.config.useCurrentBackground === true}
+              onChange={(event) => {
+                const useCurrentBackground = event.target.checked;
+                const { background } = value.style;
+                if (useCurrentBackground && background.kind === "image" && background.assetId === 0) {
+                  patch({
+                    config: { ...value.config, useCurrentBackground },
+                    style: { ...value.style, background: DEFAULT_SCENE_STYLE.background },
+                  });
+                } else {
+                  patchConfig({ useCurrentBackground });
+                }
+              }}
+            />
+          </FieldRow>
+        ) : null}
+        {!isCountdownTool(value.tool) || !value.config.useCurrentBackground ? (
+          <BackgroundFields
+            addingImages={addingImages}
+            imageAssets={imageAssets}
+            onAddImages={onAddImages}
+            onChange={(background) => patchStyle({ background })}
+            value={value.style.background}
+          />
+        ) : null}
       </InspectorSection>
 
       <InspectorSection id="typography" title={t("style.groups.typography")}>

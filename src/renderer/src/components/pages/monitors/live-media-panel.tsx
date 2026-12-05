@@ -68,6 +68,7 @@ export function LiveMediaPanel() {
     s.liveDeck?.autoAdvance && s.autoplay !== "finished" ? s.autoplay !== "playing" : null,
   );
   const livePlates = useProjectionStore((s) => s.livePlates);
+  const timerOverlay = useProjectionStore((s) => s.timerOverlay);
   const heading = useLiveHeading();
 
   /** Only surface an error that still describes the url this row is about —
@@ -158,6 +159,20 @@ export function LiveMediaPanel() {
   // not: a plate under BLACK is still up, and still has to be takeable down.
   for (const plate of livePlates) {
     rows.push(<PlateTrackRow key={`plate-${plate.id}`} offAir onDelete={() => hidePlate(plate.id)} plate={plate} />);
+  }
+  if (timerOverlay) {
+    const { scene, visible } = timerOverlay;
+    const show = (visible: boolean) => useProjectionStore.getState().setTimerOverlayVisibility(scene.id, visible);
+    rows.push(
+      <UtilityTrackRow
+        key="countdown-overlay"
+        offAir
+        onDelete={() => useProjectionStore.getState().setTimerOverlay(null)}
+        {...(visible ? { onTakeDown: () => show(false) } : { onGoLive: () => show(true) })}
+        scene={scene}
+        transport="liveOverlay"
+      />,
+    );
   }
 
   for (const track of audioTracks) {

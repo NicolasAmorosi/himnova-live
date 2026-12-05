@@ -64,6 +64,10 @@ export type AutoplayMode = "synced" | "detached";
 
 export type ProjectionStoreState = {
   base: BaseContent | null;
+  timerOverlay: { scene: UtilityScene; clock: TimerClock; started: boolean; visible: boolean } | null;
+  setTimerOverlay: (overlay: ProjectionStoreState["timerOverlay"]) => void;
+  setTimerOverlayVisibility: (sceneId: number, visible: boolean) => void;
+  updateTimerOverlayClock: (sceneId: number, clock: TimerClock, started: boolean) => void;
   overlay: OverlayState;
   logoUrl: string | null;
   /** LOGO without an image: `logo.name` and `logo.background`, mirrored by `App.tsx`. */
@@ -449,6 +453,16 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     bibleStyle: DEFAULT_BIBLE_STYLE,
     slideText: { fallbackFont: null, locale: "es" },
     livePlates: [],
+    timerOverlay: null,
+    setTimerOverlay: (timerOverlay) => set({ timerOverlay }),
+    setTimerOverlayVisibility: (sceneId, visible) =>
+      set((state) => state.timerOverlay?.scene.id === sceneId && state.timerOverlay.visible !== visible
+        ? { timerOverlay: { ...state.timerOverlay, visible } }
+        : state),
+    updateTimerOverlayClock: (sceneId, clock, started) =>
+      set((state) => state.timerOverlay?.scene.id === sceneId
+        ? { timerOverlay: { ...state.timerOverlay, clock, started } }
+        : state),
     plateHideClocks: {},
 
     setBase: (base) =>
@@ -508,7 +522,8 @@ export const useProjectionStore = create<ProjectionStoreState>()(
 
     setLiveScene: (scene) =>
       set((state) => {
-        const { base } = state;
+        const { base, timerOverlay } = state;
+        if (timerOverlay?.scene.id === scene.id) return { timerOverlay: { ...timerOverlay, scene } };
         if (base?.kind !== "utility" || base.sceneId !== scene.id || base.scene === scene) return state;
         return { base: { ...base, scene } };
       }),
@@ -943,12 +958,14 @@ function selectPlates(state: ProjectionStoreState): ProjectionOutput["plates"] {
 
 export function selectOutput(state: ProjectionStoreState): ProjectionOutput {
   const songVideo = selectSongVideo(state);
+  const timer = platesVisible(state) ? state.timerOverlay : null;
   return {
     ...selectOutputWithoutUnderlay(state),
     videoUnderlay: selectVideoUnderlay(state),
     slideVideo: selectSlideVideo(state),
     ...(songVideo ? { songVideo } : {}),
     plates: selectPlates(state),
+    ...(timer?.visible ? { countdownOverlay: { sceneId: timer.scene.id, timer: timerOutputFor(timer.scene, timer.clock) } } : {}),
     transition: selectTransition(state),
     ...(state.liveMeters ? { meters: true as const } : {}),
     ...(state.liveAudioOut.sinkId === "" && state.liveAudioOut.engineDevice === null ? {} : { audioOut: state.liveAudioOut }),
@@ -1008,6 +1025,7 @@ type OutputInputs = readonly [
   ProjectionStoreState["bibleStyle"],
   ProjectionStoreState["slideText"],
   ProjectionStoreState["livePlates"],
+  ProjectionStoreState["timerOverlay"],
 ];
 
 export function selectVideoLoop(state: ProjectionStoreState): boolean {
@@ -1039,6 +1057,7 @@ function outputInputs(state: ProjectionStoreState): OutputInputs {
     state.bibleStyle,
     state.slideText,
     state.livePlates,
+    state.timerOverlay,
   ];
 }
 
