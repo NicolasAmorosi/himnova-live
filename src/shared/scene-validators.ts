@@ -141,6 +141,16 @@ function normalizeSceneEnd(value: unknown, message: SceneTextStyle): SceneEnd {
 export const SCENE_STYLE_VALIDATORS: Record<keyof SceneStyle, (value: unknown) => boolean> = {
   version: (v) => v === SCENE_STYLE_VERSION,
   background: isSceneBackground,
+  position: (v) =>
+    v === undefined || (isRecord(v) &&
+    typeof v.x === "number" &&
+    Number.isFinite(v.x) &&
+    v.x >= 0 &&
+    v.x <= 1 &&
+    typeof v.y === "number" &&
+    Number.isFinite(v.y) &&
+    v.y >= 0 &&
+    v.y <= 1),
   fontFamily: (v) => (v === null || typeof v === "string") && isSafeFontFamily(v),
   verticalAlign: isOneOf(SCENE_VERTICAL_ALIGNS),
   value: isTextStyle,
@@ -166,11 +176,19 @@ export function isSceneStyle(value: unknown): value is SceneStyle {
  */
 export function normalizeSceneStyle(value: unknown): SceneStyle {
   if (!isRecord(value)) return DEFAULT_SCENE_STYLE;
+  const verticalAlign = keepOr(
+    SCENE_STYLE_VALIDATORS.verticalAlign(value.verticalAlign),
+    value.verticalAlign,
+    DEFAULT_SCENE_STYLE.verticalAlign,
+  );
   // Read once and reused: it is both the message's own style and what the end
   // message falls back to (see `normalizeSceneEnd`).
   const message = normalizeTextStyle(value.message, DEFAULT_SCENE_STYLE.message);
   return {
     version: SCENE_STYLE_VERSION,
+    ...(isRecord(value.position) && SCENE_STYLE_VALIDATORS.position(value.position)
+      ? { position: { x: value.position.x as number, y: value.position.y as number } }
+      : {}),
     background: keepOr(
       isSceneBackground(value.background),
       value.background,
@@ -181,11 +199,7 @@ export function normalizeSceneStyle(value: unknown): SceneStyle {
       value.fontFamily,
       DEFAULT_SCENE_STYLE.fontFamily,
     ),
-    verticalAlign: keepOr(
-      SCENE_STYLE_VALIDATORS.verticalAlign(value.verticalAlign),
-      value.verticalAlign,
-      DEFAULT_SCENE_STYLE.verticalAlign,
-    ),
+    verticalAlign,
     value: normalizeTextStyle(value.value, DEFAULT_SCENE_STYLE.value),
     title: normalizeTextStyle(value.title, DEFAULT_SCENE_STYLE.title),
     message,

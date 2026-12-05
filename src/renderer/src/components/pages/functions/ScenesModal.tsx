@@ -326,25 +326,49 @@ export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boole
         ) : (
           <EditorStage
             below={
-              // Only where there is an end to look at. A clock and a stopwatch
-              // never run out, so the switch would toggle nothing.
-              isCountdownTool(editing.draft.tool) ? (
-                // The editors' one sample control (2026-11-05): a segmented
-                // choice of what the canvas draws, in Temas and Versículo too.
-                <Segmented
-                  label={t("scenes.sample")}
-                  onChange={(sample) => setPreviewAtEnd(sample === "end")}
-                  options={[
-                    { label: t("scenes.sampleRunning"), value: "running" },
-                    { label: t("scenes.sampleEnd"), value: "end" },
-                  ]}
-                  value={previewAtEnd ? "end" : "running"}
-                />
-              ) : undefined
+              <>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    setEditing({
+                      ...editing,
+                      draft: {
+                        ...editing.draft,
+                        style: { ...editing.draft.style, position: { x: 0.5, y: 0.5 } },
+                      },
+                    })
+                  }
+                >
+                  {t("alive.resetTimerPosition")}
+                </Button>
+                {/* Only where there is an end to look at. A clock and a stopwatch
+                    never run out, so the switch would toggle nothing. */}
+                {isCountdownTool(editing.draft.tool) ? (
+                  <Segmented
+                    label={t("scenes.sample")}
+                    onChange={(sample) => setPreviewAtEnd(sample === "end")}
+                    options={[
+                      { label: t("scenes.sampleRunning"), value: "running" },
+                      { label: t("scenes.sampleEnd"), value: "end" },
+                    ]}
+                    value={previewAtEnd ? "end" : "running"}
+                  />
+                ) : null}
+              </>
             }
             warning={isDraftSavable(editing.draft) ? undefined : t("scenes.invalidHint")}
           >
-            <ScenePreview atEnd={previewAtEnd} draft={editing.draft} />
+            <ScenePreview
+              atEnd={previewAtEnd}
+              draft={editing.draft}
+              onPositionChange={(position) =>
+                setEditing({
+                  ...editing,
+                  draft: { ...editing.draft, style: { ...editing.draft.style, position } },
+                })
+              }
+            />
           </EditorStage>
         )}
       </EditorScreen>

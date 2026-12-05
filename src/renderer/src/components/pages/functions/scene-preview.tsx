@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useRef, type PointerEvent } from "react";
 import { OutputView } from "@renderer/components/shared/output-view";
 import { timerOutputFor } from "@renderer/lib/utility-output";
 import { editorRestingClock } from "@shared/timer";
@@ -36,7 +36,25 @@ import type { SceneDraft } from "./scene-draft";
  *
  * Only the picture: the editor's `EditorStage` frames it.
  */
-export function ScenePreview({ atEnd, draft }: { atEnd: boolean; draft: SceneDraft }) {
+export function ScenePreview({
+  atEnd,
+  draft,
+  onPositionChange,
+}: {
+  atEnd: boolean;
+  draft: SceneDraft;
+  onPositionChange?: ((position: { x: number; y: number }) => void) | undefined;
+}) {
+  const drag = useRef<{ pointer: number; x: number; y: number; insetX: number; insetY: number } | null>(null);
+  function move(event: PointerEvent<HTMLDivElement>) {
+    const held = drag.current;
+    if (!held || held.pointer !== event.pointerId) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    onPositionChange?.({
+      x: Math.max(held.insetX, Math.min(1 - held.insetX, (event.clientX - held.x - rect.left) / rect.width)),
+      y: Math.max(held.insetY, Math.min(1 - held.insetY, (event.clientY - held.y - rect.top) / rect.height)),
+    });
+  }
   const output = useMemo(() => {
     const scene = { ...draft, id: 0 };
     // Held rather than running: a preview that kept counting into overrun
@@ -55,5 +73,34 @@ export function ScenePreview({ atEnd, draft }: { atEnd: boolean; draft: SceneDra
     };
   }, [atEnd, draft]);
 
-  return <OutputView mode="preview" output={output} />;
+  return (
+    <div
+      className="relative size-full select-none [&_[data-timer-text]]:pointer-events-auto [&_[data-timer-text]]:cursor-move [&_[data-timer-text]]:touch-none"
+      onPointerDown={(event) => {
+        if (!onPositionChange || !event.isPrimary || event.button !== 0 || !(event.target instanceof HTMLElement)) return;
+        const text = event.target.closest<HTMLElement>("[data-timer-text]");
+        if (!text?.parentElement) return;
+        const blocks = [...text.parentElement.querySelectorAll("[data-timer-text]")].map((line) => line.getBoundingClientRect());
+        const left = Math.min(...blocks.map((line) => line.left));
+        const right = Math.max(...blocks.map((line) => line.right));
+        const top = Math.min(...blocks.map((line) => line.top));
+        const bottom = Math.max(...blocks.map((line) => line.bottom));
+        const canvas = event.currentTarget.getBoundingClientRect();
+        drag.current = {
+          pointer: event.pointerId,
+          x: event.clientX - (left + right) / 2,
+          y: event.clientY - (top + bottom) / 2,
+          insetX: Math.min(0.5, (right - left) / (2 * canvas.width)),
+          insetY: Math.min(0.5, (bottom - top) / (2 * canvas.height)),
+        };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={move}
+      onLostPointerCapture={(event) => {
+        if (drag.current?.pointer === event.pointerId) drag.current = null;
+      }}
+    >
+      <OutputView mode="preview" output={output} />
+    </div>
+  );
 }

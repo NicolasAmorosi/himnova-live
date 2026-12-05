@@ -33,6 +33,7 @@ import { linesAt, translationAt, type SongPosition } from "@shared/song-jump";
 import type { ResolvedSong, SongLanguage, SongTheme } from "@shared/types/song";
 import { defaultMediaVolume, useSettingsStore } from "@renderer/stores/settings.store";
 import { busVolume, DEFAULT_AUDIO_OUT, type AudioOut } from "@shared/types/audio";
+import type { TextContrastMode } from "@shared/types/settings";
 
 /** The deck currently loaded for projection — slide urls are durable, DB-backed
  *  and stable across restarts, so this is plain data with no session lifecycle. */
@@ -180,6 +181,7 @@ export type ProjectionStoreState = {
   /** `slides.fallbackFont` and `ui.locale`, mirrored by `App` like `bibleStyle`
    *  and carried by every `slide` output: the projector has no settings. */
   slideText: SlideTextSettings;
+  textContrast: TextContrastMode;
   /**
    * The overlay plates the operator has put up — RESOLVED copies, none
    * colliding with another (`platesCollide`), in `PLATE_KINDS` order so the projector's DOM order never
@@ -303,6 +305,7 @@ export type ProjectionStoreState = {
   setLiveAudioOut: (audioOut: AudioOut) => void;
   setBibleStyle: (style: BibleStyle) => void;
   setSlideText: (text: SlideTextSettings) => void;
+  setTextContrast: (mode: TextContrastMode) => void;
   /** Puts a plate up, taking down whichever plate it collides with (`platesCollide`). */
   showPlate: (plate: Plate) => void;
   hidePlate: (id: number) => void;
@@ -452,6 +455,7 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     liveAudioOut: DEFAULT_AUDIO_OUT,
     bibleStyle: DEFAULT_BIBLE_STYLE,
     slideText: { fallbackFont: null, locale: "es" },
+    textContrast: "original",
     livePlates: [],
     timerOverlay: null,
     setTimerOverlay: (timerOverlay) => set({ timerOverlay }),
@@ -727,6 +731,7 @@ export const useProjectionStore = create<ProjectionStoreState>()(
       ),
     setBibleStyle: (bibleStyle) => set({ bibleStyle }),
     setSlideText: (slideText) => set({ slideText }),
+    setTextContrast: (textContrast) => set({ textContrast }),
     showPlate: (plate) =>
       set((state) => {
         const livePlates = orderedPlates([...state.livePlates.filter((p) => !platesCollide(p, plate)), plate]);
@@ -961,6 +966,7 @@ export function selectOutput(state: ProjectionStoreState): ProjectionOutput {
   const timer = platesVisible(state) ? state.timerOverlay : null;
   return {
     ...selectOutputWithoutUnderlay(state),
+    ...(state.textContrast === "original" ? {} : { textContrast: state.textContrast }),
     videoUnderlay: selectVideoUnderlay(state),
     slideVideo: selectSlideVideo(state),
     ...(songVideo ? { songVideo } : {}),
@@ -1024,6 +1030,7 @@ type OutputInputs = readonly [
   ProjectionStoreState["transitionDurationMs"],
   ProjectionStoreState["bibleStyle"],
   ProjectionStoreState["slideText"],
+  ProjectionStoreState["textContrast"],
   ProjectionStoreState["livePlates"],
   ProjectionStoreState["timerOverlay"],
 ];
@@ -1056,6 +1063,7 @@ function outputInputs(state: ProjectionStoreState): OutputInputs {
     state.transitionDurationMs,
     state.bibleStyle,
     state.slideText,
+    state.textContrast,
     state.livePlates,
     state.timerOverlay,
   ];

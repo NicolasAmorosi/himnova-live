@@ -27,11 +27,10 @@ export function ModelSlide({ onError, text, url }: { onError?: () => void; text?
     <div
       aria-hidden="true"
       className="absolute inset-0 flex items-center justify-center"
-      // The slide actually painted, which lags `url` while the next one loads.
       data-slide-model={shown.url}
       style={{ containerType: "size" }}
     >
-      <div style={{ width: `min(100cqw, ${ratio} * 100cqh)` }}>
+      <div key={shown.url} style={{ width: `min(100cqw, ${ratio} * 100cqh)` }}>
         {/* Keyed by slide, so a new slide is a new tree. Reused, its SVG (in
             EMU) was repainted only up to x ≈ 8.39M EMU — 2^23 — and the rest
             of the previous slide stayed on the projector. See

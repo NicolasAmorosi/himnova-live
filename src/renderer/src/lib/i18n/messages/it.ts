@@ -501,7 +501,7 @@ const it: Messages = {
         title: "Canti e testi",
         intro: "Importa i canti, trova una sezione e scegli uno sfondo per il culto.",
         steps: "In Canti, usa il comando di importazione e scegli il file Songs.db di EasyWorship. Cerca il canto importato e aggiungilo alla scaletta." + "\n" +
-          "Scegli Miniature o Testo semplice sotto il monitor. Seleziona una riga nell’anteprima per prepararla o nel riquadro dal vivo per proiettarla. I pulsanti di sezione portano direttamente a strofe, ritornelli e ponti." + "\n" +
+          "Scegli Miniature o Testo semplice sotto il monitor. In Testo semplice, fai clic in anteprima per selezionare la riga e doppio clic per proiettarla. Dal vivo basta un clic per cambiare il testo. I pulsanti di sezione portano direttamente a strofe, ritornelli e ponti." + "\n" +
           "Trascina un video dalla libreria multimediale su un canto in scaletta per assegnargli uno sfondo temporaneo. Rimuovi lo sfondo assegnato per tornare al tema del canto. Il video continua tra le diapositive.",
       },
       media: {
@@ -519,7 +519,7 @@ const it: Messages = {
       countdowns: {
         title: "Conti alla rovescia",
         intro: "Usa uno sfondo dedicato o sovrapponi il conto al contenuto già in onda.",
-        steps: "Nelle funzioni, apri l’editor delle scene temporizzate. Imposta durata, testi, tipografia e messaggio finale. Per un conto autonomo scegli uno sfondo a tinta unita, sfumato o con immagine." + "\n" +
+        steps: "Nelle funzioni, apri l’editor delle scene temporizzate. Imposta durata, testi, tipografia e messaggio finale. Trascina il testo per posizionarlo oppure ripristinalo al centro, poi salva la scena. Per un conto autonomo scegli uno sfondo a tinta unita, sfumato o con immagine." + "\n" +
           "Per sovrapporlo, attiva Trasparente / Usa lo sfondo attuale nelle impostazioni dello sfondo. Manda prima il contenuto in proiezione. Prepara il conto in anteprima, poi mandalo dal vivo." + "\n" +
           "Nella riga del conto dal vivo puoi mettere in pausa, riprendere o ripartire. Nascondilo o mostralo di nuovo dalla stessa riga. Anche nero e logo lo coprono.",
       },
@@ -527,17 +527,25 @@ const it: Messages = {
         title: "Schermi e backup",
         intro: "Assegna gli schermi e conserva una copia di ripristino.",
         steps: "Nelle impostazioni degli schermi, scegli l’uscita di proiezione. Assegna a parte lo schermo di palco, se lo usi. Verifica l’immagine sullo schermo fisico prima del culto." + "\n" +
+          "In Windows, usa la modalità Estendi. La proiezione si apre a schermo intero sullo schermo esterno e in una finestra sullo schermo dell’operatore. F11 attiva o disattiva lo schermo intero nella finestra attiva. Esc esce dallo schermo intero." + "\n" +
+          "Usa i controlli con il sole per regolare il contrasto in anteprima e dal vivo separatamente. Originale mantiene i colori, Automatico analizza lo sfondo e Inverti inverte il trattamento chiaro o scuro configurato." + "\n" +
           "Crea un backup nelle impostazioni prima di modifiche importanti. Per ripristinare, scegli il backup corretto e controlla la conferma. Conserva a parte i file multimediali collegati.",
       },
     },
     closeGuide: "Chiudi guida",
-    countdownRelease: "I conti alla rovescia trasparenti usano l’immagine corrente e possono essere mostrati o nascosti separatamente.",
+    countdownRelease: "I conti alla rovescia trasparenti usano l’immagine corrente. Trascina il testo nell’editor e salva la posizione.",
+    displayRelease: "Migliorate la proiezione di PowerPoint e la gestione della memoria. In Windows la proiezione esterna si apre a schermo intero. Premi F11 nella finestra dell’operatore per attivarlo o disattivarlo.",
+    contrastRelease: "Regola il contrasto separatamente in anteprima e dal vivo con Originale, Automatico o Inverti.",
     guideRelease: "La guida è disponibile offline in Impostazioni → Informazioni.",
     lyricView: "Vista di navigazione del brano",
     thumbnails: "Miniature",
     simpleLyrics: "Testo semplice",
     transparentCountdown: "Trasparente / Usa lo sfondo attuale",
     transparentCountdownHint: "Mostra il testo del conto alla rovescia sopra l’immagine attuale.",
+    resetTimerPosition: "Ripristina al centro",
+    previewContrast: "Contrasto testo in PREVIEW",
+    liveContrast: "Contrasto testo in LIVE",
+    textContrast: { original: "Originale", auto: "Automatico", invert: "Inverti" },
     guide: "Guida di ALIVE Presenter",
     guideDescription: "Consulta la guida nell’app, anche senza internet.",
     openGuide: "Apri la guida",

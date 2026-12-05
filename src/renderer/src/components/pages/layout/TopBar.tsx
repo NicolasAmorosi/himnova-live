@@ -1,12 +1,35 @@
 import { useState } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
-import { BrandMark, Button, Icon, IconButton, Kbd, Toolbar, Tooltip } from "@renderer/components/ui";
+import { BrandMark, Button, Icon, IconButton, Kbd, Select, Toolbar, Tooltip } from "@renderer/components/ui";
 import { selectOutputMemo, useProjectionStore } from "@renderer/stores/projection.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { goLive, setOverlayDirect, toggleOverlay } from "@renderer/lib/actions/playback";
 import { hasUnsavedChanges, newProgram, saveCurrentProgram } from "@renderer/lib/actions/programs";
 import { ConfirmModal } from "@renderer/components/shared/modal";
 import { usePreviewContent, usePreviewTimerOverlay } from "@renderer/lib/hooks/use-preview";
+import { useSettingsStore } from "@renderer/stores/settings.store";
+import { TEXT_CONTRAST_MODES, type TextContrastMode } from "@shared/types/settings";
+
+function TextContrastSelect({ preview = false }: { preview?: boolean }) {
+  const t = useT();
+  const key = preview ? "text.previewContrast" : "text.contrast";
+  const mode = useSettingsStore((s) => s.settings[key]);
+  const update = useSettingsStore((s) => s.update);
+  const label = t(preview ? "alive.previewContrast" : "alive.liveContrast");
+  return (
+    <div className="flex min-w-0 items-center gap-1" title={label}>
+      <span className="shrink-0 text-muted-foreground"><Icon name="sun" /></span>
+      <Select
+        aria-label={label}
+        className="w-24"
+        onChange={(value) => void update({ [key]: value as TextContrastMode })}
+        options={TEXT_CONTRAST_MODES.map((value) => ({ label: t(`alive.textContrast.${value}`), value }))}
+        title={label}
+        value={mode}
+      />
+    </div>
+  );
+}
 
 type TopBarProps = {
   onOpenPrograms: (opts?: { mode: "create" }) => void;
@@ -120,7 +143,8 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
         {/* 32 px like every control of a bar, not the 40 of what is pressed
             during a service: the bar is a strip tall like all the others
             (owner, 2026-11-06). They keep their width and their words. */}
-        <div className="flex items-center justify-end px-3">
+        <div className="flex items-center justify-end gap-1.5 px-3">
+          <TextContrastSelect preview />
           <Tooltip content={<>{t("footerHints.goLive")}<Kbd>{t("keys.enter")}</Kbd></>}>
             <Button disabled={previewContent === null && !timerOverlay} onClick={() => void goLive()} size="sm" variant="live">
               <Icon name="play" /> {t("actions.goLive")}
@@ -129,6 +153,7 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
         </div>
 
         <div className="flex items-center justify-end gap-1.5 px-3">
+          <TextContrastSelect />
           <Tooltip content={<>{t("footerHints.logo")}<Kbd>L</Kbd></>}>
             <Button
               className="w-24 px-2"

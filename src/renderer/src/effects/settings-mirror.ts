@@ -57,6 +57,7 @@ export function startSettingsMirror(): () => void {
         ),
     ],
     [["bible.style"], (settings) => projection().setBibleStyle(settings["bible.style"])],
+    [["text.contrast"], (settings) => projection().setTextContrast(settings["text.contrast"])],
     // What a model slide leaves to the machine: the face for a missing font, the language of chart numbers.
     [
       ["slides.fallbackFont", "ui.locale"],

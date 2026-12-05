@@ -504,7 +504,7 @@ const es = {
         title: "Canciones y letra",
         intro: "Importa canciones, busca una sección y elige un fondo para el culto.",
         steps: "En Canciones, usa Importar y selecciona el archivo Songs.db de EasyWorship. Busca la canción importada y agrégala al Programa." + "\n" +
-          "Elige Miniaturas o Letra simple debajo del monitor. Selecciona una fila en PREVIEW para prepararla o en EN VIVO para proyectarla. Los botones de sección permiten saltar entre partes." + "\n" +
+          "Elige Miniaturas o Letra simple debajo del monitor. En Letra simple, haz clic una vez en PREVIEW para seleccionar una letra y dos veces para proyectarla. En EN VIVO, un clic cambia la proyección. Los botones de sección permiten saltar entre partes." + "\n" +
           "Arrastra un video de Medios sobre una canción del Programa para asignarle un fondo temporal. Usa Quitar el fondo asignado para volver al tema de la canción. El video sigue al cambiar de diapositiva.",
       },
       media: {
@@ -522,7 +522,7 @@ const es = {
       countdowns: {
         title: "Cuentas regresivas",
         intro: "Usa una cuenta con fondo propio o sobre el contenido que ya está al aire.",
-        steps: "Abre Funciones → Utilidades → Editar escenas. Configura duración, texto, tipografía y mensaje final. Para una cuenta independiente, elige un fondo sólido, degradado o de imagen." + "\n" +
+        steps: "Abre Funciones → Utilidades → Editar escenas. Configura duración, texto, tipografía y mensaje final. Arrastra el texto en el lienzo o usa Restablecer al centro. Guarda la escena para conservar la posición. Para una cuenta independiente, elige un fondo sólido, degradado o de imagen." + "\n" +
           "Para superponerla, activa Transparente / Usar el fondo actual en Fondo. Envía primero el medio a EN VIVO. Selecciona la cuenta para prepararla en PREVIEW y pulsa EN VIVO para mostrarla." + "\n" +
           "En la fila de la cuenta en EN VIVO puedes pausar, reanudar o reiniciar. Usa Ocultar y pulsa EN VIVO en esa fila para volver a mostrarla. NEGRO y LOGO también la cubren.",
       },
@@ -530,17 +530,25 @@ const es = {
         title: "Pantallas y copias de seguridad",
         intro: "Asigna las pantallas y conserva una copia de recuperación.",
         steps: "En Configuración → Pantallas, elige la salida de proyección. Si usas una pantalla de escenario, asígnala por separado. Comprueba la imagen en la pantalla real antes del culto." + "\n" +
+          "En Windows, usa el modo Extender. La proyección externa abre a pantalla completa y, en la pantalla del operador, se abre en una ventana. F11 alterna la pantalla completa en la ventana activa. Esc sale de la pantalla completa." + "\n" +
+          "Usa los controles del sol para ajustar el contraste en PREVIEW y EN VIVO por separado. Original mantiene los colores, Auto analiza el fondo e Invertir cambia el tratamiento claro u oscuro configurado." + "\n" +
           "En Configuración, usa las copias de seguridad antes de un cambio importante. Para restaurar, elige la copia correcta y revisa la confirmación. Guarda por separado los archivos multimedia vinculados.",
       },
     },
     closeGuide: "Cerrar guía",
-    countdownRelease: "Las cuentas regresivas transparentes usan la imagen actual y se pueden mostrar u ocultar por separado.",
+    countdownRelease: "Las cuentas regresivas transparentes usan la imagen actual. Arrastra el texto en el editor de escenas para guardar su posición.",
+    displayRelease: "Mejoras en la proyección de PowerPoint y en el uso de memoria. La proyección externa abre a pantalla completa en Windows. Pulsa F11 en la ventana del operador para alternar.",
+    contrastRelease: "Ajusta el contraste del texto en PREVIEW y EN VIVO con Original, Auto o Invertir.",
     guideRelease: "La guía del operador está disponible sin conexión en Configuración → Acerca de.",
     lyricView: "Vista de navegación de la canción",
     thumbnails: "Miniaturas",
     simpleLyrics: "Letra simple",
     transparentCountdown: "Transparente / Usar el fondo actual",
     transparentCountdownHint: "Muestra el texto de la cuenta regresiva sobre la imagen actual.",
+    resetTimerPosition: "Restablecer al centro",
+    previewContrast: "Contraste de texto en PREVIEW",
+    liveContrast: "Contraste de texto en LIVE",
+    textContrast: { original: "Original", auto: "Auto", invert: "Invertir" },
     guide: "Guía de ALIVE Presenter",
     guideDescription: "Consulta la guía del operador en la aplicación, también sin internet.",
     openGuide: "Abrir guía",

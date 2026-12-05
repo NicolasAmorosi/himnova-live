@@ -115,6 +115,11 @@
  * the projector output silently disagree with what the LIVE monitor shows,
  * which the confidence-monitor invariant (CLAUDE.md) doesn't allow.
  */
+@keyframes wa-reveal-slide-bar {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
 @keyframes wa-scene-fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }

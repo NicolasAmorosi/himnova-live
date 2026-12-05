@@ -16,6 +16,7 @@ import type { UtilityScene } from "./utility";
 import type { ResolvedSong, SongChord, SongLanguage, SongMediaBackground, SongTheme } from "./song";
 import type { SongDetour } from "../song-jump";
 import type { AudioOut } from "./audio";
+import type { TextContrastMode } from "./settings";
 
 /** Which video (if any) is the current *base* content, independent of BLACK/
  *  LOGO. Present on every `ProjectionOutput` variant (including "black" and
@@ -288,6 +289,8 @@ export type SongVideo = { url: string; epoch: number; fit: BackgroundFit; poster
 export type PreviewSongSurface = "preview" | "theme";
 
 export type ProjectionOutput = ProjectionOutputKind & {
+  /** Native text contrast treatment. Never applied to slide/PDF/image/video pixels. */
+  textContrast?: TextContrastMode;
   videoUnderlay: VideoUnderlay;
   slideVideo: SlideVideo;
   /** Absent when the live content is no song with a video background. */

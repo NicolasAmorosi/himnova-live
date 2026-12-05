@@ -135,6 +135,9 @@ export const SCENE_STYLE_VERSION = 1;
 export type SceneStyle = {
   version: typeof SCENE_STYLE_VERSION;
   background: SceneBackground;
+  /** Normalized text-block position (0..1). The default remains centred;
+   *  operator drag positioning is independent of verticalAlign. */
+  position?: { x: number; y: number };
   /** `null` = the app's own Noto Sans. Anything else is the family name of a
    *  font installed on this machine (`queryLocalFonts()`), which is why it is
    *  only ever rendered through `cssFontFamily()` below and falls back to Noto

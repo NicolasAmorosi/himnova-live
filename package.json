@@ -76,6 +76,7 @@
   "build": {
     "appId": "org.alivechurch.presenter",
     "productName": "ALIVE Presenter",
+    "buildVersion": "1.0.1.1",
     "artifactName": "ALIVE-Presenter-${version}-${os}-${arch}.${ext}",
     "asar": true,
     "asarUnpack": [

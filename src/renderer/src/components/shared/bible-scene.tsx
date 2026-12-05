@@ -5,6 +5,7 @@ import { StageImage } from "./stage-image";
 import { bibleReferenceLines, type BibleStyle } from "@shared/types/bible-style";
 import { cssFontFamily, cssSceneBackground, type SceneVerticalAlign } from "@shared/types/scene-style";
 import type { ProjectionOutput } from "@shared/types/projection";
+import type { TextContrastMode } from "@shared/types/settings";
 
 export type BibleOutput = Extract<ProjectionOutput, { kind: "bible" }>;
 
@@ -253,7 +254,7 @@ export function BibleScene({
     textAlign: style.textAlign,
     width: `${style.maxWidthCqw}cqw`,
   };
-  const verseStyle = { ...textStyle(style.text), fontSize: `${sizeCqw}cqw` };
+  const verseStyle = { ...textStyle(style.text, undefined, output.textContrast), fontSize: `${sizeCqw}cqw` };
   const columnRef = (column: number) => (el: HTMLParagraphElement | null) => {
     textRefs.current[column] = el;
   };
@@ -267,11 +268,13 @@ export function BibleScene({
 
   return (
     <>
-      {background ? <div className="absolute inset-0" style={{ background }} /> : null}
+      {background ? <div className="absolute inset-0" data-contrast-backdrop="" style={{ background }} /> : null}
 
       {imageBackground && backgroundUrl ? (
         <StageImage
           className="absolute inset-0 size-full"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           onError={() => onImageError?.(backgroundUrl)}
           src={backgroundUrl}
           style={{ objectFit: imageBackground.fit }}
@@ -297,33 +300,35 @@ export function BibleScene({
           <div
             className="grid max-h-full min-h-0 grid-cols-2 items-start gap-y-[1.2cqw] overflow-hidden"
             data-bible-parallel=""
+            data-adaptive-text=""
             ref={blockRef}
             style={{ ...blockStyle, columnGap: `${PARALLEL_GAP_CQW}cqw` }}
           >
-            {above ? <ReferenceLines lines={referenceLines} style={style} /> : null}
-            {above ? <ReferenceLines lines={parallelLines} style={style} /> : null}
+            {above ? <ReferenceLines lines={referenceLines} style={style} textContrast={output.textContrast} /> : null}
+            {above ? <ReferenceLines lines={parallelLines} style={style} textContrast={output.textContrast} /> : null}
             <p dir="auto" ref={columnRef(0)} style={verseStyle}>
               {text}
             </p>
             <p dir="auto" ref={columnRef(1)} style={verseStyle}>
               {parallel.text}
             </p>
-            {below ? <ReferenceLines lines={referenceLines} style={style} /> : null}
-            {below ? <ReferenceLines lines={parallelLines} style={style} /> : null}
+            {below ? <ReferenceLines lines={referenceLines} style={style} textContrast={output.textContrast} /> : null}
+            {below ? <ReferenceLines lines={parallelLines} style={style} textContrast={output.textContrast} /> : null}
           </div>
         ) : (
           <div
             className="flex max-h-full min-h-0 flex-col gap-[1.2cqw] overflow-hidden"
+            data-adaptive-text=""
             ref={blockRef}
             style={blockStyle}
           >
-            {above ? <ReferenceLines lines={referenceLines} style={style} /> : null}
+            {above ? <ReferenceLines lines={referenceLines} style={style} textContrast={output.textContrast} /> : null}
             {/* `dir="auto"`, like a song's lines: an Arabic or Hebrew version
                 reads right to left, punctuation included. */}
             <p dir="auto" ref={columnRef(0)} style={verseStyle}>
               {text}
             </p>
-            {below ? <ReferenceLines lines={referenceLines} style={style} /> : null}
+            {below ? <ReferenceLines lines={referenceLines} style={style} textContrast={output.textContrast} /> : null}
           </div>
         )}
       </div>
@@ -335,12 +340,12 @@ export function BibleScene({
  *  an empty `<p>`: a hidden reference must cost nothing at all, and an empty
  *  paragraph still claims its own leading and the block's `gap` — which would
  *  shift a middle-aligned verse off centre for a line nobody can see. */
-function ReferenceLines({ lines, style }: { lines: readonly string[]; style: BibleStyle }) {
+function ReferenceLines({ lines, style, textContrast }: { lines: readonly string[]; style: BibleStyle; textContrast: TextContrastMode | undefined }) {
   if (lines.length === 0) return null;
   return (
     <div>
       {lines.map((line) => (
-        <p key={line} style={textStyle(style.reference)}>
+        <p key={line} style={textStyle(style.reference, undefined, textContrast)}>
           {line}
         </p>
       ))}

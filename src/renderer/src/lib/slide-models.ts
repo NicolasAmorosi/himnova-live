@@ -5,13 +5,18 @@ import { fontsChanged } from "@renderer/components/shared/slide-view/slide-metri
 
 /**
  * The slide models this window has asked for, by url (`slideModelUrl`): each
- * is fetched once (immutable, like a slide image) and is only handed out once
+ * is shared by the visible tiles and monitors while it is in the cache, and is handed out after
  * its deck's embedded fonts are loaded and its pictures decoded — so a slide
  * never paints in a fallback face and then reflows, and the projector never
  * shows a picture arriving after its slide. Neighbouring slides are asked for
  * ahead of time (`OutputView`'s preload), which is what makes a change instant.
  */
-const ready = new Map<string, SlideModel>();
+const ready = new Map<string, { model: SlideModel; bytes: number }>();
+// The operator's two virtualized grids share this cache, while the projector
+// has its own. Bound both by model count and approximate parsed size.
+const READY_MODEL_LIMIT = 48;
+const READY_MODEL_BYTES = 12 * 1024 * 1024;
+let readyBytes = 0;
 const pending = new Map<string, Promise<SlideModel | null>>();
 /** Each embedded font's load, by url: a second slide of the deck waits for the one the first started. */
 const fontLoads = new Map<string, Promise<void>>();
@@ -32,12 +37,16 @@ export function partResolver(modelUrl: string): (part: string) => string {
 }
 
 export function peekSlideModel(url: string): SlideModel | null {
-  return ready.get(url) ?? null;
+  return ready.get(url)?.model ?? null;
 }
 
 export function loadSlideModel(url: string): Promise<SlideModel | null> {
   const done = ready.get(url);
-  if (done) return Promise.resolve(done);
+  if (done) {
+    ready.delete(url);
+    ready.set(url, done);
+    return Promise.resolve(done.model);
+  }
   const inFlight = pending.get(url);
   if (inFlight) return inFlight;
   const promise = (async (): Promise<SlideModel | null> => {
@@ -51,7 +60,16 @@ export function loadSlideModel(url: string): Promise<SlideModel | null> {
         Promise.all([registerFonts(deckId, model, named.families), loadFaces(named.shorthands), warmPictures(model, partResolver(url))]),
         new Promise((resolve) => setTimeout(resolve, MODEL_WARM_CAP_MS)),
       ]);
-      ready.set(url, model);
+      const bytes = Math.max(4096, Number(response.headers?.get("content-length") ?? 0) * 4);
+      if (bytes <= READY_MODEL_BYTES) {
+        ready.set(url, { model, bytes });
+        readyBytes += bytes;
+        for (const [oldest, entry] of ready) {
+          if (ready.size <= READY_MODEL_LIMIT && readyBytes <= READY_MODEL_BYTES) break;
+          ready.delete(oldest);
+          readyBytes -= entry.bytes;
+        }
+      }
       return model;
     } catch {
       return null;
@@ -64,11 +82,8 @@ export function loadSlideModel(url: string): Promise<SlideModel | null> {
 }
 
 /**
- * The model at `url` with the url it belongs to. While a new url loads, the
- * last ready one stays — like an `<img>` keeping its picture until the next has
- * decoded — so moving to a slide not yet warmed never flashes an empty stage.
- * One that cannot load clears the stage, like a broken `<img>`: the last slide
- * staying up would tell the operator the deck had moved when it had not.
+ * Keep the last complete frame while a cold slide of the same deck loads.
+ * A superseded request cannot commit after a newer selection.
  */
 export function useSlideModel(
   url: string | null,
@@ -100,10 +115,10 @@ export function useSlideModel(
       alive = false;
     };
   }, [url]);
-  // A warm model is handed out on the render that asks for it: `shown` only catches up in the effect, so the previous
-  // slide was drawn once more first (2026-11-15 audit, R25).
+  // A warm model is handed out on the render that asks for it.
   const cached = url && shown?.url !== url ? peekSlideModel(url) : null;
-  return url && cached ? { url, model: cached } : shown;
+  if (url && cached) return { url, model: cached };
+  return url && shown && deckIdOfUrl(url) === deckIdOfUrl(shown.url) ? shown : null;
 }
 
 /** The deck's embedded fonts this slide's text names, registered once per window. They beat an installed

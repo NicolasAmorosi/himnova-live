@@ -500,7 +500,7 @@ const pt: Messages = {
         title: "Músicas e letras",
         intro: "Importe músicas, encontre uma seção e escolha o fundo para o culto.",
         steps: "Em Músicas, use Importar e selecione o arquivo Songs.db do EasyWorship. Procure a música importada e adicione ao roteiro." + "\n" +
-          "Escolha Miniaturas ou Letra simples abaixo do monitor. Selecione uma linha na prévia para preparar ou no painel ao vivo para projetar. Os botões de seção levam direto aos versos, refrões e pontes." + "\n" +
+          "Escolha Miniaturas ou Letra simples abaixo do monitor. Na Letra simples, clique na prévia para selecionar a linha e dê um clique duplo para projetá-la. Ao vivo, um clique muda a projeção. Os botões de seção levam direto aos versos, refrões e pontes." + "\n" +
           "Arraste um vídeo da biblioteca de mídia para uma música no roteiro para atribuir um fundo temporário. Remova o fundo atribuído para voltar ao tema da música. O vídeo continua entre os slides.",
       },
       media: {
@@ -518,7 +518,7 @@ const pt: Messages = {
       countdowns: {
         title: "Contagens regressivas",
         intro: "Use um fundo próprio ou mostre a conta sobre o conteúdo ao vivo.",
-        steps: "Em Funções, abra o editor de cenas de tempo. Configure duração, textos, tipografia e mensagem final. Para uma cena independente, escolha um fundo sólido, degradê ou imagem." + "\n" +
+        steps: "Em Funções, abra o editor de cenas de tempo. Configure duração, textos, tipografia e mensagem final. Arraste o texto para posicioná-lo ou use Voltar ao centro. Salve a cena para guardar a posição. Para uma cena independente, escolha um fundo sólido, degradê ou imagem." + "\n" +
           "Para sobrepor, ative Transparente / Usar o fundo atual na seção de fundo. Primeiro projete a mídia. Escolha a contagem para preparar na prévia e mande ao vivo." + "\n" +
           "Na linha da contagem ao vivo, pause, retome ou reinicie. Use o controle da linha para ocultar ou mostrar a contagem novamente. A tela preta e o logotipo também a cobrem.",
       },
@@ -526,17 +526,25 @@ const pt: Messages = {
         title: "Telas e backups",
         intro: "Atribua as telas e mantenha uma cópia de recuperação.",
         steps: "Nas configurações de telas, escolha a saída de projeção. Se usar uma tela de palco, configure-a separadamente. Confira a imagem na tela física antes do culto." + "\n" +
+          "No Windows, use o modo Estender. A projeção abre em tela cheia na tela externa e em uma janela na tela do operador. F11 alterna a tela cheia na janela ativa. Esc sai da tela cheia." + "\n" +
+          "Use os controles do sol para ajustar o contraste na prévia e ao vivo separadamente. Original mantém as cores, Automático analisa o fundo e Inverter troca o tratamento claro ou escuro configurado." + "\n" +
           "Use o backup nas configurações antes de mudanças importantes. Para restaurar, selecione a cópia certa e revise a confirmação. Guarde separadamente os arquivos de mídia vinculados.",
       },
     },
     closeGuide: "Fechar guia",
-    countdownRelease: "As contagens regressivas transparentes usam a imagem atual e podem ser exibidas ou ocultadas separadamente.",
+    countdownRelease: "As contagens regressivas transparentes usam a imagem atual. Arraste o texto no editor e salve a posição.",
+    displayRelease: "Melhorias na projeção do PowerPoint e no uso de memória. No Windows, a projeção externa abre em tela cheia. Pressione F11 na janela do operador para alternar.",
+    contrastRelease: "Ajuste o contraste separadamente na prévia e ao vivo com Original, Automático ou Inverter.",
     guideRelease: "O guia do operador está disponível offline em Configurações → Sobre.",
     lyricView: "Visualização da navegação da música",
     thumbnails: "Miniaturas",
     simpleLyrics: "Letra simples",
     transparentCountdown: "Transparente / Usar o fundo atual",
     transparentCountdownHint: "Exibe o texto da contagem regressiva sobre a imagem atual.",
+    resetTimerPosition: "Voltar ao centro",
+    previewContrast: "Contraste de texto em PREVIEW",
+    liveContrast: "Contraste de texto em LIVE",
+    textContrast: { original: "Original", auto: "Automático", invert: "Inverter" },
     guide: "Guia do ALIVE Presenter",
     guideDescription: "Consulte o guia do operador no aplicativo, mesmo sem internet.",
     openGuide: "Abrir guia",

@@ -4,6 +4,7 @@ import { plateEdge, type PlateEdge, type PlatePosition } from "@shared/types/ove
 import type { ProjectionPlate } from "@shared/types/projection";
 import { sceneTextCss } from "./scene-text";
 import { StageImage } from "./stage-image";
+import type { TextContrastMode } from "@shared/types/settings";
 
 type Phase = "enter" | "leave";
 
@@ -78,7 +79,7 @@ function animates(plate: ProjectionPlate): boolean {
  * projector and on a monitor — both widths scale together. Re-measured when
  * the band resizes or the text changes; nothing else restarts the loop.
  */
-function TickerLine({ plate }: { plate: ProjectionPlate }) {
+function TickerLine({ plate, textContrast }: { plate: ProjectionPlate; textContrast: TextContrastMode | undefined }) {
   const { style } = plate;
   const clip = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
@@ -116,8 +117,8 @@ function TickerLine({ plate }: { plate: ProjectionPlate }) {
 
   const line = (
     <>
-      {plate.title ? <span style={sceneTextCss(style.title)}>{plate.title}</span> : null}
-      {plate.subtitle ? <span style={sceneTextCss(style.subtitle)}>{plate.subtitle}</span> : null}
+      {plate.title ? <span style={sceneTextCss(style.title, undefined, textContrast)}>{plate.title}</span> : null}
+      {plate.subtitle ? <span style={sceneTextCss(style.subtitle, undefined, textContrast)}>{plate.subtitle}</span> : null}
     </>
   );
   const copyStyle: CSSProperties = {
@@ -146,11 +147,13 @@ function PlateBox({
   onImageError,
   phase,
   plate,
+  textContrast,
 }: {
   onDone?: () => void;
   onImageError?: ((url: string) => void) | undefined;
   phase: Phase;
   plate: ProjectionPlate;
+  textContrast: TextContrastMode | undefined;
 }) {
   const ref = useRef<HTMLDivElement>(null);
 
@@ -183,6 +186,8 @@ function PlateBox({
     <div style={slotStyle(plate)}>
       <div
         ref={ref}
+        data-adaptive-text=""
+        data-contrast-plate=""
         style={{
           position: "relative",
           display: "flex",
@@ -199,6 +204,7 @@ function PlateBox({
         {banded ? (
           <div
             aria-hidden
+            data-contrast-backdrop=""
             style={{
               position: "absolute",
               inset: 0,
@@ -221,7 +227,7 @@ function PlateBox({
           />
         ) : null}
         {ticker ? (
-          <TickerLine plate={plate} />
+          <TickerLine plate={plate} textContrast={textContrast} />
         ) : plate.title || plate.subtitle ? (
           <div
             style={{
@@ -233,8 +239,8 @@ function PlateBox({
               ...(banner ? { flex: 1, textAlign: TEXT_ALIGN[plate.position] } : {}),
             }}
           >
-            {plate.title ? <p style={sceneTextCss(style.title)}>{plate.title}</p> : null}
-            {plate.subtitle ? <p style={sceneTextCss(style.subtitle)}>{plate.subtitle}</p> : null}
+            {plate.title ? <p style={sceneTextCss(style.title, undefined, textContrast)}>{plate.title}</p> : null}
+            {plate.subtitle ? <p style={sceneTextCss(style.subtitle, undefined, textContrast)}>{plate.subtitle}</p> : null}
           </div>
         ) : null}
       </div>
@@ -278,9 +284,11 @@ function EdgeStack({
 export function PlateLayer({
   onImageError,
   plates,
+  textContrast,
 }: {
   onImageError?: ((url: string) => void) | undefined;
   plates: readonly ProjectionPlate[];
+  textContrast?: TextContrastMode | undefined;
 }) {
   const [leaving, setLeaving] = useState<readonly ProjectionPlate[]>([]);
   const previous = useRef(plates);
@@ -314,9 +322,10 @@ export function PlateLayer({
         onDone={() => setLeaving((current) => current.filter((p) => p !== plate))}
         phase="leave"
         plate={plate}
+        textContrast={textContrast}
       />
     ) : (
-      <PlateBox key={plate.id} onImageError={onImageError} phase="enter" plate={plate} />
+      <PlateBox key={plate.id} onImageError={onImageError} phase="enter" plate={plate} textContrast={textContrast} />
     );
 
   return (

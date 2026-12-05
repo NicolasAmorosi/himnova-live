@@ -8,14 +8,16 @@ test("a legacy profile keeps its data and sees ALIVE release notes once", async 
   let app = first;
   await expect(app.control.getByRole("dialog", { name: "What's new" })).toHaveCount(0);
   const legacy = process.env["WORSHIP_E2E_LEGACY_EXECUTABLE"];
+  const legacyVersion = process.env["WORSHIP_E2E_LEGACY_VERSION"] ?? "2.16.0";
+  const legacySeen = legacyVersion === "2.16.0" ? "2.16" : `alive:${legacyVersion}`;
   if (legacy) {
-    await app.invoke("settings:set", { "ui.whatsNewSeen": "2.16" });
+    await app.invoke("settings:set", { "ui.whatsNewSeen": legacySeen });
     await app.quit();
     const current = process.env["WORSHIP_E2E_EXECUTABLE"];
     try {
       process.env["WORSHIP_E2E_EXECUTABLE"] = legacy;
       app = await relaunch(first);
-      expect(await app.electron.evaluate(({ app }) => app.getVersion())).toBe("2.16.0");
+      expect(await app.electron.evaluate(({ app }) => app.getVersion())).toBe(legacyVersion);
     } finally {
       if (current) process.env["WORSHIP_E2E_EXECUTABLE"] = current;
       else delete process.env["WORSHIP_E2E_EXECUTABLE"];
@@ -26,7 +28,7 @@ test("a legacy profile keeps its data and sees ALIVE release notes once", async 
     sections: parseLyrics("[Verse 1]\nA line from the saved profile", "en").sections, order: [], themeId: null,
   });
   const bible = await app.invoke<{ id: number }>("bible:installBundled", { code: "adb1905" });
-  await app.invoke("settings:set", { "ui.whatsNewSeen": "2.16", "welcome.pending": false, "welcome.firstStepsOpen": false });
+  await app.invoke("settings:set", { "ui.whatsNewSeen": legacySeen, "welcome.pending": false, "welcome.firstStepsOpen": false });
   await app.quit();
 
   const updated = await relaunch(app);

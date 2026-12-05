@@ -5,7 +5,7 @@ import { mt } from "../i18n";
 import { trustWindow } from "../ipc/trusted-senders";
 import { broadcast } from "../services/broadcast";
 import { operatorDisplay } from "./control-window";
-import { attachProjector } from "./projector-screen";
+import { attachProjector, projectorIsHidden, showProjectionFullscreen } from "./projector-screen";
 import { getSettingsRepo } from "../services/repos";
 import { projectorDisplayFor } from "@shared/display-roles";
 import { appIconPath } from "../paths";
@@ -14,6 +14,13 @@ const PRELOAD = path.join(__dirname, "../preload/index.js");
 /** The projector as a window: 16:9, like the stage's. */
 const WINDOWED_WIDTH = 800;
 const WINDOWED_HEIGHT = 450;
+
+export function windowedProjectionBounds(target: Display): Rectangle {
+  const area = target.workArea;
+  const width = Math.min(WINDOWED_WIDTH, area.width);
+  const height = Math.min(WINDOWED_HEIGHT, area.height);
+  return { x: area.x + Math.round((area.width - width) / 2), y: area.y + Math.round((area.height - height) / 2), width, height };
+}
 
 /**
  * Recreated (not reused) on every `projection:open`, exactly like the legacy
@@ -39,21 +46,16 @@ export function createProjectionWindow(displayId?: number): BrowserWindow {
   // only way to close it. Centred on that screen: `center` does nothing next to an `x`/`y`, and left
   // it in a corner, under the control window (A14).
   const windowed = target.id === operator.id;
-  const area = target.workArea;
-  const bounds = windowed
-    ? {
-        x: area.x + Math.round((area.width - WINDOWED_WIDTH) / 2),
-        y: area.y + Math.round((area.height - WINDOWED_HEIGHT) / 2),
-        width: WINDOWED_WIDTH,
-        height: WINDOWED_HEIGHT,
-      }
-    : target.bounds;
+  const windows = process.platform === "win32";
+  const bounds = windowed ? windowedProjectionBounds(target) : target.bounds;
 
   const win = new BrowserWindow({
     ...bounds,
     useContentSize: windowed,
     frame: windowed,
-    fullscreen: !windowed,
+    fullscreenable: true,
+    // On Windows set native fullscreen after the display position is set.
+    fullscreen: !windowed && !windows,
     alwaysOnTop: !windowed,
     skipTaskbar: !windowed,
     backgroundColor: "#000000",
@@ -85,14 +87,33 @@ export function createProjectionWindow(displayId?: number): BrowserWindow {
   // shortcuts there. macOS keeps `show()`: a native fullscreen window on a
   // second display was verified with it (2026-10-14 rehearsal), and
   // `showInactive` there has not been.
-  win.once("ready-to-show", () => (process.platform === "win32" ? win.showInactive() : win.show()));
+  win.once("ready-to-show", () => {
+    if (projectorIsHidden(win) || win.isVisible()) return;
+    if (windows && !windowed) showProjectionFullscreen(win, target);
+    else if (windows) win.showInactive();
+    else win.show();
+  });
   logPlacement(win, target, windowed);
   // The projector has no keys of its own. Whatever reaches it — on macOS it
   // takes the keyboard when it opens, and a click on its screen gives it the
   // keyboard on any system — is the operator's shortcut, answered by the
   // control window as if pressed there; before this, → and B did nothing until
   // the operator clicked back on the control window.
-  forwardKeysToControl(win);
+  forwardKeysToControl(win, windows ? (input) => {
+    const display = screen.getDisplayMatching(win.getBounds());
+    if (display.id === operatorDisplay().id) return false;
+    if (input.key !== "F11" && !(input.key === "Escape" && win.isFullScreen())) return false;
+    if (input.isAutoRepeat) return true;
+    if (win.isFullScreen()) {
+      win.setFullScreen(false);
+      win.setAlwaysOnTop(false);
+      win.setSkipTaskbar(false);
+      win.setBounds(windowedProjectionBounds(display), false);
+    } else {
+      showProjectionFullscreen(win, display);
+    }
+    return true;
+  } : undefined);
   if (!windowed) {
     win.setAlwaysOnTop(true, "screen-saver");
   }
@@ -120,10 +141,11 @@ function logPlacement(win: BrowserWindow, target: Display, windowed: boolean): v
 
 /** Every key that reaches `win` is the operator's shortcut, answered by the
  *  control window as if pressed there (see the comment above its call). */
-export function forwardKeysToControl(win: BrowserWindow): void {
+export function forwardKeysToControl(win: BrowserWindow, handle?: (input: Electron.Input) => boolean): void {
   win.webContents.on("before-input-event", (event, input) => {
     if (input.type !== "keyDown" || input.control || input.meta || input.alt) return;
     event.preventDefault();
+    if (handle?.(input)) return;
     broadcast("projector-key", { key: input.key, repeat: input.isAutoRepeat, shift: input.shift, code: input.code });
   });
 }

@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -42,6 +43,7 @@ import { TimerScene } from "./timer-scene";
 import { SongScene } from "./song-scene";
 import { PlateLayer } from "./plate-layer";
 import { StageImage } from "./stage-image";
+import { useAdaptiveContrast } from "./use-adaptive-contrast";
 import { FramePacer } from "@renderer/lib/frame-pacer";
 import { followProjector } from "@renderer/lib/follow-projector";
 import { releaseMedia } from "@renderer/lib/release-media";
@@ -397,6 +399,7 @@ function LiveVideo({
   return (
     <video
       autoPlay={shouldPlay}
+      data-contrast-video=""
       // Its sound is measured off a copy (`lib/level-tap.ts`), and a cross-origin element cannot be captured. On
       // every media element of every view, so none depends on how Chromium shares a url's data across them.
       crossOrigin="anonymous"
@@ -468,6 +471,7 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
     };
     let raf = 0;
     let off: () => void;
+    let releasePacingBuffers: (() => void) | undefined;
     if (!paced) {
       off = window.worship.onVideoFrame(frameKey, (frame) => present(frame, frame.displayWidth, frame.displayHeight));
     } else {
@@ -475,6 +479,9 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
       // put up at an animation frame. Three copies: two waiting at most, the oldest dropped past that.
       const free = [0, 1, 2].map(() => new OffscreenCanvas(1, 1));
       const queue: OffscreenCanvas[] = [];
+      releasePacingBuffers = () => {
+        for (const buffer of [...free, ...queue]) buffer.width = buffer.height = 1;
+      };
       const pacer = new FramePacer();
       off = window.worship.onVideoFrame(frameKey, (frame) => {
         if (!raf) raf = requestAnimationFrame(loop);
@@ -506,6 +513,9 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
     return () => {
       off();
       cancelAnimationFrame(raf);
+      releasePacingBuffers?.();
+      // The layout cleanup already copied the outgoing frame if needed.
+      canvas.width = canvas.height = 0;
     };
     // Keyed by `frameKey` at the call site: one canvas, one stream of frames.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -522,7 +532,7 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
   }, []);
 
   return (
-    <canvas className={className} data-frame-key={frameKey} height={0} ref={canvasRef} style={style} width={0} />
+    <canvas className={className} data-contrast-video="" data-frame-key={frameKey} height={0} ref={canvasRef} style={style} width={0} />
   );
 }
 
@@ -771,7 +781,7 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
           broken video, and the notice on this stage already says why it is
           still. */}
       {output.kind === "video" && !frozenFrame && posterUrl ? (
-        <StageImage className="size-full object-contain" src={posterUrl} />
+        <StageImage className="size-full object-contain" crossOrigin="anonymous" data-contrast-backdrop="" src={posterUrl} />
       ) : null}
 
       {output.kind === "logo" && !output.url ? <LogoScene onImageError={onImageError} output={output} /> : null}
@@ -779,6 +789,8 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
       {(output.kind === "logo" && output.url) || output.kind === "image" ? (
         <StageImage
           className="size-full object-contain"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           onError={() => {
             if (output.url) onImageError?.(output.url);
           }}
@@ -795,6 +807,8 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
       {output.kind === "slide" && !output.modelUrl ? (
         <StageImage
           className="size-full object-contain"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           decoding={mode === "live" ? "sync" : "async"}
           holdLastGood
           onError={() => onImageError?.(output.url)}
@@ -888,12 +902,17 @@ const SceneLayer = memo(function SceneLayer({
   return (
     <div
       className={cn("absolute inset-0 flex items-center justify-center", opaque && !bars && "bg-black")}
+      data-contrast-scene=""
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget && role === "leaving") onLeaveComplete?.(seq);
       }}
       style={transitionStyle(role, transition, 1, held, incomingCovers)}
     >
-      {bars && output.kind === "slide" && output.enter ? (
+      {bars && output.kind === "slide" && output.enter && output.modelUrl ? (
+        <ModelRandomBars durationMs={transition.durationMs} seed={output.enter.seq} vertical={transition.style === "random-bars-vertical"}>
+          {scene(onImageError)}
+        </ModelRandomBars>
+      ) : bars && output.kind === "slide" && output.enter ? (
         <RandomBars
           durationMs={transition.durationMs}
           seed={output.enter.seq}
@@ -907,6 +926,34 @@ const SceneLayer = memo(function SceneLayer({
     </div>
   );
 });
+
+/** Reveal one model through the bars. Duplicating its SVG, images and text 60
+ * times makes a heavy deck expensive to paint on the external display. */
+function ModelRandomBars({ children, durationMs, seed, vertical }: { children: ReactNode; durationMs: number; seed: number; vertical: boolean }) {
+  const clipId = useId();
+  const share = 1 / RANDOM_BAR_COUNT;
+  return (
+    <>
+      <svg aria-hidden="true" className="absolute size-0">
+        <defs>
+          <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+            {randomBarDelays(seed, durationMs).map((delay, bar) => (
+              <rect
+                key={bar}
+                x={vertical ? bar * share : 0}
+                y={vertical ? 0 : bar * share}
+                width={vertical ? share : 1}
+                height={vertical ? 1 : share}
+                style={{ animation: `wa-reveal-slide-bar 1ms step-end ${delay}ms both` }}
+              />
+            ))}
+          </clipPath>
+        </defs>
+      </svg>
+      <div className="absolute inset-0 bg-black" style={{ clipPath: `url(#${clipId})` }}>{children}</div>
+    </>
+  );
+}
 
 /**
  * The slide entering by random bars: `RANDOM_BAR_COUNT` strips across the
@@ -1215,6 +1262,8 @@ export function OutputView({
   videoRef,
   videoStill,
 }: OutputViewProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  useAdaptiveContrast(stageRef, output.textContrast, output.kind);
   const paced = mode === "live" || pacedVideo;
   // Warm the neighbouring slides so a change never waits on a decode. Plain
   // Image objects rather than hidden DOM nodes: no layout, no paint, and
@@ -1245,7 +1294,7 @@ export function OutputView({
     }
 
     for (const url of wanted) {
-      if (warmed.has(url)) continue;
+      if (warmed.has(url) || url === wanted[0]) continue;
       // A slide model is warmed by loading it (fonts and pictures included);
       // it is small, so there is nothing worth aborting.
       if (url.endsWith("/model")) {
@@ -1661,6 +1710,7 @@ export function OutputView({
         "@container relative size-full overflow-hidden bg-black text-white",
         className,
       )}
+      ref={stageRef}
     >
       {/* First of all: under every scene layer. Keyed by its epoch, so a new
           song's video is a new element and the same song's slides are not. */}
@@ -1757,12 +1807,12 @@ export function OutputView({
 
       {/* Above every scene layer and both videos, outside all of them — see
           `PlateLayer`. */}
-      <PlateLayer onImageError={handlePlateImageError} plates={output.plates} />
+      <PlateLayer onImageError={handlePlateImageError} plates={output.plates} textContrast={output.textContrast} />
       {output.countdownOverlay ? (
         <div className="pointer-events-none absolute inset-0 z-30" data-countdown-overlay="">
           <TimerScene
             key={output.countdownOverlay.sceneId}
-            output={output.countdownOverlay.timer}
+            output={{ ...output.countdownOverlay.timer, textContrast: output.textContrast }}
             transparent
           />
         </div>

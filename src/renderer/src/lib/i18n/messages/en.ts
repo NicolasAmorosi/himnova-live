@@ -499,7 +499,7 @@ const en: Messages = {
         title: "Songs and lyrics",
         intro: "Import songs, find a section and choose a background for the service.",
         steps: "In Songs, use Import and choose the EasyWorship Songs.db file. Search the imported library and add the song to the Schedule." + "\n" +
-          "Choose Thumbnails or Simple Lyrics below either song monitor. Click a lyric row in Preview to stage it, or click one in Live to change the projection. Use the section buttons to jump between sections." + "\n" +
+          "Choose Thumbnails or Simple Lyrics below either song monitor. In Simple Lyrics, click once in Preview to select a lyric and double-click to send that lyric live. Click once in Live to change the projection. Use the section buttons to jump between sections." + "\n" +
           "Drag a video from Media onto a scheduled song to assign a temporary motion background. Use Remove background override on the schedule row to return to the song theme. The video continues playing across lyric slides.",
       },
       media: {
@@ -517,7 +517,7 @@ const en: Messages = {
       countdowns: {
         title: "Countdowns",
         intro: "Run a standalone countdown or show it over media already playing.",
-        steps: "Open Functions → Timers → Edit scenes. Set the duration, text, typography and end message. For a standalone countdown, choose a solid, gradient or image background." + "\n" +
+        steps: "Open Functions → Timers → Edit scenes. Set the duration, text, typography and end message. Drag the timer text in the canvas, or use Reset to center. Save the scene to keep its position. For a standalone countdown, choose a solid, gradient or image background." + "\n" +
           "For an overlay, enable Transparent / Use Current Background in Background. First send your media live. Pick the countdown to stage it in Preview, then use GO LIVE to show it over the live picture." + "\n" +
           "In the Live countdown row, pause, resume or reset the timer. Use Hide to take it off screen and GO LIVE on that row to show it again. BLACK and LOGO also cover the countdown.",
       },
@@ -525,17 +525,25 @@ const en: Messages = {
         title: "Displays and backups",
         intro: "Set display roles and keep a recovery copy.",
         steps: "In Settings → Screens, choose the projection display. Assign a stage display separately if you use one. Check the picture on the actual display before the service." + "\n" +
+          "On Windows, use Extend mode. Projection opens fullscreen on the external display and in a movable window on the operator’s display. F11 toggles fullscreen on the focused operator or external projection window. Escape exits fullscreen." + "\n" +
+          "Use the sun controls above Preview and Live to set text contrast independently. Original uses the theme colors, Auto samples the background, and Invert switches to the opposite of the configured light or dark text." + "\n" +
           "In Settings → Backups, create and keep a backup before a major change. To restore, choose the intended backup and review the confirmation. Keep a separate copy of linked media files.",
       },
     },
     closeGuide: "Close guide",
-    countdownRelease: "Transparent countdowns use the current picture and can be shown or hidden independently.",
+    countdownRelease: "Transparent countdowns use the current picture. Drag the timer text in the scene editor to set and save its position.",
+    displayRelease: "Improved PowerPoint picture rendering and reduced slide cache memory. External projection uses fullscreen on Windows. Press F11 to toggle operator fullscreen.",
+    contrastRelease: "Set text contrast separately in Preview and Live with Original, Auto or Invert.",
     guideRelease: "The operator guide is available offline in Settings → About.",
     lyricView: "Song navigation view",
     thumbnails: "Thumbnails",
     simpleLyrics: "Simple Lyrics",
     transparentCountdown: "Transparent / Use Current Background",
     transparentCountdownHint: "Show the countdown text over the current picture.",
+    resetTimerPosition: "Reset to center",
+    previewContrast: "Preview text contrast",
+    liveContrast: "Live text contrast",
+    textContrast: { original: "Original", auto: "Auto", invert: "Invert" },
     guide: "ALIVE Presenter guide",
     guideDescription: "Read the operator guide in the app, even offline.",
     openGuide: "Open guide",
