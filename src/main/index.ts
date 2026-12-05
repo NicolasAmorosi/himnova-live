@@ -63,7 +63,6 @@ import { stopDeckClips } from "./media/deck-clips";
 import { stopPreviewEngine, syncLiveEngine } from "./media/engine-sessions";
 import { appendLogLine, crashDialogText, installMainLog } from "./logging";
 import { initUpdates } from "./updates/updater";
-import { retireFormerMacApp } from "./updates/former-mac-app";
 import { LATEST_WHATS_NEW } from "@shared/whats-new";
 import { stageSharesProjector } from "@shared/display-roles";
 
@@ -89,6 +88,8 @@ installMainLog(path.join(userDataDir, "main.log"));
 
 // Must run before app.whenReady().
 registerWorshipScheme();
+
+if (process.platform === "win32") app.setAppUserModelId("org.alivechurch.presenter");
 
 // Every window this app will ever create — control, projection, and the
 // offscreen rasterizer — hardened from one place, before any of them exists.
@@ -371,7 +372,6 @@ if (gotSingleInstanceLock) {
     // After the window, like every launch chore: the check itself waits ten
     // more seconds, and a failed one only reaches `main.log`.
     initUpdates();
-    void retireFormerMacApp();
 
     app.on("activate", () => {
       // Counts only windows the user can actually see: the rasterizer is a

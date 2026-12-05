@@ -12,7 +12,11 @@ import { runMigrations } from "../../src/main/db/migrate";
 import { initRepos } from "../../src/main/services/repos";
 import type { EditorDraft } from "../../src/shared/types/editor-draft";
 
-vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir() }, BrowserWindow: {}, screen: {} }));
+vi.mock("electron", () => ({
+  app: { commandLine: { hasSwitch: () => true }, getPath: () => os.tmpdir() },
+  BrowserWindow: {},
+  screen: {},
+}));
 
 const { editorDraftsHandlers } = await import("../../src/main/ipc/handlers/editor-drafts");
 

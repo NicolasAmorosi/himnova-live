@@ -219,7 +219,7 @@ export function AboutSection() {
         </FieldRow>
         <FieldRow description={t("settings.licenseDesc")} label={t("settings.license")}>
           {/* The license's own identifier, like the version: not translated. */}
-          <Caption className="select-text">GPL-3.0</Caption>
+          <Caption className="select-text">GPL-3.0-or-later</Caption>
           <Button
             onClick={() =>
               void api.system.openSourceCode().catch((error: unknown) => console.warn("[about] could not open the repo", error))

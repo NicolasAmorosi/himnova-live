@@ -1,4 +1,4 @@
-Himnova Live ships these Bible versions, public-domain or freely licensed classics. A version is copied
+ALIVE Presenter ships these Bible versions, public-domain or freely licensed classics. A version is copied
 into the app's own database when it is installed (from Settings, or at first launch for the versions in
 the interface's language); the files here are never changed.
 
@@ -63,3 +63,20 @@ Bíblia Livre (biblialivre.xml), Brazilian Portuguese
   Source: eBible.org, porbr2018  https://ebible.org/Scriptures/details.php?id=porbr2018
   Changes: footnotes, cross references and headings left out, and the space before punctuation
   removed in 809 verses. The authors do not necessarily endorse these changes.
+
+Ang Dating Biblia (1905) (adb1905.xml, ADB), Filipino / Tagalog
+  Public domain. Philippine Bible Society, 1905. Transcribed by Richard and Dolores Long.
+  Source: CrossWire TagAngBiblia 1.2 via getBible https://api.getbible.net/v2/tagalog.json
+  Rights: https://www.crosswire.org/sword/copyright/ModInfoCopyright.jsp?modName=TagAngBiblia
+  Source SHA-256: 50f653ec89312b0c104788d6abda9693ea4eb69cf85c019d63a67090716ceef0
+  Converted from JSON to Zefania XML with the original verse numbers and book names.
+
+Ang Biblia (1917, Bugna) (cebb1917.xml, CEB-B), Cebuano / Bisaya
+  Public domain. Philippine Bible Society, 1917. The Bugna edition contains the original New Testament.
+  Edition and rights: https://www.ccel.org/ccel/bible/ceb_b.html
+  Public-domain notice in the CCEL edition: https://cloud-library.s3.amazonaws.com/cebuano/bibles/Bible_Cebuano.pdf
+  Verse source: CEBB, Christian Wagner (Light in Asia), digitization v1.0.8 checked against a print edition.
+  https://github.com/bzerangue/osis-bibles/blob/455e1913afae458445b49102d3e0375158dfba03/xx/cebb.xml
+  Source SHA-256: 68996026a21088fafb5a20c173263d07dc76472e0f19b01523a941f7112c1951
+  Converted from OSIS to Zefania XML. Paragraph marks removed and original verse numbers retained.
+  Cebuano book names: https://www.wordproject.org/bibles/ceb/index.htm

@@ -7,6 +7,7 @@ import { trustWindow } from "../ipc/trusted-senders";
 import { broadcast, controlWindows, registerBroadcastTarget } from "../services/broadcast";
 import { syncStageWindow } from "./stage-window";
 import { crashLimit } from "./crash-limit";
+import { appIconPath } from "../paths";
 
 const PRELOAD = path.join(__dirname, "../preload/index.js");
 
@@ -20,7 +21,9 @@ export function createControlWindow(): BrowserWindow {
     height: Math.min(900, height),
     minWidth: 1000,
     minHeight: 700,
-    backgroundColor: "#162231",
+    backgroundColor: "#17191e",
+    icon: appIconPath,
+    title: "ALIVE Presenter",
     show: false,
     webPreferences: {
       preload: PRELOAD,

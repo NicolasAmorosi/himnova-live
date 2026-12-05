@@ -381,7 +381,7 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   "programs.openId": null,
   "programs.liveRow": null,
   "ndi.output.enabled": false,
-  "ndi.output.name": "Himnova Live",
+  "ndi.output.name": "ALIVE Presenter",
   "ndi.output.resolution": "1080p",
   "ndi.output.fps": 30,
   "ndi.output.audio": true,

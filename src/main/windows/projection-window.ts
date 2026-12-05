@@ -8,6 +8,7 @@ import { operatorDisplay } from "./control-window";
 import { attachProjector } from "./projector-screen";
 import { getSettingsRepo } from "../services/repos";
 import { projectorDisplayFor } from "@shared/display-roles";
+import { appIconPath } from "../paths";
 
 const PRELOAD = path.join(__dirname, "../preload/index.js");
 /** The projector as a window: 16:9, like the stage's. */
@@ -57,6 +58,7 @@ export function createProjectionWindow(displayId?: number): BrowserWindow {
     skipTaskbar: !windowed,
     backgroundColor: "#000000",
     title: mt("window.projectionTitle"),
+    icon: appIconPath,
     show: false,
     webPreferences: {
       preload: PRELOAD,

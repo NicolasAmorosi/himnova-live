@@ -44,7 +44,7 @@ export const backupsHandlers: Pick<
   "backups:pick": async (_req, ev) => {
     const result = await showOpenDialogFor(ev.sender, {
       properties: ["openFile"],
-      filters: [{ name: "Himnova Live", extensions: ["db"] }],
+      filters: [{ name: "ALIVE Presenter", extensions: ["db"] }],
     });
     if (result.canceled || result.filePaths.length === 0) return null;
     return describeBackup(result.filePaths[0]!, "file");

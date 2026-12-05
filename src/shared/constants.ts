@@ -191,4 +191,6 @@ export const BUNDLED_BIBLE_SHORT: Readonly<Record<string, string>> = {
   diodati1885: "D1885",
   almeida1911: "A1911",
   biblialivre: "BLivre",
+  adb1905: "ADB",
+  cebb1917: "CEB-B",
 };

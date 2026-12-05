@@ -22,8 +22,8 @@ import { installerFile, loopbackFeedUrl, shouldCheckOnLaunch, statusForError } f
  * «When the app closes» — whose confirmation the control window has already
  * shown by the time `installUpdate` runs.
  *
- * The feed is the GitHub release marked Latest, the same one the landing
- * offers: `app-update.yml`, which electron-builder writes from `repository`.
+ * ALIVE Presenter is distributed separately. Only the development update
+ * tests may enable the updater, through their local fixture feed.
  */
 export const REPO_URL = "https://github.com/NicolasAmorosi/himnova-live";
 
@@ -55,6 +55,9 @@ export function getUpdateStatus(): UpdateStatus {
 }
 
 export function initUpdates(): void {
+  feedOverride = app.isPackaged ? null : loopbackFeedUrl(process.env.WORSHIP_UPDATE_FEED_URL);
+  if (!feedOverride) return;
+
   if (process.platform === "darwin") clearDownloadedDmg();
   const candidate = electronUpdater.autoUpdater;
   candidate.autoDownload = false;
@@ -65,11 +68,8 @@ export function initUpdates(): void {
   // provider hunts a `beta.yml` that no release carries. Off, it reads the
   // release marked Latest — which is a beta, by our convention.
   candidate.allowPrerelease = false;
-  feedOverride = loopbackFeedUrl(process.env.WORSHIP_UPDATE_FEED_URL);
-  if (feedOverride) {
-    candidate.setFeedURL({ provider: "generic", url: feedOverride });
-    candidate.forceDevUpdateConfig = true;
-  }
+  candidate.setFeedURL({ provider: "generic", url: feedOverride });
+  candidate.forceDevUpdateConfig = true;
   // `npm run dev`, an AppImage started without `APPIMAGE`, a snap.
   if (!candidate.isUpdaterActive()) return;
 

@@ -521,7 +521,8 @@ export const test = base.extend<Fixtures>({
     const crashLogFile = path.join(current.profile, "crash.log");
     const crashLog = fs.existsSync(crashLogFile) ? fs.readFileSync(crashLogFile, "utf8").trim() : "";
     // Killed before the log is attached: a stuck exit writes its sample there.
-    const exit = await Promise.all([current.kill(), app.kill()]).then(
+    const instances = current === app ? [app] : [current, app];
+    const exit = await Promise.all(instances.map((instance) => instance.kill())).then(
       () => null,
       (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
     );

@@ -17,7 +17,7 @@ export function ModalTitle(props: Omit<ComponentProps<typeof Title>, "as" | "id"
       as="h3"
       id={useModalTitleId() ?? undefined}
       {...props}
-      className={cn("font-stretch-extra-condensed text-xl font-bold", props.className)}
+      className={cn("font-stretch-[var(--wa-heading-stretch)] text-xl font-bold", props.className)}
     />
   );
 }

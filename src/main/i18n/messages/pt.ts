@@ -1,7 +1,7 @@
 import type { MainMessages } from "./es";
 
 const pt: MainMessages = {
-  window: { projectionTitle: "Himnova Live · Projeção", stageTitle: "Himnova Live · Palco" },
+  window: { projectionTitle: "ALIVE Presenter · Projeção", stageTitle: "ALIVE Presenter · Palco" },
   menu: {
     about: "Sobre o {app}",
     services: "Serviços",
@@ -41,9 +41,9 @@ const pt: MainMessages = {
     dbRestoreButton: "Restaurar a cópia de {date}",
     crashTitle: "Erro inesperado",
     crashRunning:
-      "O Himnova Live continua funcionando, mas algo falhou por dentro. Reinicie o app quando puder. Se acontecer outra vez, os detalhes abaixo ajudam a encontrar a causa.",
+      "O ALIVE Presenter continua funcionando, mas algo falhou por dentro. Reinicie o app quando puder. Se acontecer outra vez, os detalhes abaixo ajudam a encontrar a causa.",
     crashStartup:
-      "O Himnova Live não conseguiu abrir e vai fechar. Abra-o de novo; se acontecer outra vez, os detalhes abaixo ajudam a encontrar a causa.",
+      "O ALIVE Presenter não conseguiu abrir e vai fechar. Abra-o de novo; se acontecer outra vez, os detalhes abaixo ajudam a encontrar a causa.",
     formerAppTitle: "A versão anterior, “Lumina Live”, foi movida para a Lixeira",
     formerAppDetail: "Agora o app se chama Himnova Live: abra-o em Aplicativos. Seus roteiros, a biblioteca e as configurações continuam como estavam.",
     controlDownTitle: "A janela de controle não voltou",
@@ -51,7 +51,7 @@ const pt: MainMessages = {
     controlDownDetail: "O que está no ar continua como está. “Tentar de novo” a abre outra vez sobre o que está no ar; se fechar de novo, este aviso volta.",
     controlDownRetry: "Tentar de novo",
     controlDownLeave: "Deixar assim",
-    closeDeadTitle: "Fechar o Himnova Live?",
+    closeDeadTitle: "Fechar o ALIVE Presenter?",
     closeDeadDetail: "A janela de controle não responde e não consegue mostrar o que está no ar. Fechar desliga o projetor, o palco e o som.",
     closeAnyway: "Fechar mesmo assim",
     cancel: "Cancelar",
@@ -77,7 +77,7 @@ const pt: MainMessages = {
     deckPassword:
       "A apresentação tem senha para abrir. Abra-a no PowerPoint, remova a senha (Arquivo ▸ Informações ▸ Proteger Apresentação) e salve de novo.",
     deckOldFormat:
-      "A apresentação é do PowerPoint 95 ou anterior, um formato que o Himnova Live não lê. Abra-a em um PowerPoint mais novo e salve como .pptx.",
+      "A apresentação é do PowerPoint 95 ou anterior, um formato que o ALIVE Presenter não lê. Abra-a em um PowerPoint mais novo e salve como .pptx.",
     notAPresentation:
       "Não foi possível abrir o arquivo como apresentação: ele pode estar corrompido ou não ser uma apresentação. Tente abri-lo no PowerPoint e salvá-lo de novo como .pptx.",
     deckTooSlow:
@@ -123,10 +123,10 @@ const pt: MainMessages = {
   },
   backups: {
     failed: "Não foi possível fazer a cópia.",
-    unreadable: "Não foi possível ler esse arquivo: não é uma cópia do Himnova Live.",
+    unreadable: "Não foi possível ler esse arquivo: não é uma cópia do ALIVE Presenter.",
     damaged: "Essa cópia está danificada e não pode ser restaurada.",
-    notHimnova: "Esse arquivo não é uma cópia do Himnova Live.",
-    newer: "Essa cópia é de uma versão mais nova do Himnova Live. Atualize o app e tente de novo.",
+    notHimnova: "Esse arquivo não é uma cópia do ALIVE Presenter.",
+    newer: "Essa cópia é de uma versão mais nova do ALIVE Presenter. Atualize o app e tente de novo.",
   },
   scenes: {
     invalid: "A cena tem campos inválidos.",

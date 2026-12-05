@@ -11,6 +11,19 @@ import type { AssetKind } from "@shared/constants";
  */
 const resourcesRoot = app.isPackaged ? process.resourcesPath : app.getAppPath();
 
+// Keep this edition separate from both stock Himnova and earlier ALIVE presenters.
+// The suite can still point Electron at an isolated profile with --user-data-dir.
+if (!app.commandLine.hasSwitch("user-data-dir")) {
+  const profile = path.join(app.getPath("appData"), "ALIVE Presenter Himnova");
+  fs.mkdirSync(profile, { recursive: true });
+  app.setPath("userData", profile);
+  app.setPath("sessionData", profile);
+}
+
+export const appIconPath = app.isPackaged
+  ? path.join(resourcesRoot, "alive-icon.png")
+  : path.join(resourcesRoot, "build/icon.png");
+
 export const migrationsDir = app.isPackaged
   ? path.join(resourcesRoot, "migrations")
   : path.join(app.getAppPath(), "drizzle");

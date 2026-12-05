@@ -16,7 +16,7 @@ import { SettingsRepo } from "../../src/main/db/repositories/settings.repo";
 import { installBundledBible, seedBuiltinBibles } from "../../src/main/db/seed/seed-bible";
 import { BUNDLED_BIBLES, bundledBibleDTOs } from "../../src/main/db/seed/bundled-bibles";
 import { BUILTIN_BIBLE_CODE, BUNDLED_BIBLE_SHORT } from "../../src/shared/constants";
-import { isBibleLanguage } from "../../src/shared/types/bible";
+import { encodeCustomBibleLanguage, isBibleLanguage } from "../../src/shared/types/bible";
 import type { Locale } from "../../src/shared/types/settings";
 
 const biblesDir = path.join(process.cwd(), "resources/bibles");
@@ -135,19 +135,25 @@ describe("installing from Settings", () => {
     expect(listing.map((bible) => bible.code)).toEqual(BUNDLED_BIBLES.map((bible) => bible.code));
     expect(listing.find((bible) => bible.code === "biblialivre")?.credit).toMatch(/BLIVRE.*Creative Commons/);
     expect(listing.find((bible) => bible.code === "vbl")?.credit).toMatch(/Gallagher.*CompartirIgual/);
-    expect(listing.filter((bible) => bible.credit !== null)).toHaveLength(2);
+    expect(listing.find((bible) => bible.code === "adb1905")?.credit).toMatch(/Public domain.*Richard and Dolores Long/);
+    expect(listing.find((bible) => bible.code === "cebb1917")?.credit).toMatch(/Public domain.*Christian Wagner/);
   });
 });
 
 describe("a version's language", () => {
-  test("only a two-letter tag is accepted, and the repo stores it", () => {
-    for (const ok of ["en", "es", "pt", "de"]) expect(isBibleLanguage(ok), ok).toBe(true);
-    for (const bad of ["", "EN", "eng", "en-US", "e", 7, null, undefined]) expect(isBibleLanguage(bad), String(bad)).toBe(false);
+  test("legacy codes, Philippine codes and valid custom labels are accepted and stored", () => {
+    const custom = encodeCustomBibleLanguage("  Hiligaynon  ");
+    expect(custom).toBe("custom:Hiligaynon");
+    for (const ok of ["en", "es", "pt", "de", "tl", "ceb", custom]) expect(isBibleLanguage(ok), String(ok)).toBe(true);
+    for (const bad of ["", "EN", "eng", "en-US", "e", "custom:", "custom: Invalid", "custom:Line\nbreak", 7, null, undefined]) {
+      expect(isBibleLanguage(bad), String(bad)).toBe(false);
+    }
 
     const profile = freshProfile("es");
     seedBuiltinBibles(profile.db, profile.sqlite, biblesDir, profile.settings, true);
     const [rv] = profile.repo.listVersions();
     expect(profile.repo.setLanguage(rv!.id, "en")?.language).toBe("en");
+    expect(profile.repo.setLanguage(rv!.id, custom!)?.language).toBe(custom);
     expect(profile.repo.setLanguage(9999, "en")).toBeNull();
     profile.sqlite.close();
   });

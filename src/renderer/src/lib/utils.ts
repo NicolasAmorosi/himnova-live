@@ -2,6 +2,7 @@ import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 import { BUNDLED_BIBLE_SHORT } from "@shared/constants";
 import { IpcError } from "@shared/ipc/result";
+import { customBibleLanguageLabel } from "@shared/types/bible";
 
 // The semantic shadow scale (globals.css --shadow-surface/raised/overlay) isn't
 // part of tailwind-merge's default value list for the `shadow` group, so plain
@@ -99,6 +100,10 @@ export function formatBytes(bytes: number, locale = "es"): string {
 /** A language's name in the interface's language, capitalized like a heading («Inglés», «Portoghese»); a tag
  *  `Intl` has no name for is shown as it is. */
 export function languageName(code: string, locale: string): string {
+  const custom = customBibleLanguageLabel(code);
+  if (custom !== undefined) return custom;
+  if (code === "tl") return "Filipino / Tagalog";
+  if (code === "ceb") return "Cebuano / Bisaya";
   try {
     const name = new Intl.DisplayNames([locale], { type: "language", fallback: "none" }).of(code);
     if (name) return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);

@@ -1,11 +1,7 @@
 import { app, Menu, type MenuItemConstructorOptions } from "electron";
 import { mt } from "../i18n";
 
-/** NOT `app.name`: that is package.json's `name` ("worship-app" — electron-builder
- *  never ships `build.productName`), and it cannot be changed with
- *  `app.setName()` because it also names the userData folder. See
- *  `.claude/knowledge/electron-userdata-follows-package-name-not-build-productname.md`. */
-const PRODUCT_NAME = "Himnova Live";
+const PRODUCT_NAME = "ALIVE Presenter";
 
 /**
  * The app's own menu, replacing Electron's default one.

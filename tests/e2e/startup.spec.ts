@@ -10,6 +10,8 @@ test.use({ freshProfile: true });
 test("a first launch on an empty profile opens clean", async ({ app }) => {
   const { control } = app;
   await expect(control.getByText("Programa vacío")).toBeVisible();
+  await expect(control).toHaveTitle("ALIVE Presenter");
+  await expect(control.locator("body")).toHaveCSS("background-color", "rgb(23, 25, 30)");
   // Nothing to save either: a fresh launch is not «No guardado».
   await expect(control.getByRole("button", { name: "Guardar", exact: true })).toBeDisabled();
   await expect(control.getByText("No guardado")).toHaveCount(0);
@@ -26,7 +28,8 @@ test("Ajustes › Acerca de names the product and the build that is running", as
   const dialog = app.control.getByRole("dialog");
   await dialog.getByRole("tab", { name: "Acerca de" }).click();
   await expect(dialog.getByText(version, { exact: true })).toBeVisible();
-  await expect(dialog.getByRole("img", { name: "Himnova Live" })).toBeVisible();
+  await expect(dialog.getByText("ALIVE Presenter", { exact: true })).toBeVisible();
+  await expect(dialog.getByText(/Himnova Live de Nicolas Amorosi/)).toBeVisible();
 });
 
 // ELECTRON_RUN_AS_NODE or NODE_OPTIONS would let any local process run its own script inside Himnova, with the
