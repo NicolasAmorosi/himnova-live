@@ -46,7 +46,7 @@ export function SongNavigation({ panel, ...props }: SongNavigationProps) {
   );
 }
 
-function SimpleLyrics({ liveIndex, onSelect, scrollToIndex, selectedIndex, song }: SongNavigationProps) {
+function SimpleLyrics({ liveIndex, onActivate, onSelect, scrollToIndex, selectedIndex, song }: SongNavigationProps) {
   const { locale, t } = useI18n();
   const rows = useRef<HTMLUListElement>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
@@ -97,6 +97,7 @@ function SimpleLyrics({ liveIndex, onSelect, scrollToIndex, selectedIndex, song 
                 )}
                 data-lyric-index={index}
                 onClick={() => onSelect(index)}
+                onDoubleClick={onActivate ? () => onActivate(index) : undefined}
                 onFocus={() => setFocusedIndex(index)}
                 onKeyDown={(event) => moveFocus(event, index)}
                 tabIndex={tabIndex === index ? 0 : -1}

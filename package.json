@@ -1,6 +1,6 @@
 {
   "name": "alive-presenter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Free and open-source church presentation software: slides, video, Bible and timers on a second screen.",
   "main": "./out/main/index.js",
   "author": "Nicolas Amorosi",
@@ -95,7 +95,11 @@
     "extraResources": [
       {
         "from": "drizzle",
-        "to": "migrations"
+        "to": "migrations",
+        "filter": [
+          "*.sql",
+          "meta/_journal.json"
+        ]
       },
       {
         "from": "resources/bibles",
@@ -150,6 +154,15 @@
       "appimage": "1.0.3"
     },
     "win": {
+      "files": [
+        "out/**",
+        "package.json",
+        "!node_modules/**/*.{d.ts,map}",
+        "!node_modules/node-addon-api/!(LICENSE.md){,/**}",
+        "!node_modules/better-sqlite3/{deps,src}/**",
+        "!node_modules/better-sqlite3/build/**/*.{filters,lastbuildstate,recipe,tlog,vcxproj}",
+        "!node_modules/better-sqlite3/prebuilds/!(win32-${arch}).node"
+      ],
       "target": [
         {
           "target": "nsis",

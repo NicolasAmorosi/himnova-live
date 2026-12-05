@@ -7,5 +7,6 @@ test("legacy profiles see ALIVE release notes once, even with a higher Himnova v
   expect(isWhatsNewKey("alive:bogus")).toBe(false);
   expect(whatsNewDue(null)).toBe(true);
   expect(whatsNewDue("2.16")).toBe(true);
+  expect(whatsNewDue("alive:1.0.0")).toBe(true);
   expect(whatsNewDue(LATEST_WHATS_NEW)).toBe(false);
 });

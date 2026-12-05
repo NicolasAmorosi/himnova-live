@@ -546,6 +546,7 @@ const es = {
     openGuide: "Abrir guía",
     foundation: "Basado en Himnova Live v2.16.0",
     lyricsTour: "Usa Letra simple en la vista previa o en vivo para ver una lista compacta de versos, estribillos y otras secciones.",
+    lyricsNavigationRelease: "En Letra simple, haz doble clic en una fila de la vista previa para enviarla en vivo. Un clic en la vista previa selecciona la letra y un clic en vivo cambia la letra proyectada.",
   },
   songs: {
     import: "Importar",

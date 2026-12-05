@@ -16,16 +16,21 @@ test("compact lyrics preserve repeated sections, text, navigation and per-column
   await app.openResources("Canciones");
   const song = app.control.getByRole("tabpanel", { name: "Canciones" }).getByRole("listitem").filter({ hasText: title });
   await song.click();
-  await app.goLive();
+  const preview = app.previewColumn();
+  const rows = preview.locator("[data-lyric-index]");
+  await preview.getByRole("button", { name: "Letra simple" }).click();
+  await rows.nth(1).click();
+  await expect(rows.nth(1)).toHaveAttribute("aria-pressed", "true");
+  expect(app.hasProjector()).toBe(false);
+  await rows.nth(1).dblclick();
   const projector = await app.projector();
+  await expect(projector.getByText("El coro", { exact: true })).toBeVisible();
   await song.click();
 
-  const preview = app.previewColumn();
   const live = app.liveColumn();
-  await preview.getByRole("button", { name: "Letra simple" }).click();
   await expect(live.getByRole("button", { name: "Miniaturas" })).toHaveAttribute("aria-pressed", "true");
   await live.getByRole("button", { name: "Letra simple" }).click();
-  const rows = preview.locator("[data-lyric-index]");
+  await live.locator('[data-lyric-index="1"]').click();
   await expect(rows).toHaveCount(23);
   await expect(preview.getByRole("heading", { name: "Coro", exact: true })).toHaveCount(11);
   expect(await rows.nth(0).locator(".whitespace-pre-wrap").textContent()).toBe("Primera línea\nSegunda línea");

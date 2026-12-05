@@ -31,12 +31,13 @@ import { playableAssetUrl } from "@renderer/stores/engine-assets.store";
 import { getCachedMediaAsset } from "@renderer/lib/hooks/use-media-asset";
 import type { AssetKind } from "@shared/constants";
 import { assetUrl } from "@shared/urls";
-import { prepareSong } from "@renderer/lib/actions/songs";
+import { prepareSong, sameSlideIn } from "@renderer/lib/actions/songs";
 import { mediaSongBackground, songBackgroundVideo } from "@renderer/lib/song-output";
 import { jumpTo, stepSong, type SongJumpTarget } from "@shared/song-jump";
 import { counters } from "@renderer/lib/counters";
 import { isTimerOverlay } from "@shared/types/utility";
 import { initialClock, resumeClock } from "@shared/timer";
+import type { ResolvedSong } from "@shared/types/song";
 
 /** Sends a standalone audio asset live. Unlike every other kind of content,
  *  this never touches `base`/`overlay` — audio is never what's on screen, so
@@ -676,16 +677,28 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
  * What reached the projector (or the speakers) leaves PREVIEW (`dropSentPreview`), or a schedule row leaves the next
  * one there.
  */
-export async function goLive(): Promise<void> {
+export async function goLive(activatedSong?: ResolvedSong): Promise<void> {
   const { slideIndex, target, timerOverlay } = usePreviewStore.getState();
-  if (previewJustTookItself()) return;
-  if (timerOverlay !== null) return goLiveWithPreviewTimer(timerOverlay);
+  if (!activatedSong) {
+    if (previewJustTookItself()) return;
+    if (timerOverlay !== null) return goLiveWithPreviewTimer(timerOverlay);
+  }
   if (!target) return;
   const positionSeconds = previewReachedEnd() ? 0 : usePreviewStore.getState().positionSeconds;
   // Everything PREVIEW names is pinned here, before the first `await`: the operator keeps working while the
   // projector opens (up to 5 s), and the row clicked meanwhile used to be what went out (2026-11-15 audit, A5).
   const item = target.kind === "scheduleItem" ? previewedScheduleItem() : undefined;
   if (target.kind === "scheduleItem" && !item) return;
+  if (activatedSong) {
+    const songId = target.kind === "song" ? target.songId : item?.kind === "song" ? item.songId : null;
+    if (songId !== activatedSong.id) return;
+    const { base } = useProjectionStore.getState();
+    if (base?.kind === "song" && isAlreadyLive(target, item)) {
+      // Continue the on-air song at the equivalent lyric, including a different Live language.
+      gotoSongSlide(sameSlideIn(activatedSong, slideIndex, base.song));
+      return;
+    }
+  }
   const { verses } = useBibleStore.getState();
 
   const plateId = previewedPlateId(target, item);
@@ -729,7 +742,10 @@ export async function goLive(): Promise<void> {
   if (!isCurrentLiveIntent(intent)) return;
 
   const row = target.kind === "verse" ? target.row : item;
-  if (await sendPreviewed(target, item, verses, slideIndex, positionSeconds, intent)) dropSentPreview(target, row);
+  if (await sendPreviewed(target, item, verses, slideIndex, positionSeconds, intent)) {
+    // An explicit lyric activation leaves an independently staged countdown in Preview.
+    if (!activatedSong || usePreviewStore.getState().timerOverlay === null) dropSentPreview(target, row);
+  }
 }
 
 /** GO LIVE on what is already live under NEGRO or LOGO: uncovered with a fade, as B, L and VIVO do; it was a cut

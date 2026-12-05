@@ -28,7 +28,7 @@ export function WhatsNewScreen() {
     >
       <StepLayout subtitle={t("alive.foundation")} title={`ALIVE Presenter v${__APP_VERSION__}`}>
         <ul className="flex list-disc flex-col gap-3 pl-5 text-sm">
-          <li>{t("alive.lyricsTour")}</li>
+          <li>{t("alive.lyricsNavigationRelease")}</li>
           <li>{t("alive.countdownRelease")}</li>
           <li>{t("alive.guideRelease")}</li>
         </ul>

@@ -543,6 +543,7 @@ const it: Messages = {
     openGuide: "Apri la guida",
     foundation: "Basato su Himnova Live v2.16.0",
     lyricsTour: "Usa Testo semplice in anteprima o dal vivo per un elenco compatto di strofe, ritornelli e altre sezioni.",
+    lyricsNavigationRelease: "In Testo semplice, fai doppio clic su una riga in anteprima per mandarla in onda. Un clic in anteprima seleziona il testo e un clic dal vivo cambia il testo proiettato.",
   },
   songs: {
     import: "Importa",

@@ -24,7 +24,7 @@ import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { type PreviewContent, usePreviewContent, usePreviewTimerOverlay } from "@renderer/lib/hooks/use-preview";
 import { clearPreview, previewVerse, setPreviewSlide } from "@renderer/lib/actions/preview";
-import { goLive, gotoSongSlide } from "@renderer/lib/actions/playback";
+import { goLive } from "@renderer/lib/actions/playback";
 import { sameSlideIn } from "@renderer/lib/actions/songs";
 import { SongNavigation } from "@renderer/components/shared/song-navigation";
 import { SongSectionButtons } from "@renderer/components/shared/song-section-buttons";
@@ -127,8 +127,7 @@ export function SlidesPanel() {
           liveIndex={live && !live.detour ? sameSlideIn(live.song, live.slideIndex, content.resolved) : null}
           onActivate={(index) => {
             setPreviewSlide(index);
-            if (live) gotoSongSlide(sameSlideIn(content.resolved, index, live.song));
-            else void goLive();
+            void goLive(content.resolved);
           }}
           onSelect={setPreviewSlide}
           panel="preview"
@@ -337,7 +336,7 @@ function ScheduleChapterGrid({ fallback, item }: { fallback: ReactNode; item: Bi
           }}
           onDoubleClick={() => {
             if (own(verse)) void goLive();
-            else void previewItemVerse(item, verse.verse).then(goLive);
+            else void previewItemVerse(item, verse.verse).then(() => goLive());
           }}
           selected={own(verse)}
           tabIndex={tabIndex}

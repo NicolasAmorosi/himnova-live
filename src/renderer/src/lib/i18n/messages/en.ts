@@ -541,6 +541,7 @@ const en: Messages = {
     openGuide: "Open guide",
     foundation: "Based on Himnova Live v2.16.0",
     lyricsTour: "Use Simple Lyrics in Preview or Live for a compact list of verses, choruses and other sections.",
+    lyricsNavigationRelease: "In Simple Lyrics, double-click a row in Preview to send it live. A single click in Preview selects the lyric, and a single click in Live changes the projected lyric.",
   },
   songs: {
     import: "Import",
