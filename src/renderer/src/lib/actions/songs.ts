@@ -1,6 +1,6 @@
 import { api } from "@renderer/lib/api";
 import { t } from "@renderer/lib/i18n/i18n-provider";
-import { toast } from "@renderer/lib/toast";
+import { failureToast, toast } from "@renderer/lib/toast";
 import { describeError } from "@renderer/lib/utils";
 import { currentMeasureAspect, fitSongSize } from "@renderer/lib/song-fit";
 import { findSong, resolveSong, themeForSong, useSongStore } from "@renderer/stores/song.store";
@@ -138,7 +138,11 @@ export async function saveSong(input: SongUpsert): Promise<Song | null> {
     // app: main says which, in the operator's language — and has read a
     // changed library song's file again; a linked folder's is re-listed.
     const fileError = error instanceof IpcError && error.code.startsWith("SONG_FILE_");
-    toast.danger(fileError ? error.message : t("songs.saveError"));
+    const toastId = failureToast(fileError ? error.message : t("songs.saveError"), fileError ? null : error, () => {
+      void saveSong(input).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     if (fileError) void (before?.sourceFolder ? refreshSongFolder(before.sourceFolder) : loadSongs());
     return null;
   }
@@ -167,7 +171,11 @@ export async function duplicateSong(id: number, title: string): Promise<Song | n
     return song;
   } catch (error) {
     console.warn("[songs] could not duplicate the song", error);
-    toast.danger(t("songs.saveError"));
+    const toastId = failureToast(t("songs.saveError"), error, () => {
+      void duplicateSong(id, title).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }
@@ -219,7 +227,11 @@ export async function saveSongTheme(input: SongThemeUpsert): Promise<SongThemeRo
     return theme;
   } catch (error) {
     console.warn("[songs] could not save the theme", error);
-    toast.danger(t("songThemes.saveError"));
+    const toastId = failureToast(t("songThemes.saveError"), error, () => {
+      void saveSongTheme(input).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }

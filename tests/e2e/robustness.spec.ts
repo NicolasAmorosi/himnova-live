@@ -105,7 +105,7 @@ test("no key of the Mac's app menu hides the app: ⌘H took the projector away w
   const hide = await app.electron.evaluate(({ Menu }) => {
     const item = Menu.getApplicationMenu()
       ?.items[0]
-      ?.submenu?.items.find((entry) => entry.label === "Ocultar Himnova Live");
+      ?.submenu?.items.find((entry) => entry.label === "Ocultar ALIVE Presenter");
     return item ? { role: item.role ?? null, accelerator: item.accelerator ?? null } : null;
   });
   // The item is still there, without `role: "hide"` and its ⌘H (2026-11-15 audit, A21).
@@ -161,14 +161,18 @@ test("typing in a search box never presses a shortcut", async ({ app }) => {
   await expect(app.control.getByRole("button", { name: "NEGRO" })).not.toHaveAttribute("aria-pressed", "true");
 });
 
-test("with a dialog open, B and L do nothing to the projector", async ({ app }) => {
+test("with a dialog open, B and L still cover the projector — the emergency cover is never suspended", async ({ app }) => {
   const projector = await verseLive(app);
   await app.control.getByRole("button", { name: "Configuración" }).click();
   await expect(app.control.getByRole("dialog", { name: "Configuración" })).toBeVisible();
+  // The one exemption from modal suspension: covering a mistake must not wait
+  // for closing the dialog. B covers, L swaps the cover to the logo.
   await app.control.keyboard.press("b");
+  await expect(app.control.getByRole("button", { name: "NEGRO", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(projector.getByText(JUAN_3_16, { exact: false })).toBeHidden();
   await app.control.keyboard.press("l");
-  await app.control.waitForTimeout(500);
-  await expect(projector.getByText(JUAN_3_16, { exact: false })).toBeVisible();
+  await expect(app.control.getByRole("button", { name: "LOGO", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
+  await expect(projector.getByText(JUAN_3_16, { exact: false })).toBeHidden();
 });
 
 test("the pointer leaving the window from a button with a tooltip raises no error", async ({ app }) => {
@@ -211,7 +215,7 @@ test("empty files of every kind are added, previewed and sent live without an er
   await expect(app.control.getByRole("status").filter({ hasText: "error inesperado" })).toHaveCount(0);
 });
 
-test("with a full-screen editor open, no key drives the projector — typed in its fields or pressed on its canvas", async ({ app }) => {
+test("with a full-screen editor open, no key drives the projector except the cover — typed in its fields or pressed on its canvas", async ({ app }) => {
   const { control } = app;
   await app.openResources("Canciones");
   const songs = control.getByRole("tabpanel", { name: "Canciones" });
@@ -245,12 +249,17 @@ test("with a full-screen editor open, no key drives the projector — typed in i
   await editor.getByRole("button", { name: "Cerrar" }).first().click();
   await control.getByRole("dialog", { name: "Hay cambios sin guardar" }).getByRole("button", { name: "Descartar cambios" }).click();
 
-  // The themes editor, the focus on its canvas and not in a field.
+  // The themes editor, the focus on its canvas and not in a field. B, L and
+  // the remote's blank key still cover (that exemption is the point); every
+  // other key — arrows, Enter, PageDown — stays dead behind the editor.
   await songs.getByRole("button", { name: "Temas" }).click();
   const themes = control.getByRole("dialog", { name: "Temas" });
   await themes.getByText("Última", { exact: true }).last().click();
   for (const key of ["b", "l", "ArrowRight", "ArrowDown", "Enter", "PageDown", "."]) await control.keyboard.press(key);
   await control.waitForTimeout(500);
-  await untouched();
+  // b→black, l→logo, "."→black again: covered, and the song never stepped.
+  await expect(projector.getByText("primera")).toBeHidden();
+  await expect(app.liveColumn().getByText("1/2")).toHaveCount(1);
+  await expect(control.getByRole("button", { name: "NEGRO", exact: true }).first()).toHaveAttribute("aria-pressed", "true");
   await expect(themes).toBeVisible();
 });

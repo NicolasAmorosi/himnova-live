@@ -1,6 +1,6 @@
 import { api } from "@renderer/lib/api";
 import { t } from "@renderer/lib/i18n/i18n-provider";
-import { toast } from "@renderer/lib/toast";
+import { failureToast, toast } from "@renderer/lib/toast";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { clockForScene, findScene, useUtilityStore } from "@renderer/stores/utility.store";
 import { useProgramStore } from "@renderer/stores/program.store";
@@ -174,7 +174,11 @@ export async function saveScene(input: UtilitySceneUpsert): Promise<UtilityScene
     return scene;
   } catch (error) {
     console.warn("[utility] could not save the scene", error);
-    toast.danger(t("utilities.saveError"));
+    const toastId = failureToast(t("utilities.saveError"), error, () => {
+      void saveScene(input).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }
@@ -186,7 +190,11 @@ export async function duplicateScene(id: number, name: string): Promise<UtilityS
     return scene;
   } catch (error) {
     console.warn("[utility] could not duplicate the scene", error);
-    toast.danger(t("utilities.saveError"));
+    const toastId = failureToast(t("utilities.saveError"), error, () => {
+      void duplicateScene(id, name).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }

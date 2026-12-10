@@ -10,15 +10,30 @@ const en: Messages = {
     controlRecoveryFailed:
       "The control window closed because of an error and could not come back. What is live goes on as it is: restart the app when you can.",
   },
+  layout: { liveFocus: "Live focus", resizeColumns: "Resize columns" },
+  help: {
+    title: "Help",
+    search: "Search shortcuts",
+    keys: {
+      stepPreview: "Moves PREVIEW (nothing reaches the projector)",
+      stepLive: "Moves what is live",
+      space: "Pauses/resumes automatic advance",
+      delete: "Removes the selection",
+      songJump: "Live song: 1–9 verse · C chorus · P bridge · F ending · I intro · R pre-chorus · T lyrics",
+    },
+  },
   header: {
     openDisplay: "Open projector",
     /** The name of a schedule never saved: not «New program», the button's command (2026-11-05). */
     untitled: "Untitled",
     closeDisplay: "Close projector",
+    goLiveHint: "Pick something to show first",
+    nothingLiveHint: "Nothing on the projector yet",
   },
   schedule: {
     removeBackground: "Remove background override",
     removeBackgroundNamed: "Remove background override: {name}",
+    setBackground: "Set background",
     title: "Schedule",
     empty: "Empty schedule",
     emptyHint: "Add items or drag files here",
@@ -39,6 +54,10 @@ const en: Messages = {
     cleared: "Schedule cleared",
     clear: "Clear",
     discardAndClear: "Discard and clear",
+    clearTitle: "Clear the schedule?",
+    clearWarning:
+      "“{name}” will be emptied: the current order of service becomes empty. The saved schedule stays in “Saved schedules”.",
+    clearConfirm: "Yes, clear it",
     addAll: "Add media",
     addAllHint:
       "Add PowerPoint, video, image or audio files to the schedule (you can pick several files of different types at once)",
@@ -203,6 +222,7 @@ const en: Messages = {
     inDevelopment: "In development",
     utilities: "Timers",
     inputs: "Inputs",
+    soon: "soon",
     inputsTitle: "External video sources",
     inputsHint:
       "It will let you GO LIVE with a camera or capture device connected to this computer, and later with network sources such as NDI.",
@@ -550,6 +570,11 @@ const en: Messages = {
     foundation: "Based on Himnova Live v2.16.0",
     lyricsTour: "Use Simple Lyrics in Preview or Live for a compact list of verses, choruses and other sections.",
     lyricsNavigationRelease: "In Simple Lyrics, double-click a row in Preview to send it live. A single click in Preview selects the lyric, and a single click in Live changes the projected lyric.",
+    safetyRelease: "Cover from anywhere: B and L still work with a dialog or editor open (except while typing in a field). Sent the wrong thing live? Back, in the Live header, returns to what was on the projector.",
+    helpRelease: "The ? button in the top bar opens help with a searchable list of shortcuts, any time.",
+    layoutRelease: "Drag the column edges to size Preview and Live your way (it is remembered), fold the sound strip to a mute-and-level rail, and use Live focus to hide the resource tabs during the service. Clear schedule always asks first.",
+    keyboardRelease: "Lists work from the keyboard: Tab, arrows and Enter, and a greyed button now says why it is greyed.",
+    searchRelease: "If a Bible search or a save fails, it now says why and offers Retry until it works.",
   },
   songs: {
     import: "Import",
@@ -757,6 +782,7 @@ const en: Messages = {
     searchMode: "Search mode",
     modeReference: "Reference",
     modeText: "Text",
+    searchFailed: "Search failed",
     noResults: "No results",
     empty: "Find a verse",
     emptyHint: "Pick a book and chapter",
@@ -855,6 +881,8 @@ const en: Messages = {
   audio: {
     liveStrip: "Live sound",
     previewStrip: "Preview sound",
+    collapseStrip: "Collapse the sound strip",
+    expandStrip: "Expand the sound strip",
     liveVolume: "Live master volume",
     previewVolume: "Preview volume",
     liveOutput: "Live output",
@@ -883,6 +911,9 @@ const en: Messages = {
   },
   live: {
     takeOffAir: "Take off air",
+    backToPrevious: "Back to previous",
+    clickHint: "Click: sends this to the projector",
+    keyboardHints: "Enter: send · ←/→: live · ↑/↓: preview · B/L: cover",
     title: "Live",
     disconnected: "Projector off",
     screenLost: "Screen unplugged",
@@ -896,7 +927,7 @@ const en: Messages = {
   /** The top bar's live buttons, in their tooltips beside their keys. */
   footerHints: { goLive: "Send the preview to the projector", logo: "Show the logo", black: "Black screen", live: "Show the content again" },
   /** A keycap's name where the locale has its own (Italian says «Invio»). */
-  keys: { enter: "Enter" },
+  keys: { enter: "Enter", space: "Space", delete: "Delete" },
   projector: {
     closedUnexpectedly: "The projector window closed",
     recovered: "The projector window crashed and reopened on its own",
@@ -1074,6 +1105,9 @@ const en: Messages = {
     groups: {
       logo: "Logo",
       liveContent: "Live content",
+      output: "Output",
+      content: "Content",
+      app: "App",
       projector: "Projector",
       transition: "Transition",
       versions: "Add a version",

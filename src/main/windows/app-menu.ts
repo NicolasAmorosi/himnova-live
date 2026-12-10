@@ -24,15 +24,19 @@ const PRODUCT_NAME = "ALIVE Presenter";
  * cannot serve, a menu is built before any window exists. Changing the
  * language calls this again (`ipc/handlers/settings.ts`).
  *
- * **No menu at all on Windows** (the operator's call, 2026-10-18). There it is
- * a bar inside the window, and a stray Alt gives it the keyboard: the next
+ * **No menu at all on Windows or Linux** (the operator's call, 2026-10-18 for
+ * Windows, extended to Linux later at the operator's request). There the menu
+ * is a bar inside the window, and a stray Alt gives it the keyboard: the next
  * arrows and Enter walk the menu instead of the slides. Nothing in it is
  * needed there — Chromium handles copy, paste and undo in a text field on its
  * own, and the window's X quits — and no menu also means none of the default
- * accelerators above.
+ * accelerators above. The cost on Linux dev builds is the View menu's Reload /
+ * DevTools items; electron-vite's HMR and the DevTools port cover development.
+ * macOS keeps the menu below: up in the system bar it eats no window space
+ * and Alt is not its key.
  */
 export function installApplicationMenu(): void {
-  if (process.platform === "win32") {
+  if (process.platform === "win32" || process.platform === "linux") {
     Menu.setApplicationMenu(null);
     return;
   }

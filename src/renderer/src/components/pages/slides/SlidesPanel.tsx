@@ -14,6 +14,7 @@ import { UtilityTrackRow } from "@renderer/components/shared/utility-track-row";
 import { PlateTrackRow } from "@renderer/components/shared/plate-track-row";
 import { PanelBody, PanelHeader } from "@renderer/components/shared/panel";
 import { PreviewMissingState } from "@renderer/components/shared/preview-missing-state";
+import { TextContrastSelect } from "@renderer/components/shared/text-contrast-select";
 import { DamagedSlideBadge } from "@renderer/components/shared/damaged-slide";
 import { useDeckStore } from "@renderer/stores/deck.store";
 import { PreviewMonitor } from "@renderer/components/pages/monitors/preview-monitor";
@@ -91,6 +92,8 @@ export function SlidesPanel() {
             <ThumbTile
               index={verse.verse}
               live={liveVerseIndex === index && base?.kind === "bible"}
+              liveCue="dot"
+              liveLabel={t("footer.live")}
               onClick={() => previewVerse(index, row)}
               onDoubleClick={() => {
                 previewVerse(index, row);
@@ -238,11 +241,20 @@ export function SlidesPanel() {
   return (
     <>
       <PanelHeader
-        actions={<DamagedSlideBadge url={previewModelUrl} />}
+        actions={
+          <>
+            <DamagedSlideBadge url={previewModelUrl} />
+            <TextContrastSelect preview />
+          </>
+        }
         meta={[heading]}
         title={t("slides.title")}
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+        {/* Same keyboard-signs line as the LIVE column's, on purpose: the two
+            columns are twins (their rows must land on the same pixel), so a
+            hint that exists on one side exists on the other. */}
+        <p className="-mb-2 text-2xs text-subtle">{t("live.keyboardHints")}</p>
         <MonitorWithStrip bus="preview">
           <PreviewMonitor />
         </MonitorWithStrip>
@@ -330,6 +342,8 @@ function ScheduleChapterGrid({ fallback, item }: { fallback: ReactNode; item: Bi
         <ThumbTile
           index={verse.verse}
           live={onAir && bibleLive && own(verse)}
+          liveCue="dot"
+          liveLabel={t("footer.live")}
           // The row's own verses are what PREVIEW already holds.
           onClick={() => {
             if (!own(verse)) void previewItemVerse(item, verse.verse);

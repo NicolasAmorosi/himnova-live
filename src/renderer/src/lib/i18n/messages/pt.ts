@@ -10,15 +10,30 @@ const pt: Messages = {
     controlRecoveryFailed:
       "A janela de controle fechou por um erro e não conseguiu voltar. O que está no ar continua como está: reinicie o app quando puder.",
   },
+  layout: { liveFocus: "Foco ao vivo", resizeColumns: "Redimensionar colunas" },
+  help: {
+    title: "Ajuda",
+    search: "Buscar atalhos",
+    keys: {
+      stepPreview: "Move o PREVIEW (não vai ao projetor)",
+      stepLive: "Move o que está ao vivo",
+      space: "Pausa/retoma o avanço automático",
+      delete: "Remove a seleção",
+      songJump: "Música ao vivo: 1–9 verso · C refrão · P ponte · F final · I intro · R pré-refrão · T letra",
+    },
+  },
   header: {
     openDisplay: "Abrir tela",
     /** The name of a schedule never saved: not «New program», the button's command (2026-11-05). */
     untitled: "Sem título",
     closeDisplay: "Fechar tela",
+    goLiveHint: "Escolha algo para mostrar primeiro",
+    nothingLiveHint: "Nada no projetor ainda",
   },
   schedule: {
     removeBackground: "Remover fundo atribuído",
     removeBackgroundNamed: "Remover fundo atribuído: {name}",
+    setBackground: "Definir fundo",
     title: "Roteiro",
     empty: "Roteiro vazio",
     emptyHint: "Adicione itens ou arraste arquivos",
@@ -39,6 +54,10 @@ const pt: Messages = {
     cleared: "Roteiro esvaziado",
     clear: "Esvaziar",
     discardAndClear: "Descartar e esvaziar",
+    clearTitle: "Esvaziar o roteiro?",
+    clearWarning:
+      "“{name}” ficará vazio: a ordem de serviço atual fica vazia. O roteiro salvo continua em “Roteiros salvos”.",
+    clearConfirm: "Sim, esvaziar",
     addAll: "Adicionar mídia",
     addAllHint:
       "Adicionar PPT, vídeo, imagem ou áudio ao roteiro (dá para escolher vários arquivos de tipos diferentes de uma vez)",
@@ -203,6 +222,7 @@ const pt: Messages = {
     inDevelopment: "Em desenvolvimento",
     utilities: "Utilitários",
     inputs: "Entradas",
+    soon: "em breve",
     inputsTitle: "Fontes de vídeo externas",
     inputsHint:
       "Vai permitir mandar AO VIVO uma câmera ou uma placa de captura conectada ao computador e, mais adiante, fontes de rede como NDI.",
@@ -551,6 +571,11 @@ const pt: Messages = {
     foundation: "Baseado no Himnova Live v2.16.0",
     lyricsTour: "Use Letra simples na prévia ou ao vivo para ver uma lista compacta de versos, refrões e outras seções.",
     lyricsNavigationRelease: "Em Letra simples, clique duas vezes em uma linha na prévia para colocá-la no ar. Um clique na prévia seleciona a letra e um clique ao vivo muda a letra projetada.",
+    safetyRelease: "Cubra de qualquer lugar: B e L funcionam também com uma caixa de diálogo ou editor aberto (exceto ao digitar em um campo). Mandou a coisa errada ao vivo? “Voltar atrás”, no cabeçalho do Ao vivo, volta ao que estava no projetor.",
+    helpRelease: "O botão ? na barra superior abre a ajuda com uma lista de atalhos de teclado pesquisável, a qualquer momento.",
+    layoutRelease: "Arraste as bordas das colunas para ajustar Preview e Ao vivo ao seu gosto (é lembrado), reduza a tira de som para apenas mudo e nível e use o foco ao vivo para ocultar as abas de recursos durante o culto. “Esvaziar” sempre pergunta antes.",
+    keyboardRelease: "As listas funcionam pelo teclado: Tab, setas e Enter. E um botão desativado agora diz o porquê.",
+    searchRelease: "Se uma busca na Bíblia ou um salvamento falhar, agora diz o motivo e oferece “Tentar de novo” até funcionar.",
   },
   songs: {
     import: "Importar",
@@ -758,6 +783,7 @@ const pt: Messages = {
     searchMode: "Modo de busca",
     modeReference: "Referência",
     modeText: "Texto",
+    searchFailed: "A busca falhou",
     noResults: "Nenhum resultado",
     empty: "Busque um versículo",
     emptyHint: "Selecione o livro e o capítulo",
@@ -856,6 +882,8 @@ const pt: Messages = {
   audio: {
     liveStrip: "Som ao vivo",
     previewStrip: "Som do preview",
+    collapseStrip: "Recolher a tira de som",
+    expandStrip: "Expandir a tira de som",
     liveVolume: "Volume geral ao vivo",
     previewVolume: "Volume do preview",
     liveOutput: "Saída ao vivo",
@@ -884,6 +912,9 @@ const pt: Messages = {
   },
   live: {
     takeOffAir: "Tirar do ar",
+    backToPrevious: "Voltar atrás",
+    clickHint: "Clique: envia isto ao projetor",
+    keyboardHints: "Enter: enviar · ←/→: ao vivo · ↑/↓: preview · B/L: cobrir",
     title: "Ao vivo",
     disconnected: "Sem tela",
     screenLost: "Tela desconectada",
@@ -897,7 +928,7 @@ const pt: Messages = {
   /** The top bar's live buttons, in their tooltips beside their keys. */
   footerHints: { goLive: "Mandar o Preview para o projetor", logo: "Mostrar o logo", black: "Tela preta", live: "Voltar a mostrar o conteúdo" },
   /** A keycap's name where the locale has its own (Italian says «Invio»). */
-  keys: { enter: "Enter" },
+  keys: { enter: "Enter", space: "Espaço", delete: "Del" },
   projector: {
     closedUnexpectedly: "A janela de projeção foi fechada",
     recovered: "A janela de projeção travou e reabriu sozinha",
@@ -1075,6 +1106,9 @@ const pt: Messages = {
     groups: {
       logo: "Logo",
       liveContent: "Conteúdo ao vivo",
+      output: "Saída",
+      content: "Conteúdo",
+      app: "Aplicativo",
       projector: "Projetor",
       transition: "Transição",
       versions: "Adicionar uma versão",

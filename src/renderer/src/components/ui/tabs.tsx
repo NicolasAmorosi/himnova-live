@@ -1,11 +1,15 @@
 import type { KeyboardEvent, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { isPointerFocused } from "@renderer/lib/focus-modality";
 import { cn } from "@renderer/lib/utils";
 import { Icon, type IconName } from "./icon";
 import { labelOverflows, watchLabelFit } from "./label-fit";
 
 export type TabItem<T extends string> = {
+  /** Sidebar groups: a heading renders where the group changes from the
+    *  previous tab's, inside the one tablist (arrow navigation crosses
+    *  groups, the heading is decoration for sighted scanning). */
+  group?: string;
   icon?: IconName;
   label: string;
   /** What the tab shows instead of `label` when the whole label does not fit in it, all tabs keeping their equal
@@ -155,10 +159,22 @@ export function Tabs<T extends string>({
       ref={listRef}
       role="tablist"
     >
-      {tabs.map((tab) => {
+      {tabs.map((tab, tabIndex) => {
         const active = tab.value === value;
         const short = tab.short !== undefined && cramped.has(tab.value);
+        const showGroup =
+          variant === "sidebar" && tab.group !== undefined && tabs[tabIndex - 1]?.group !== tab.group;
         return (
+          <Fragment key={tab.value}>
+            {showGroup ? (
+              <div
+                aria-hidden="true"
+                className="px-3 pt-3 pb-1 text-2xs font-semibold tracking-wider text-subtle uppercase first:pt-0"
+                role="presentation"
+              >
+                {tab.group}
+              </div>
+            ) : null}
           <button
             aria-controls={idBase ? panelDomId(idBase, tab.value) : undefined}
             aria-label={short ? tab.label : undefined}
@@ -202,6 +218,7 @@ export function Tabs<T extends string>({
               {short ? tab.short : tab.label}
             </span>
           </button>
+          </Fragment>
         );
       })}
     </div>

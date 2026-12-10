@@ -10,10 +10,13 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>;
   size?: ButtonSize;
   toggled?: boolean;
-  /** What a pressed toggle says. `accent` (teal) is «on», as everywhere;
-   *  `warning` (amber) is «the room is not seeing the content» — NEGRO and
-   *  LOGO while they cover it; `onAir` (red) is «the room sees it now» — VIVO
-   *  (owner, 2026-11-05: the tally, red on air and amber covered). */
+  /** What a pressed toggle says. `accent` (teal in light, gold in dark) is
+   *  «on», as everywhere — a solid fill; `warning` (amber) is «the room is not
+   *  seeing the content» — NEGRO and LOGO while they cover it — drawn as a
+   *  HOLLOW outline, because in the dark theme a gold fill and an amber fill
+   *  are two warm fills for opposite states and must differ by form, not hue
+   *  alone; `onAir` (red) is «the room sees it now» — VIVO (owner, 2026-11-05:
+   *  the tally, red on air and amber covered). */
   toggledTone?: ToggledTone;
   variant?: ButtonVariant;
 };
@@ -22,7 +25,8 @@ type ToggledTone = "accent" | "warning" | "onAir";
 
 const toggledTones: Record<ToggledTone, string> = {
   accent: "border-accent bg-accent text-accent-foreground hover:bg-accent active:bg-accent",
-  warning: "border-warning bg-warning text-warning-foreground hover:bg-warning active:bg-warning",
+  warning:
+    "border-warning bg-transparent text-warning-ink hover:bg-transparent hover:text-warning-ink active:bg-transparent active:text-warning-ink",
   // White on the on-air red is 4.9:1 in both themes (the token is the same).
   onAir: "border-on-air bg-on-air text-on-air-foreground hover:bg-on-air active:bg-on-air",
 };

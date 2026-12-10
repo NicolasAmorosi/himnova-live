@@ -38,6 +38,10 @@ type ListRowProps = Omit<LiHTMLAttributes<HTMLLIElement>, "children"> & {
   ref?: Ref<HTMLLIElement>;
   selected?: boolean;
   trailing?: ReactNode;
+  /** Wrap the label to two lines instead of truncating it to one — for text
+    *  that must be told apart by more than its first words (a chapter's
+    *  verses). Rows grow taller and align to the top. */
+  twoLine?: boolean;
 };
 
 /** Selectable row shared by the schedule and the resource lists. */
@@ -58,13 +62,16 @@ export function ListRow({
   ref,
   selected = false,
   trailing,
+  twoLine = false,
   ...props
 }: ListRowProps) {
+  const labelClass = twoLine ? "min-w-0 flex-1 line-clamp-2" : "min-w-0 flex-1 truncate";
   return (
     <li
       aria-current={selected || undefined}
       className={cn(
-        "relative flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+        "relative flex cursor-pointer gap-2 rounded-md px-2 py-1.5 text-sm transition-colors",
+        twoLine ? "items-start" : "items-center",
         selected ? "bg-active text-foreground ring-1 ring-accent/40 ring-inset" : "hover:bg-hover",
         active && "font-medium",
         dropBefore && "before:absolute before:inset-x-0 before:-top-px before:h-0.5 before:rounded-full before:bg-accent",
@@ -104,10 +111,10 @@ export function ListRow({
         // The row's full height, not the text line's: the bubble answered only over the letters, never over the rest of
         // a row as tall as its thumbnail (owner, 2026-11-25).
         <Tooltip className="min-w-0 flex-1 items-center self-stretch" content={detail} delayMs={500} fit="path">
-          <span className="min-w-0 truncate">{children}</span>
+          <span className={twoLine ? "min-w-0 line-clamp-2" : "min-w-0 truncate"}>{children}</span>
         </Tooltip>
       ) : (
-        <span className="min-w-0 flex-1 truncate">{children}</span>
+        <span className={labelClass}>{children}</span>
       )}
       {trailing ? <span className="flex shrink-0 items-center gap-1">{trailing}</span> : null}
     </li>

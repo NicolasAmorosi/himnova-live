@@ -99,7 +99,14 @@ test("PREVIEW sounds at its own volume, 0 to start, and goes quiet when it goes 
   await expect.poll(async () => (await state()).paused).toBe(false);
   expect((await state()).muted).toBe(true);
   await preview.getByRole("slider", { name: "Volumen de clip" }).fill("60");
-  await expect.poll(state).toMatchObject({ muted: false, volume: faderToGain(0.6) });
+  // To the last bit, the gain a fader round-trip lands on differs by platform
+  // (0.23347852958479534 vs ...29 here): inaudible, and not what this asserts.
+  await expect
+    .poll(async () => {
+      const s = await state();
+      return s.muted === false && Math.abs(s.volume - faderToGain(0.6)) < 1e-9;
+    })
+    .toBe(true);
 
   // Going live hands the sound to the projector: PREVIEW stops — the video left PREVIEW with it (owner, 2026-11-15).
   await app.goLive();

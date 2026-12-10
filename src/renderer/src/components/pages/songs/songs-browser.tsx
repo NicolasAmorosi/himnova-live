@@ -20,6 +20,7 @@ import { api } from "@renderer/lib/api";
 import { toast } from "@renderer/lib/toast";
 import { setSongDrag } from "@renderer/lib/dnd";
 import { previewSong } from "@renderer/lib/actions/preview";
+import { useRovingList } from "@renderer/lib/hooks/use-roving-list";
 import {
   importSongs,
   linkSongFolder,
@@ -162,6 +163,18 @@ export function SongsBrowser() {
       })
     : sorted.map((song) => ({ song, snippet: null }));
 
+  // Keyboard list, like the schedule's: one tab stop on the previewed song,
+  // arrows preview as they walk, Enter sends it live.
+  const roving = useRovingList({
+    count: rows.length,
+    onActivate: () => void goLive(),
+    onSelect: (index) => {
+      const song = rows[index]?.song;
+      if (song) previewSong(song.id);
+    },
+    selectedIndex: previewedId === null ? null : rows.findIndex((r) => r.song.id === previewedId),
+  });
+
   return (
     <>
       <LibraryFilterBar
@@ -238,13 +251,19 @@ export function SongsBrowser() {
         ) : rows.length === 0 ? (
           <EmptyState icon="search" title={hits === null ? t("songs.searching") : t("songs.noResults")} />
         ) : (
-          <ul aria-label={t("songs.listLabel")} className="flex flex-col gap-0.5">
-            {rows.map(({ snippet, song }) => (
+          /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions --
+             The tab stop is the focused row (`useRovingList`); the arrows and
+             Enter bubble from it to this container by design, as in
+             `VirtualGrid`/`Tabs` — see
+             `.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md`. */
+          <ul aria-label={t("songs.listLabel")} className="flex flex-col gap-0.5" onKeyDown={roving.onKeyDown}>
+            {rows.map(({ snippet, song }, rowIndex) => (
               <ListRow
                 active={liveSongId === song.id}
                 // Every row stays in the list (search, keyboard, a11y), but one off screen is not laid out or painted:
                 // showing the tab or clearing the search laid out all 1500 (R5).
                 className="[contain-intrinsic-size:auto_2rem] [content-visibility:auto]"
+                data-roving-index={rowIndex}
                 draggable
                 key={song.id}
                 leading={song.number ? <Caption className="shrink-0 tabular-nums">{song.number}</Caption> : undefined}
@@ -255,6 +274,7 @@ export function SongsBrowser() {
                 }}
                 onDragStart={(e) => setSongDrag(e, song.id)}
                 selected={previewedId === song.id}
+                tabIndex={roving.tabIndexFor(rowIndex)}
                 trailing={
                   song.authors ? <span className="max-w-32 truncate text-xs text-subtle">{song.authors}</span> : undefined
                 }

@@ -677,7 +677,42 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
  * What reached the projector (or the speakers) leaves PREVIEW (`dropSentPreview`), or a schedule row leaves the next
  * one there.
  */
+/** The send currently in flight, by the preview it pinned. A second press on
+ *  the SAME target while it is still converting/opening — GO LIVE
+ *  double-clicked, Enter pressed again because nothing seemed to happen —
+ *  is a duplicate of a send already on its way, not a new intention: it must
+ *  not start a second read whose landing could take whatever PREVIEW moved
+ *  on to in the meantime. A different target is untouched and supersedes
+ *  through `liveIntent` as always. */
+let goLiveInFlight: {
+  target: PreviewTarget | null;
+  slideIndex: number;
+  timerOverlay: ReturnType<typeof usePreviewStore.getState>["timerOverlay"];
+  songId: number | null;
+} | null = null;
+
 export async function goLive(activatedSong?: ResolvedSong): Promise<void> {
+  const { slideIndex, target, timerOverlay } = usePreviewStore.getState();
+  const songId = activatedSong?.id ?? null;
+  if (
+    goLiveInFlight !== null &&
+    goLiveInFlight.target === target &&
+    goLiveInFlight.slideIndex === slideIndex &&
+    goLiveInFlight.timerOverlay === timerOverlay &&
+    goLiveInFlight.songId === songId
+  ) {
+    return;
+  }
+  const flight = { target, slideIndex, timerOverlay, songId };
+  goLiveInFlight = flight;
+  try {
+    await goLiveOnce(activatedSong);
+  } finally {
+    if (goLiveInFlight === flight) goLiveInFlight = null;
+  }
+}
+
+async function goLiveOnce(activatedSong?: ResolvedSong): Promise<void> {
   const { slideIndex, target, timerOverlay } = usePreviewStore.getState();
   if (!activatedSong) {
     if (previewJustTookItself()) return;
@@ -808,6 +843,74 @@ async function sendPreviewed(
       // Handled in `goLive()`, before the live intent is claimed.
       return false;
   }
+}
+
+/**
+ * The way back from a wrong send: whatever was on the projector just before
+ * the current content (`previousBase` in the projection store) goes back on —
+ * at the slide or verse position it had reached, with its deck's music
+ * restarted when it had any, and uncovered like every send. The content it
+ * replaces becomes the new way back, so a second press returns to it: the
+ * round trip stays deliberate instead of losing the accidental send.
+ *
+ * A button's action, not a shortcut's (owner's rule for this surface: simple
+ * first — the LIVE header button is there; no new letter to learn). False,
+ * with nothing changed, when there is nothing to go back to.
+ */
+export async function returnToPrevious(): Promise<boolean> {
+  const before = useProjectionStore.getState();
+  const target = before.previousBase;
+  if (!target) return false;
+  if (
+    target.kind === "deck" &&
+    (before.previousLiveDeck === null || before.previousLiveDeck.assetId !== target.assetId)
+  ) {
+    return false;
+  }
+  const intent = claimLiveIntent();
+  await useDisplayStore.getState().openIfNeeded();
+  if (!isCurrentLiveIntent(intent)) return false;
+  const store = useProjectionStore.getState();
+  if (store.previousBase !== target) return false;
+  store.beginScene();
+  if (!store.restorePrevious()) return false;
+
+  // The deck's own music was cut when it was replaced; coming back starts it
+  // (from the top — its place was the slide's, not a remembered timestamp),
+  // and anything else coming back takes the deck track down with it, exactly
+  // as its own send would.
+  if (target.kind === "deck") {
+    const liveDeck = useProjectionStore.getState().liveDeck;
+    useAudioStore.getState().setDeckTrack(
+      liveDeck?.soundtrack
+        ? {
+            url: liveDeck.soundtrack.url,
+            epoch: useProjectionStore.getState().soundtrackEpoch,
+            paused: false,
+            startAtSeconds: 0,
+            label: "",
+            volume: defaultMediaVolume(),
+            loop: false,
+          }
+        : null,
+    );
+  } else {
+    useAudioStore.getState().setDeckTrack(null);
+  }
+  // No row may claim the rail for a return: which row the previous content
+  // came from is not remembered, and a rail lit on the wrong row is a monitor
+  // lying. The Bible cursor follows the verse when it is still in the loaded
+  // chapter, and is let go otherwise.
+  useProgramStore.getState().setActive(null);
+  if (target.kind === "bible") {
+    const verseNumber = /:(\d+)$/.exec(target.reference)?.[1];
+    const verses = useBibleStore.getState().verses;
+    const at = verseNumber ? verses.findIndex((v) => v.verse === Number(verseNumber)) : -1;
+    useBibleStore.getState().setCurrentVerseIndex(at >= 0 ? at : null);
+  } else {
+    useBibleStore.getState().setCurrentVerseIndex(null);
+  }
+  return true;
 }
 
 /** Takes everything off the projector — the CLEAR row in Settings ->

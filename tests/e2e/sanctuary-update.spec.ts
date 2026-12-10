@@ -315,7 +315,10 @@ test.describe("contrast over a live background", () => {
     await app.previewFile("Videos", "contrast-motion");
     await app.goLive();
     const video = projector.locator('canvas[data-frame-key^="video:"]');
-    await expect(video).toBeVisible();
+    // The engine's first frame on a cold start can take longer than the suite's
+    // default expect window on a slow machine; the canvas mounting at all is
+    // the assertion, not the engine's startup speed.
+    await expect(video).toBeVisible({ timeout: 60_000 });
     await expect(timer).toHaveCSS("color", "rgb(0, 0, 0)");
     // One brief dark flash in the fixture should leave the text treatment alone.
     await projector.evaluate(() => {

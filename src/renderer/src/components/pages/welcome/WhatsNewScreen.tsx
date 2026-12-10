@@ -33,6 +33,11 @@ export function WhatsNewScreen() {
           <li>{t("alive.countdownRelease")}</li>
           <li>{t("alive.contrastRelease")}</li>
           <li>{t("alive.guideRelease")}</li>
+          <li>{t("alive.safetyRelease")}</li>
+          <li>{t("alive.helpRelease")}</li>
+          <li>{t("alive.layoutRelease")}</li>
+          <li>{t("alive.keyboardRelease")}</li>
+          <li>{t("alive.searchRelease")}</li>
         </ul>
       </StepLayout>
     </GuideScreen>

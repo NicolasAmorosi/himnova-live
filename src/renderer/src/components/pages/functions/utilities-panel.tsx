@@ -16,6 +16,7 @@ import { setUtilitySceneDrag } from "@renderer/lib/dnd";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { previewUtilityScene } from "@renderer/lib/actions/preview";
 import { goLive } from "@renderer/lib/actions/playback";
+import { useRovingList } from "@renderer/lib/hooks/use-roving-list";
 import { ScenesModal } from "./ScenesModal";
 import { SceneReadout } from "./scene-readout";
 import { TOOL_ICON, TOOL_LABEL } from "./tool-display";
@@ -60,6 +61,15 @@ export function UtilitiesPanel() {
   const runStarted = useUtilityStore((s) => s.run?.started ?? false);
   // Only the id of its own kind, never the whole PREVIEW target (2026-11-15 audit, R28; as Songs, agent7-03).
   const previewedId = usePreviewStore((s) => s.timerOverlay?.sceneId ?? (s.target?.kind === "utility" ? s.target.sceneId : null));
+  const roving = useRovingList({
+    count: shown.length,
+    onActivate: () => void goLive(),
+    onSelect: (index) => {
+      const scene = shown[index];
+      if (scene) previewUtilityScene(scene.id);
+    },
+    selectedIndex: previewedId === null ? null : shown.findIndex((scene) => scene.id === previewedId),
+  });
   const liveSceneId = useProjectionStore((s) => (s.base?.kind === "utility" ? s.base.sceneId : null));
   const liveOverlayId = useProjectionStore((s) => s.timerOverlay?.scene.id ?? null);
   const addItem = useProgramStore((s) => s.addItem);
@@ -103,8 +113,13 @@ export function UtilitiesPanel() {
             title={t("resources.searchNoResults")}
           />
         ) : (
-          <ul aria-label={t("utilities.listLabel")} className="flex flex-col gap-0.5">
-            {shown.map((scene) => (
+          /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions --
+             The tab stop is the focused row (`useRovingList`); the arrows and
+             Enter bubble from it to this container by design, as in
+             `VirtualGrid`/`Tabs` — see
+             `.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md`. */
+          <ul aria-label={t("utilities.listLabel")} className="flex flex-col gap-0.5" onKeyDown={roving.onKeyDown}>
+            {shown.map((scene, sceneIndex) => (
               <ListRow
                 active={liveSceneId === scene.id || liveOverlayId === scene.id}
                 key={scene.id}
@@ -116,6 +131,7 @@ export function UtilitiesPanel() {
                 leading={
                   <Icon className="text-subtle" name={TOOL_ICON[scene.tool]} />
                 }
+                data-roving-index={sceneIndex}
                 draggable
                 onClick={() => previewUtilityScene(scene.id)}
                 onDoubleClick={() => {
@@ -124,6 +140,7 @@ export function UtilitiesPanel() {
                 }}
                 onDragStart={(e) => setUtilitySceneDrag(e, scene.id)}
                 selected={previewedId === scene.id}
+                tabIndex={roving.tabIndexFor(sceneIndex)}
                 trailing={
                   scene.id === liveSceneId || scene.id === liveOverlayId || scene.id === startedSceneId ? (
                     <SceneReadout liveOverlay={liveOverlayId === scene.id} scene={scene} />

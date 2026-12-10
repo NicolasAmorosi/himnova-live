@@ -84,7 +84,7 @@ export function removeScheduleItem(index: number): void {
  * in place left it the open program, so the next «Guardar» silently wrote
  * the new schedule over it. Offered back like a removed row: the program,
  * its rows, whether it had changes, and the rail if its row is still what the
- * projector shows. Unsaved work is asked about before (`SchedulePanel`).
+ * projector shows. Clearing is asked about before (`SchedulePanel`), always.
  */
 export function clearSchedule(): void {
   const before = useProgramStore.getState();

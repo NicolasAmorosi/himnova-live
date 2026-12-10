@@ -10,8 +10,8 @@ It drives two windows — control and projection — to show presentations (Powe
 `.odp` and PDF, every one read and drawn by the app itself, with nothing else to install), video,
 images, audio, Bible verses (it ships nine public-domain or freely licensed versions in its four
 languages — a new profile gets its language's, any other installs from Settings with no internet —
-and any other version is imported) and songs (lyrics with sections, an order and named themes) during a service. Visual identity: navy + teal accent from the identity sheet of
-2026-10-22, and Himnova Live's mark (2026-11-11, «Colofón»: Literata's H re-cut so its crossbar is an arch, a door; foil gold on navy), with a switchable light/dark theme (dark by default, meant
+and any other version is imported) and songs (lyrics with sections, an order and named themes) during a service. Visual identity: the light theme keeps the identity sheet of
+2026-10-22 (navy + teal accent, condensed titles); the dark theme diverged in the 2026-12 sanctuary re-theme («Soft Obsidian»: charcoal neutrals, gold accent, natural-width titles), and Himnova Live's mark (2026-11-11, «Colofón»: Literata's H re-cut so its crossbar is an arch, a door; foil gold on navy), with a switchable light/dark theme (dark by default, meant
 to be operated from a dark booth).
 
 It is the direct successor of the vanilla JS version of this same repo (retired on
@@ -79,7 +79,7 @@ answer, and ask about what does. Nothing is delivered half-done in silence.
 | Build | `electron-vite` (main + preload + renderer in a single config, HMR, correct dev-server URL) |
 | Language | TypeScript 5.9 strict (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`) |
 | UI | React 19 + Tailwind v4 (`@theme inline`, no `tailwind.config.js`) |
-| Identity | Palette from the 2026-10-22 identity sheet (`styles/globals.css`), Noto Sans + its ExtraCondensed cut for titles; Himnova Live's mark and wordmark drawn inline (`components/ui/brand.tsx`) |
+| Identity | Light palette from the 2026-10-22 identity sheet, dark «Soft Obsidian» (charcoal + gold) since the 2026-12 re-theme (`styles/globals.css`); Noto Sans, ExtraCondensed titles in light only; Himnova Live's mark and wordmark drawn inline (`components/ui/brand.tsx`) |
 | UI utilities | `clsx` + `tailwind-merge` (`cn()`), `lucide-react` — **no cva, no Radix** |
 | State | Zustand (slices per domain) |
 | DB | `better-sqlite3` (Node-API, no native rebuild) + Drizzle ORM + FTS5 for the Bible |

@@ -1,39 +1,21 @@
 import { useState } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
-import { BrandMark, Button, Icon, IconButton, Kbd, Select, Toolbar, Tooltip } from "@renderer/components/ui";
+import { BrandMark, Button, Icon, IconButton, Kbd, Toolbar, Tooltip } from "@renderer/components/ui";
 import { selectOutputMemo, useProjectionStore } from "@renderer/stores/projection.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { goLive, setOverlayDirect, toggleOverlay } from "@renderer/lib/actions/playback";
 import { hasUnsavedChanges, newProgram, saveCurrentProgram } from "@renderer/lib/actions/programs";
 import { ConfirmModal } from "@renderer/components/shared/modal";
+import { OperatorGuide } from "@renderer/components/pages/welcome/OperatorGuide";
+import { HelpModal } from "./HelpModal";
 import { usePreviewContent, usePreviewTimerOverlay } from "@renderer/lib/hooks/use-preview";
-import { useSettingsStore } from "@renderer/stores/settings.store";
-import { TEXT_CONTRAST_MODES, type TextContrastMode } from "@shared/types/settings";
-
-function TextContrastSelect({ preview = false }: { preview?: boolean }) {
-  const t = useT();
-  const key = preview ? "text.previewContrast" : "text.contrast";
-  const mode = useSettingsStore((s) => s.settings[key]);
-  const update = useSettingsStore((s) => s.update);
-  const label = t(preview ? "alive.previewContrast" : "alive.liveContrast");
-  return (
-    <div className="flex min-w-0 items-center gap-1" title={label}>
-      <span className="shrink-0 text-muted-foreground"><Icon name="sun" /></span>
-      <Select
-        aria-label={label}
-        className="w-24"
-        onChange={(value) => void update({ [key]: value as TextContrastMode })}
-        options={TEXT_CONTRAST_MODES.map((value) => ({ label: t(`alive.textContrast.${value}`), value }))}
-        title={label}
-        value={mode}
-      />
-    </div>
-  );
-}
 
 type TopBarProps = {
+  /** Live-focus mode (Resources folded away; AppShell owns the layout). */
+  liveFocus?: boolean;
   onOpenPrograms: (opts?: { mode: "create" }) => void;
   onOpenSettings: () => void;
+  onToggleLiveFocus?: (() => void) | undefined;
 };
 
 /**
@@ -47,7 +29,7 @@ type TopBarProps = {
  * Screen selection, theme and logo all live in Settings now — this bar only
  * ever changes what is on the projector, never how the app is configured.
  */
-export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
+export function TopBar({ liveFocus = false, onOpenPrograms, onOpenSettings, onToggleLiveFocus }: TopBarProps) {
   const t = useT();
   const overlay = useProjectionStore((s) => s.overlay);
   const presentationOpen = useProjectionStore((s) => s.presentationOpen);
@@ -85,7 +67,13 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
   // small dialog every other «discard?» uses (2026-11-04 review: it was a toast
   // with an action here and a dialog everywhere else) — or saved first, for a
   // program that has its row, like closing the app (owner, 2026-11-06).
+  // Why GO LIVE is greyed, said out loud beside it: a disabled button's
+  // tooltip is where a reason goes to be missed, and a new operator pressing
+  // it needs the next step, not a mystery.
+  const goLiveDisabled = previewContent === null && !timerOverlay;
   const [confirmNew, setConfirmNew] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   function handleNewProgram() {
     if (hasUnsavedChanges()) setConfirmNew(true);
     else newProgram();
@@ -144,16 +132,42 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
             during a service: the bar is a strip tall like all the others
             (owner, 2026-11-06). They keep their width and their words. */}
         <div className="flex items-center justify-end gap-1.5 px-3">
-          <TextContrastSelect preview />
+          {/* «?» and live focus live here, not in the program's column: at
+              1000px every extra icon in column 1 is paid for by the program
+              name truncating («Senza titolo» must fit whole — U14). */}
+          <Tooltip content={t("help.title")}>
+            <IconButton aria-label={t("help.title")} onClick={() => setHelpOpen(true)} variant="ghost">
+              <Icon name="help" />
+            </IconButton>
+          </Tooltip>
+          {onToggleLiveFocus ? (
+            <Tooltip content={t("layout.liveFocus")}>
+              <IconButton
+                aria-label={t("layout.liveFocus")}
+                aria-pressed={liveFocus}
+                onClick={onToggleLiveFocus}
+                variant="ghost"
+              >
+                <Icon name="columns" />
+              </IconButton>
+            </Tooltip>
+          ) : null}
+          {goLiveDisabled ? (
+            <span className="shrink-0 text-2xs text-subtle">{t("header.goLiveHint")}</span>
+          ) : null}
           <Tooltip content={<>{t("footerHints.goLive")}<Kbd>{t("keys.enter")}</Kbd></>}>
-            <Button disabled={previewContent === null && !timerOverlay} onClick={() => void goLive()} size="sm" variant="live">
+            <Button disabled={goLiveDisabled} onClick={() => void goLive()} size="sm" variant="live">
               <Icon name="play" /> {t("actions.goLive")}
             </Button>
           </Tooltip>
         </div>
 
         <div className="flex items-center justify-end gap-1.5 px-3">
-          <TextContrastSelect />
+          {base === null ? (
+            <span className="min-w-0 truncate text-2xs text-subtle" title={t("header.nothingLiveHint")}>
+              {t("header.nothingLiveHint")}
+            </span>
+          ) : null}
           <Tooltip content={<>{t("footerHints.logo")}<Kbd>L</Kbd></>}>
             <Button
               className="w-24 px-2"
@@ -199,6 +213,15 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
           </Tooltip>
         </div>
       </Toolbar>
+      <HelpModal
+        onOpenChange={setHelpOpen}
+        onOpenGuide={() => {
+          setHelpOpen(false);
+          setGuideOpen(true);
+        }}
+        open={helpOpen}
+      />
+      {guideOpen ? <OperatorGuide onClose={() => setGuideOpen(false)} /> : null}
       <ConfirmModal
         confirmLabel={t("programs.discardAndNew")}
         danger

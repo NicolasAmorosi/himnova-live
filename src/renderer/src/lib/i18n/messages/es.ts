@@ -11,15 +11,30 @@ const es = {
     controlRecoveryFailed:
       "La ventana de control se cerró por un error y no se pudo recuperar. Lo que está al aire sigue igual: reiniciá la app cuando puedas.",
   },
+  layout: { liveFocus: "Foco en vivo", resizeColumns: "Redimensionar columnas" },
+  help: {
+    title: "Ayuda",
+    search: "Buscar atajos",
+    keys: {
+      stepPreview: "Mueve PREVIEW (no sale al proyector)",
+      stepLive: "Mueve lo que está en vivo",
+      space: "Pausa/reanuda el avance automático",
+      delete: "Quita lo seleccionado",
+      songJump: "Canción en vivo: 1–9 estrofa · C coro · P puente · F final · I intro · R precoro · T letra",
+    },
+  },
   header: {
     openDisplay: "Abrir pantalla",
     /** The name of a schedule never saved: not «New program», the button's command (2026-11-05). */
     untitled: "Sin título",
     closeDisplay: "Cerrar pantalla",
+    goLiveHint: "Elegí algo para mostrar primero",
+    nothingLiveHint: "Nada en el proyector todavía",
   },
   schedule: {
     removeBackground: "Quitar el fondo asignado",
     removeBackgroundNamed: "Quitar el fondo asignado: {name}",
+    setBackground: "Poner fondo",
     title: "Programa",
     empty: "Programa vacío",
     emptyHint: "Agregá elementos o arrastrá archivos",
@@ -40,6 +55,10 @@ const es = {
     cleared: "Se vació el programa",
     clear: "Vaciar",
     discardAndClear: "Descartar y vaciar",
+    clearTitle: "¿Vaciar el programa?",
+    clearWarning:
+      "«{name}» quedará vacío: el orden de servicio actual se vacía. El programa guardado sigue en «Programas guardados».",
+    clearConfirm: "Sí, vaciar",
     addAll: "Agregar medios",
     addAllHint: "Agregar PPT, video, imagen o audio al programa (podés elegir varios archivos de distinto tipo a la vez)",
     draftRestored: "Se recuperó el programa que estabas armando",
@@ -206,6 +225,7 @@ const es = {
     inDevelopment: "En desarrollo",
     utilities: "Utilidades",
     inputs: "Entradas",
+    soon: "pronto",
     inputsTitle: "Fuentes de video externas",
     inputsHint:
       "Va a permitir mandar EN VIVO una cámara o capturadora conectada al equipo, y más adelante fuentes de red como NDI.",
@@ -555,6 +575,11 @@ const es = {
     foundation: "Basado en Himnova Live v2.16.0",
     lyricsTour: "Usa Letra simple en la vista previa o en vivo para ver una lista compacta de versos, estribillos y otras secciones.",
     lyricsNavigationRelease: "En Letra simple, haz doble clic en una fila de la vista previa para enviarla en vivo. Un clic en la vista previa selecciona la letra y un clic en vivo cambia la letra proyectada.",
+    safetyRelease: "Tapá desde cualquier lado: B y L funcionan también con un diálogo o editor abierto (excepto al escribir en un campo). ¿Mandaste algo equivocado en vivo? «Volver atrás», en el encabezado de EN VIVO, regresa a lo que estaba en el proyector.",
+    helpRelease: "El botón ? de la barra superior abre la ayuda con una lista buscable de atajos de teclado, cuando quieras.",
+    layoutRelease: "Arrastrá los bordes de las columnas para ajustar PREVIEW y EN VIVO a tu gusto (se recuerda), achicá la tira de sonido a solo silencio y nivel, y usá el foco en vivo para ocultar las pestañas de recursos durante el culto. «Vaciar» siempre pregunta primero.",
+    keyboardRelease: "Las listas funcionan con el teclado: Tab, flechas e Enter. Y un botón desactivado ahora dice por qué lo está.",
+    searchRelease: "Si una búsqueda en la Biblia o un guardado falla, ahora dice el motivo y ofrece «Reintentar» hasta que funcione.",
   },
   songs: {
     import: "Importar",
@@ -762,6 +787,7 @@ const es = {
     searchMode: "Modo de búsqueda",
     modeReference: "Referencia",
     modeText: "Texto",
+    searchFailed: "La búsqueda falló",
     noResults: "Sin resultados",
     empty: "Buscá un versículo",
     emptyHint: "Seleccioná libro y capítulo",
@@ -860,6 +886,8 @@ const es = {
   audio: {
     liveStrip: "Sonido de EN VIVO",
     previewStrip: "Sonido de PREVIEW",
+    collapseStrip: "Achicar la tira de sonido",
+    expandStrip: "Expandir la tira de sonido",
     liveVolume: "Volumen general de EN VIVO",
     previewVolume: "Volumen de PREVIEW",
     liveOutput: "Salida de EN VIVO",
@@ -890,6 +918,9 @@ const es = {
   },
   live: {
     takeOffAir: "Sacar del aire",
+    backToPrevious: "Volver atrás",
+    clickHint: "Clic: manda esto al proyector",
+    keyboardHints: "Enter: enviar · ←/→: en vivo · ↑/↓: preview · B/L: tapar",
     title: "EN VIVO",
     disconnected: "Sin pantalla",
     screenLost: "Pantalla desconectada",
@@ -903,7 +934,7 @@ const es = {
   /** The top bar's live buttons, in their tooltips beside their keys. */
   footerHints: { goLive: "Mandar PREVIEW al proyector", logo: "Mostrar el logo", black: "Pantalla en negro", live: "Volver a mostrar el contenido" },
   /** A keycap's name where the locale has its own (Italian says «Invio»). */
-  keys: { enter: "Enter" },
+  keys: { enter: "Enter", space: "Espacio", delete: "Supr" },
   projector: {
     closedUnexpectedly: "Se cerró la ventana de proyección",
     recovered: "La ventana de proyección se cayó y se volvió a abrir sola",
@@ -1082,6 +1113,9 @@ const es = {
     groups: {
       logo: "Logo",
       liveContent: "Contenido en vivo",
+      output: "Salida",
+      content: "Contenido",
+      app: "Aplicación",
       projector: "Proyector",
       transition: "Transición",
       versions: "Agregar una versión",

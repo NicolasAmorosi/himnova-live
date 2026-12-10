@@ -13,6 +13,8 @@ import { LiveMediaPanel } from "./live-media-panel";
 import { DeckTransport } from "./deck-transport";
 import { VerseTransport } from "./verse-transport";
 import { SongTransport } from "./song-transport";
+import { returnToPrevious } from "@renderer/lib/actions/playback";
+import { TextContrastSelect } from "@renderer/components/shared/text-contrast-select";
 
 /**
  * EasyWorship's right-hand column: a header matching the other two columns'
@@ -36,6 +38,9 @@ export function MonitorsColumn() {
   const showing = presentationOpen && !projectorHidden;
   const overlay = useProjectionStore((s) => s.overlay);
   const base = useProjectionStore((s) => s.base);
+  // The way back from a wrong send, offered only while there is somewhere to
+  // go back to — a permanent disabled button would be one more thing to read.
+  const previousBase = useProjectionStore((s) => s.previousBase);
   const heading = useLiveHeading();
   const status = useLiveStatus();
   const canOpen = useDisplayStore((s) => s.displayId !== null);
@@ -53,6 +58,12 @@ export function MonitorsColumn() {
         actions={
           <>
             <DamagedSlideBadge url={liveModelUrl} />
+            <TextContrastSelect />
+            {previousBase ? (
+              <Button onClick={() => void returnToPrevious()} size="xs" variant="outline">
+                {t("live.backToPrevious")}
+              </Button>
+            ) : null}
             {/* No projector is the one fault to fix before a service: a warning
                 with its fix beside it, not grey text (2026-11-05 review). An
                 unplugged screen is the same warning without the fix: main puts
@@ -95,6 +106,10 @@ export function MonitorsColumn() {
           than the PREVIEW row; it caps its own height instead, so any number
           of tracks only ever takes part of the live grid's room. */}
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+        {/* The keyboard signs, permanently in the header instead of step 9 of
+            the welcome tour: Enter sends, arrows drive preview and live,
+            B/L cover — the whole live vocabulary in one line. */}
+        <p className="-mb-2 text-2xs text-subtle">{t("live.keyboardHints")}</p>
         <MonitorWithStrip bus="live">
           <LiveMonitor />
         </MonitorWithStrip>

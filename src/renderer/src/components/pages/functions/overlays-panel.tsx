@@ -13,6 +13,7 @@ import { toast } from "@renderer/lib/toast";
 import { setOverlayPlateDrag } from "@renderer/lib/dnd";
 import { previewPlate } from "@renderer/lib/actions/preview";
 import { goLive } from "@renderer/lib/actions/playback";
+import { useRovingList } from "@renderer/lib/hooks/use-roving-list";
 import { useOverlayStore } from "@renderer/stores/overlay.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useProgramStore } from "@renderer/stores/program.store";
@@ -47,6 +48,15 @@ export function OverlaysPanel() {
   const shown = useMemo(() => viewNamed(plates, sort, query, locale), [plates, sort, query, locale]);
   // Only the id of its own kind, never the whole PREVIEW target (2026-11-15 audit, R28; as Songs, agent7-03).
   const previewedId = usePreviewStore((s) => (s.target?.kind === "plate" ? s.target.plateId : null));
+  const roving = useRovingList({
+    count: shown.length,
+    onActivate: () => void goLive(),
+    onSelect: (index) => {
+      const plate = shown[index];
+      if (plate) previewPlate(plate.id);
+    },
+    selectedIndex: previewedId === null ? null : shown.findIndex((plate) => plate.id === previewedId),
+  });
   const livePlates = useProjectionStore((s) => s.livePlates);
   const addItem = useProgramStore((s) => s.addItem);
 
@@ -82,10 +92,16 @@ export function OverlaysPanel() {
             title={t("resources.searchNoResults")}
           />
         ) : (
-          <ul aria-label={t("overlays.listLabel")} className="flex flex-col gap-0.5" title={t("overlays.selectHint")}>
-            {shown.map((plate) => (
+          /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions --
+             The tab stop is the focused row (`useRovingList`); the arrows and
+             Enter bubble from it to this container by design, as in
+             `VirtualGrid`/`Tabs` — see
+             `.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md`. */
+          <ul aria-label={t("overlays.listLabel")} className="flex flex-col gap-0.5" onKeyDown={roving.onKeyDown} title={t("overlays.selectHint")}>
+            {shown.map((plate, plateIndex) => (
               <ListRow
                 active={livePlates.some((live) => live.id === plate.id)}
+                data-roving-index={plateIndex}
                 draggable
                 key={plate.id}
                 // No on-air rail: `PlateAirStatus` on the right already says
@@ -102,6 +118,7 @@ export function OverlaysPanel() {
                 }}
                 onDragStart={(e) => setOverlayPlateDrag(e, plate.id)}
                 selected={previewedId === plate.id}
+                tabIndex={roving.tabIndexFor(plateIndex)}
                 trailing={
                   livePlates.some((live) => live.id === plate.id) ? (
                     <PlateAirStatus plateId={plate.id} />

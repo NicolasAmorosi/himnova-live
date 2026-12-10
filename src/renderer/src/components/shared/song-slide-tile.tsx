@@ -21,6 +21,7 @@ export function SongSlideTile({
   footer,
   index,
   live,
+  titleHint,
   onClick,
   onDoubleClick,
   selected,
@@ -41,6 +42,8 @@ export function SongSlideTile({
   slide: SongDeckSlide;
   tabIndex?: number | undefined;
   theme: SongTheme;
+  /** Appended to the tile's title in the LIVE panel: a click there sends. */
+  titleHint?: string | undefined;
 }) {
   const { locale } = useI18n();
   return (
@@ -61,7 +64,7 @@ export function SongSlideTile({
       overlay={<span className={cn("absolute inset-x-0 bottom-0 h-1", SECTION_FILL[slide.type])} />}
       selected={selected}
       tabIndex={tabIndex}
-      title={slide.lines.join(" / ")}
+      title={titleHint ? `${slide.lines.join(" / ")} — ${titleHint}` : slide.lines.join(" / ")}
     />
   );
 }

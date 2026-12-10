@@ -1,5 +1,5 @@
 import { useEffect, useRef, type DragEvent } from "react";
-import { Icon, IconButton, ListRow, Tooltip } from "@renderer/components/ui";
+import { Button, Icon, IconButton, ListRow, Tooltip } from "@renderer/components/ui";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { useMediaAsset } from "@renderer/lib/hooks/use-media-asset";
 import { useItemLabel, useItemPath } from "@renderer/lib/hooks/use-program-item-display";
@@ -26,7 +26,13 @@ type ScheduleRowProps = {
   onDoubleClick: () => void;
   onDragStart: (e: DragEvent<HTMLLIElement>) => void;
   onRemoveBackground: () => void;
+  /** «Set background…» for a song row that has none — the visible twin of
+    *  dropping a file on the middle of the row. Absent when the panel does
+    *  not offer it (and on every non-song row). */
+  onSetBackground?: (() => void) | undefined;
   selected: boolean;
+  /** The roving tab stop: 0 on the selected row, -1 elsewhere. */
+  tabIndex?: number | undefined;
 };
 
 export function ScheduleRow({
@@ -40,7 +46,9 @@ export function ScheduleRow({
   onDoubleClick,
   onDragStart,
   onRemoveBackground,
+  onSetBackground,
   selected,
+  tabIndex,
 }: ScheduleRowProps) {
   const t = useT();
   const backgroundId = item.kind === "song" ? item.backgroundAssetId : undefined;
@@ -72,6 +80,7 @@ export function ScheduleRow({
     <ListRow
       active={active}
       data-index={index}
+      data-roving-index={index}
       detail={path}
       draggable
       dropBefore={dragOver}
@@ -84,8 +93,9 @@ export function ScheduleRow({
       onDragStart={onDragStart}
       ref={ref}
       selected={selected}
+      tabIndex={tabIndex}
       trailing={
-        backgroundId !== undefined ? (
+        backgroundId ? (
           <Tooltip content={background
             ? t("schedule.removeBackgroundNamed", { name: background.name })
             : t("schedule.removeBackground")}>
@@ -102,6 +112,18 @@ export function ScheduleRow({
               <Icon name="close" />
             </IconButton>
           </Tooltip>
+        ) : item.kind === "song" && onSetBackground ? (
+          <Button
+            onClick={(event) => {
+              event.stopPropagation();
+              onSetBackground();
+            }}
+            size="xs"
+            variant="ghost"
+          >
+            <Icon name="image" />
+            {t("schedule.setBackground")}
+          </Button>
         ) : sounding ? (
           <Icon className="size-3.5 text-badge-audio-ink motion-safe:animate-pulse" name="audio" />
         ) : item.kind === "plate" ? (

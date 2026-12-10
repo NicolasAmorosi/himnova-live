@@ -10,15 +10,30 @@ const it: Messages = {
     controlRecoveryFailed:
       "La finestra di controllo si è chiusa per un errore e non si è potuta riprendere. Ciò che è in onda resta com’è: riavvia l’app quando puoi.",
   },
+  layout: { liveFocus: "Focus live", resizeColumns: "Ridimensiona colonne" },
+  help: {
+    title: "Aiuto",
+    search: "Cerca scorciatoie",
+    keys: {
+      stepPreview: "Muove l’anteprima (non va al proiettore)",
+      stepLive: "Muove ciò che è in onda",
+      space: "Mette in pausa/riprende l’avanzamento automatico",
+      delete: "Rimuove la selezione",
+      songJump: "Canto in onda: 1–9 strofa · C ritornello · P ponte · F finale · I intro · R pre-ritornello · T testo",
+    },
+  },
   header: {
     openDisplay: "Apri proiezione",
     /** The name of a schedule never saved: not «New program», the button's command (2026-11-05). */
     untitled: "Senza titolo",
     closeDisplay: "Chiudi proiezione",
+    goLiveHint: "Scegli prima qualcosa da mostrare",
+    nothingLiveHint: "Niente ancora sul proiettore",
   },
   schedule: {
     removeBackground: "Rimuovi lo sfondo assegnato",
     removeBackgroundNamed: "Rimuovi lo sfondo assegnato: {name}",
+    setBackground: "Imposta sfondo",
     title: "Scaletta",
     empty: "Scaletta vuota",
     emptyHint: "Aggiungi elementi o trascina qui dei file",
@@ -39,6 +54,10 @@ const it: Messages = {
     cleared: "Scaletta svuotata",
     clear: "Svuota",
     discardAndClear: "Scarta e svuota",
+    clearTitle: "Svuotare la scaletta?",
+    clearWarning:
+      "«{name}» verrà svuotata: l'ordine di servizio attuale diventa vuoto. La scaletta salvata resta in «Scalette salvate».",
+    clearConfirm: "Sì, svuota",
     addAll: "Aggiungi media",
     addAllHint:
       "Aggiungi alla scaletta PPT, video, immagini o audio (puoi scegliere più file di tipo diverso in una volta sola)",
@@ -203,6 +222,7 @@ const it: Messages = {
     inDevelopment: "In sviluppo",
     utilities: "Utilità",
     inputs: "Ingressi",
+    soon: "presto",
     inputsTitle: "Sorgenti video esterne",
     inputsHint:
       "Permetterà di mandare IN ONDA una videocamera o una scheda di acquisizione collegata al computer e, più avanti, sorgenti di rete come NDI.",
@@ -552,6 +572,11 @@ const it: Messages = {
     foundation: "Basato su Himnova Live v2.16.0",
     lyricsTour: "Usa Testo semplice in anteprima o dal vivo per un elenco compatto di strofe, ritornelli e altre sezioni.",
     lyricsNavigationRelease: "In Testo semplice, fai doppio clic su una riga in anteprima per mandarla in onda. Un clic in anteprima seleziona il testo e un clic dal vivo cambia il testo proiettato.",
+    safetyRelease: "Copri da ovunque: B e L funzionano anche con una finestra di dialogo o un editor aperto (tranne mentre scrivi in un campo). Hai mandato in onda la cosa sbagliata? «Torna al precedente», nell'intestazione dell'uscita in onda, riporta ciò che era sul proiettore.",
+    helpRelease: "Il pulsante ? nella barra superiore apre l'aiuto con un elenco di scorciatoie da tastiera ricercabile, in qualsiasi momento.",
+    layoutRelease: "Trascina i bordi delle colonne per dimensionare anteprima e uscita in onda a tuo gusto (viene ricordato), riduci la striscia audio a solo muto e livello e usa il focus live per nascondere le schede risorse durante il culto. «Svuota scaletta» chiede sempre prima conferma.",
+    keyboardRelease: "Gli elenchi funzionano da tastiera: Tab, frecce e Invio. E un pulsante disattivato ora dice perché.",
+    searchRelease: "Se una ricerca nella Bibbia o un salvataggio fallisce, ora ne dice il motivo e offre «Riprova» finché non riesce.",
   },
   songs: {
     import: "Importa",
@@ -759,6 +784,7 @@ const it: Messages = {
     searchMode: "Modalità di ricerca",
     modeReference: "Riferimento",
     modeText: "Testo",
+    searchFailed: "Ricerca non riuscita",
     noResults: "Nessun risultato",
     empty: "Cerca un versetto",
     emptyHint: "Seleziona libro e capitolo",
@@ -859,6 +885,8 @@ const it: Messages = {
   audio: {
     liveStrip: "Audio in onda",
     previewStrip: "Audio dell'anteprima",
+    collapseStrip: "Comprimi la striscia audio",
+    expandStrip: "Espandi la striscia audio",
     liveVolume: "Volume generale in onda",
     previewVolume: "Volume dell'anteprima",
     liveOutput: "Uscita in onda",
@@ -887,6 +915,9 @@ const it: Messages = {
   },
   live: {
     takeOffAir: "Togli dall'onda",
+    backToPrevious: "Torna al precedente",
+    clickHint: "Clic: invia questo al proiettore",
+    keyboardHints: "Invio: invia · ←/→: in onda · ↑/↓: anteprima · B/L: copri",
     title: "In onda",
     disconnected: "Nessuno schermo",
     screenLost: "Schermo scollegato",
@@ -900,7 +931,7 @@ const it: Messages = {
   /** The top bar's live buttons, in their tooltips beside their keys. */
   footerHints: { goLive: "Manda l'anteprima al proiettore", logo: "Mostra il logo", black: "Schermo nero", live: "Mostra di nuovo il contenuto" },
   /** A keycap's name where the locale has its own (Italian says «Invio»). */
-  keys: { enter: "Invio" },
+  keys: { enter: "Invio", space: "Spazio", delete: "Canc" },
   projector: {
     closedUnexpectedly: "La finestra di proiezione si è chiusa",
     recovered: "La finestra di proiezione si è bloccata e si è riaperta da sola",
@@ -1078,6 +1109,9 @@ const it: Messages = {
     groups: {
       logo: "Logo",
       liveContent: "Contenuto in onda",
+      output: "Uscita",
+      content: "Contenuti",
+      app: "App",
       projector: "Proiettore",
       transition: "Transizione",
       versions: "Aggiungi una versione",

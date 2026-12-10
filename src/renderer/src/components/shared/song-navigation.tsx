@@ -41,12 +41,18 @@ export function SongNavigation({ panel, ...props }: SongNavigationProps) {
           </Button>
         ))}
       </div>
-      {simple ? <SimpleLyrics key={props.song.id} panel={panel} {...props} /> : <SongSlideGrid {...props} />}
+      {simple ? (
+        <SimpleLyrics key={props.song.id} panel={panel} {...props} />
+      ) : (
+        // In the LIVE panel a click IS the send — the tiles say so; in
+        // PREVIEW they only move the cursor and carry no hint.
+        <SongSlideGrid {...props} liveHint={panel === "live" ? t("live.clickHint") : undefined} />
+      )}
     </div>
   );
 }
 
-function SimpleLyrics({ liveIndex, onActivate, onSelect, scrollToIndex, selectedIndex, song }: SongNavigationProps) {
+function SimpleLyrics({ liveIndex, onActivate, onSelect, panel, scrollToIndex, selectedIndex, song }: SongNavigationProps) {
   const { locale, t } = useI18n();
   const rows = useRef<HTMLUListElement>(null);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
@@ -99,6 +105,7 @@ function SimpleLyrics({ liveIndex, onActivate, onSelect, scrollToIndex, selected
                 onClick={() => onSelect(index)}
                 onDoubleClick={onActivate ? () => onActivate(index) : undefined}
                 onFocus={() => setFocusedIndex(index)}
+                title={panel === "live" ? t("live.clickHint") : undefined}
                 onKeyDown={(event) => moveFocus(event, index)}
                 tabIndex={tabIndex === index ? 0 : -1}
                 type="button"

@@ -119,6 +119,14 @@ export type ProjectionStoreState = {
   slideEntryMs: number;
 
   liveDeck: LiveDeck | null;
+  /** What was on the projector just before the current content was sent:
+    *  the way back from a wrong send (`restorePrevious`). Holds ONE step —
+    *  the last replaced base and, for a deck, the deck that belongs to it,
+    *  so it comes back at the slide (and with the slides) it had. Written by
+    *  `setBase`/`setLiveDeck` when the identity on air actually changes;
+    *  `null` until something has been replaced. */
+  previousBase: BaseContent | null;
+  previousLiveDeck: LiveDeck | null;
   autoplay: AutoplayState;
   autoplayMode: AutoplayMode;
   soundtrackEpoch: number;
@@ -273,6 +281,11 @@ export type ProjectionStoreState = {
   /** T: only the theme's background on the projector, or the lyrics back. */
   setLyricsHidden: (hidden: boolean) => void;
 
+  /** Swaps the projector back to `previousBase` (and its deck), making what
+    *  it replaced the new way-back, so pressing it again returns. Uncoveres
+    *  (BLACK/LOGO lifted) like every send. False — and no state change — when
+    *  there is nothing to go back to, or the previous deck's slides are gone. */
+  restorePrevious: () => boolean;
   setLiveDeck: (deck: LiveDeck | null) => void;
   setSlideIndex: (index: number) => void;
   setAutoplay: (state: AutoplayState) => void;
@@ -420,6 +433,38 @@ function freshSlideVideo(epoch: number): {
   };
 }
 
+/** Whether two bases are the same thing on air, for the way-back snapshot:
+  *  a deck advancing slides, a song moving verses or the engine re-pointing a
+  *  video's url are the same content wearing a new position — replacing them
+  *  must not make the content its own way back. A different verse of the same
+  *  passage IS a different picture, and going back to it is the point. */
+function sameLiveIdentity(a: BaseContent | null, b: BaseContent | null): boolean {
+  if (!a || !b || a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case "deck":
+      return b.kind === "deck" && a.assetId === b.assetId;
+    case "video":
+      return b.kind === "video" && a.assetId === b.assetId;
+    case "image":
+      return b.kind === "image" && a.assetId === b.assetId;
+    case "song":
+      return (
+        b.kind === "song" &&
+        a.songId === b.songId &&
+        (a.backgroundOverride?.assetId ?? null) === (b.backgroundOverride?.assetId ?? null)
+      );
+    case "utility":
+      return b.kind === "utility" && a.sceneId === b.sceneId;
+    case "bible":
+      return b.kind === "bible" && a.reference === b.reference && a.text === b.text;
+  }
+}
+
+/** The deck that belongs to `base`, when `base` is one — the snapshot's deck. */
+function deckOf(state: Pick<ProjectionStoreState, "base" | "liveDeck">): LiveDeck | null {
+  return state.base?.kind === "deck" && state.liveDeck?.assetId === state.base.assetId ? state.liveDeck : null;
+}
+
 export const useProjectionStore = create<ProjectionStoreState>()(
   subscribeWithSelector((set, get) => ({
     base: null,
@@ -439,6 +484,8 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     slideEntryMs: 0,
 
     liveDeck: null,
+    previousBase: null,
+    previousLiveDeck: null,
     autoplay: "off",
     autoplayMode: "synced",
     soundtrackEpoch: 0,
@@ -480,8 +527,58 @@ export const useProjectionStore = create<ProjectionStoreState>()(
           slideEntryMs: 0,
           ...freshSlideVideo(state.slideVideoEpoch),
         };
-        return { ...next, mediaErrors: errorsAfter(state, next) };
+        // The way back: what this replaces is remembered — unless there was
+        // nothing on air, it is the same thing on air (a position patch, the
+        // engine re-pointing a url), or `setLiveDeck` already remembered it
+        // a beat ago on its way to a deck swap (see there).
+        const keepPrevious =
+          state.base === null || sameLiveIdentity(state.base, base) || state.previousBase === state.base;
+        return {
+          ...next,
+          mediaErrors: errorsAfter(state, next),
+          ...(keepPrevious ? {} : { previousBase: state.base, previousLiveDeck: deckOf(state) }),
+        };
       }),
+
+    restorePrevious: () => {
+      const state = get();
+      const target = state.previousBase;
+      if (target === null || sameLiveIdentity(target, state.base)) return false;
+      // A deck without its slides cannot come back: showing its base would
+      // paint black where the way back promised the hymn.
+      if (
+        target.kind === "deck" &&
+        (state.previousLiveDeck === null || state.previousLiveDeck.assetId !== target.assetId)
+      ) {
+        return false;
+      }
+      const currentDeck = deckOf(state);
+      set((s) => {
+        const base = {
+          base: target,
+          videoPaused: false,
+          videoLoopOverride: null,
+          videoVolume: defaultMediaVolume(),
+          slideEntry: null,
+          slideEntryMs: 0,
+          ...freshSlideVideo(s.slideVideoEpoch),
+        };
+        return {
+          ...base,
+          liveDeck: target.kind === "deck" ? state.previousLiveDeck : null,
+          autoplay:
+            target.kind === "deck" && state.previousLiveDeck?.autoAdvance ? "playing" : "off",
+          autoplayMode: "synced",
+          soundtrackEpoch:
+            target.kind === "deck" ? s.soundtrackEpoch + 1 : s.soundtrackEpoch,
+          overlay: "none" as OverlayState,
+          previousBase: s.base,
+          previousLiveDeck: currentDeck,
+          mediaErrors: errorsAfter(s, base),
+        };
+      });
+      return true;
+    },
     setOverlay: (overlay) => set({ overlay }),
     setLogoUrl: (logoUrl) => set({ logoUrl }),
     setLogoScene: (logoScene) => set({ logoScene }),
@@ -604,6 +701,12 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     setLiveDeck: (liveDeck) =>
       set((state) => {
         const slideVideo = freshSlideVideo(state.slideVideoEpoch);
+        // A deck swap lands here BEFORE `setBase` (the deck must be ready
+        // before its base changes) — by the time `setBase` runs, `liveDeck`
+        // is already the new deck, so the way back to the old one has to be
+        // remembered here, while it is still the live one.
+        const replacingDeck =
+          liveDeck !== null && state.base?.kind === "deck" && liveDeck.assetId !== state.base.assetId;
         return {
           liveDeck,
           autoplay: "off",
@@ -613,6 +716,9 @@ export const useProjectionStore = create<ProjectionStoreState>()(
           slideEntryMs: 0,
           ...slideVideo,
           mediaErrors: errorsAfter(state, slideVideo),
+          ...(replacingDeck
+            ? { previousBase: state.base, previousLiveDeck: deckOf(state) }
+            : {}),
         };
       }),
 
