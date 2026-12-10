@@ -11,6 +11,7 @@ import type { DeckStatusSummary } from "@shared/types/deck";
 import { api } from "@renderer/lib/api";
 import {
   SCHEDULE_INDEX_MIME,
+  SONG_BACKGROUND_MIME,
   hideDragGhost,
   readBibleVerseDrag,
   readMediaAssetDrag,
@@ -22,8 +23,8 @@ import {
 } from "@renderer/lib/dnd";
 import { toast } from "@renderer/lib/toast";
 import { previewScheduleItem } from "@renderer/lib/actions/preview";
+import { useRovingList } from "@renderer/lib/hooks/use-roving-list";
 import { goLive } from "@renderer/lib/actions/playback";
-import { hasUnsavedChanges } from "@renderer/lib/actions/programs";
 import { ScheduleRow } from "./schedule-row";
 import type { AssetKind } from "@shared/constants";
 
@@ -45,9 +46,20 @@ export function SchedulePanel() {
   const moveUp = useProgramStore((s) => s.moveUp);
   const reorder = useProgramStore((s) => s.reorder);
   const addItem = useProgramStore((s) => s.addItem);
+  const setSongBackground = useProgramStore((s) => s.setSongBackground);
   const dirty = useProgramStore((s) => s.dirty);
+  const currentProgramName = useProgramStore((s) => s.currentProgramName);
   const refreshLibrary = useLibraryStore((s) => s.refresh);
-  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const [dragTarget, setDragTarget] = useState<{ index: number; background: boolean } | null>(null);
+  // One tab stop for the whole order of service; arrows walk it (and the
+  // preview with it), Enter sends the focused row — the keyboard twin of
+  // click / double-click, without memorizing the global arrow split.
+  const roving = useRovingList({
+    count: items.length,
+    onActivate: () => void goLive(),
+    onSelect: previewScheduleItem,
+    selectedIndex,
+  });
 
   // Where each deck's first slide lives, for the rows' thumbnails: one
   // `deck:statuses` round-trip for the whole schedule, asked again when a deck
@@ -101,14 +113,31 @@ export function SchedulePanel() {
   /** One dialog, every supported extension at once — each picked file is then
    *  routed to its own kind by extension, same classifier the OS-file drag
    *  uses, so a single selection can mix PPTs, videos, images and audio. */
-  /** Same guard as «New schedule» beside it: unsaved work is only thrown
-   *  away when the operator says so. A saved program empties at once — it is
-   *  still in «Saved schedules», and the schedule becomes a new one
-   *  (`clearSchedule`), with «Deshacer». */
+  /** Emptying always asks first — saved or not. It used to empty a saved
+   *  program at once (only unsaved work was asked about), which made one
+   *  stray click on the foot-most icon a 5-second undo toast away from an
+   *  empty service. The saved copy stays in «Saved schedules» either way,
+   *  and `clearSchedule` still offers «Deshacer» as a second defence. */
   const [confirmClear, setConfirmClear] = useState(false);
   function handleClear() {
-    if (hasUnsavedChanges()) setConfirmClear(true);
-    else clearSchedule();
+    setConfirmClear(true);
+  }
+
+  /** «Set background…» on a song row: pick one image, add it to the library
+    *  and assign it — the visible twin of dropping a file on the row's middle
+    *  (which still works, and still inserts at the row's edges). */
+  async function handleSetBackground(itemId: number) {
+    try {
+      const paths = await api.files.pick("image", false);
+      if (paths.length === 0) return;
+      const assets = await api.library.add(paths, "image");
+      const asset = assets[0];
+      if (asset) setSongBackground(itemId, asset.id);
+      await refreshLibrary("image");
+    } catch (error) {
+      console.error("[schedule] set background failed", error);
+      toast.danger(t("schedule.addError"));
+    }
   }
 
   async function handleAddAll() {
@@ -128,17 +157,26 @@ export function SchedulePanel() {
     }
   }
 
-  function dropTargetIndex(e: DragEvent<HTMLDivElement>): number {
+  function dropTarget(e: DragEvent<HTMLDivElement>, canAssignBackground: boolean) {
     const li = (e.target as HTMLElement).closest<HTMLElement>("li[data-index]");
-    return li ? Number(li.dataset.index) : items.length;
+    if (!li) return { index: items.length, background: false };
+    const index = Number(li.dataset.index);
+    if (!canAssignBackground || items[index]?.kind !== "song") return { index, background: false };
+    const { top, height } = li.getBoundingClientRect();
+    const offset = e.clientY - top;
+    // The edges still insert a standalone media row.
+    const edge = Math.min(8, height / 4);
+    if (offset < edge) return { index, background: false };
+    if (offset > height - edge) return { index: index + 1, background: false };
+    return { index, background: true };
   }
 
   function handleDragOver(e: DragEvent<HTMLDivElement>) {
     e.preventDefault();
     // `dragover` fires continuously while the pointer moves — dozens of times
     // a second — and only a change of target row is worth anything.
-    const next = dropTargetIndex(e);
-    setDragOverIndex((current) => (current === next ? current : next));
+    const next = dropTarget(e, e.dataTransfer.types.includes(SONG_BACKGROUND_MIME));
+    setDragTarget((current) => current?.index === next.index && current.background === next.background ? current : next);
   }
 
   function handleDragLeave(e: DragEvent<HTMLDivElement>) {
@@ -147,7 +185,7 @@ export function SchedulePanel() {
     // made the drop indicator blink off and on all the way down the list.
     const leavingTo = e.relatedTarget as Node | null;
     if (leavingTo && e.currentTarget.contains(leavingTo)) return;
-    setDragOverIndex(null);
+    setDragTarget(null);
   }
 
   async function handleDrop(e: DragEvent<HTMLDivElement>) {
@@ -159,14 +197,23 @@ export function SchedulePanel() {
     const draggedPlate = readOverlayPlateDrag(e);
     const draggedSong = readSongDrag(e);
     const osFiles = readOsFilesDrag(e);
-    const targetIndex = dropTargetIndex(e);
-    setDragOverIndex(null);
+    const { index: targetIndex, background } = dropTarget(
+      e,
+      draggedAsset?.kind === "image" || draggedAsset?.kind === "video",
+    );
+    setDragTarget(null);
 
     if (reorderFrom !== "") {
       reorder(Number(reorderFrom), targetIndex);
       return;
     }
     if (draggedAsset) {
+      const row = items[targetIndex];
+      if (background && row?.kind === "song") {
+        setSongBackground(row.id, draggedAsset.assetId);
+        if (selectedIndex !== targetIndex) previewScheduleItem(targetIndex);
+        return;
+      }
       addAssetItem(draggedAsset.assetId, draggedAsset.kind, targetIndex);
       return;
     }
@@ -235,12 +282,18 @@ export function SchedulePanel() {
           {items.length === 0 ? (
             <EmptyState description={t("schedule.emptyHint")} icon="layers" title={t("schedule.empty")} />
           ) : (
-            <ul className="flex flex-col gap-0.5">
+            /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions --
+               The tab stop is the focused row (`useRovingList`); the arrows and
+               Enter bubble from it to this container by design, as in
+               `VirtualGrid`/`Tabs` — see
+               `.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md`. */
+            <ul aria-label={t("schedule.title")} className="flex flex-col gap-0.5" onKeyDown={roving.onKeyDown}>
               {items.map((item, index) => (
                 <ScheduleRow
                   active={activeIndex === index}
                   deckStatus={item.kind === "ppt" ? deckStatuses[item.mediaAssetId] : undefined}
-                  dragOver={dragOverIndex === index}
+                  dragOver={dragTarget?.index === index && !dragTarget.background}
+                  backgroundDrop={dragTarget?.index === index && dragTarget.background}
                   index={index}
                   item={item}
                   key={item.id}
@@ -257,9 +310,15 @@ export function SchedulePanel() {
                     // translucent ghost trailing sideways is pure noise.
                     hideDragGhost(e);
                   }}
+                  onRemoveBackground={() => setSongBackground(item.id, null)}
+                  onSetBackground={item.kind === "song" ? () => void handleSetBackground(item.id) : undefined}
                   selected={selectedIndex === index}
+                  tabIndex={roving.tabIndexFor(index)}
                 />
               ))}
+              {dragTarget?.index === items.length ? (
+                <li aria-hidden className="h-0.5 rounded-full bg-accent" />
+              ) : null}
             </ul>
           )}
         </PanelBody>
@@ -324,13 +383,15 @@ export function SchedulePanel() {
         </div>
       </div>
       <ConfirmModal
-        confirmLabel={t("schedule.discardAndClear")}
+        confirmLabel={t("schedule.clearConfirm")}
         danger
-        description={t("programs.discardWarning")}
+        description={t("schedule.clearWarning", {
+          name: currentProgramName.trim() ? currentProgramName : t("schedule.title"),
+        })}
         onConfirm={clearSchedule}
         onOpenChange={setConfirmClear}
         open={confirmClear}
-        title={t("programs.discardTitle")}
+        title={t("schedule.clearTitle")}
       />
     </>
   );

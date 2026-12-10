@@ -241,7 +241,7 @@ describe("Settings and programs", { shuffle: false }, () => {
         .prepare("INSERT OR REPLACE INTO settings (key, value, updated_at) VALUES (?, ?, ?)")
         .run("ndi.output.name", JSON.stringify(name), Date.now());
     store("Lumina Live");
-    expect(new SettingsRepo(db).get("ndi.output.name")).toBe("Himnova Live");
+    expect(new SettingsRepo(db).get("ndi.output.name")).toBe("ALIVE Presenter");
     store("Iglesia Central");
     expect(new SettingsRepo(db).get("ndi.output.name")).toBe("Iglesia Central");
   });

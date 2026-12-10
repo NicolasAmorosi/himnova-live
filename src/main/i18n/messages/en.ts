@@ -1,7 +1,7 @@
 import type { MainMessages } from "./es";
 
 const en: MainMessages = {
-  window: { projectionTitle: "Himnova Live · Projection", stageTitle: "Himnova Live · Stage" },
+  window: { projectionTitle: "ALIVE Presenter · Projection", stageTitle: "ALIVE Presenter · Stage" },
   menu: {
     about: "About {app}",
     services: "Services",
@@ -41,9 +41,9 @@ const en: MainMessages = {
     dbRestoreButton: "Restore the copy from {date}",
     crashTitle: "Unexpected error",
     crashRunning:
-      "Himnova Live is still running, but something failed inside it. Restart the app when you can. If it happens again, the details below help find the cause.",
+      "ALIVE Presenter is still running, but something failed inside it. Restart the app when you can. If it happens again, the details below help find the cause.",
     crashStartup:
-      "Himnova Live couldn't start and will close. Open it again; if it happens again, the details below help find the cause.",
+      "ALIVE Presenter couldn't start and will close. Open it again; if it happens again, the details below help find the cause.",
     formerAppTitle: "The previous version, “Lumina Live”, was moved to the Trash",
     formerAppDetail: "The app is now called Himnova Live: open it from Applications. Your schedules, library and settings are as they were.",
     controlDownTitle: "The control window did not come back",
@@ -51,7 +51,7 @@ const en: MainMessages = {
     controlDownDetail: "What is live goes on as it is. “Retry” opens it again over what is live; if it closes again, this notice comes back.",
     controlDownRetry: "Retry",
     controlDownLeave: "Leave it",
-    closeDeadTitle: "Close Himnova Live?",
+    closeDeadTitle: "Close ALIVE Presenter?",
     closeDeadDetail: "The control window is not responding and cannot show what is live. Closing turns off the projector, the stage and the sound.",
     closeAnyway: "Close anyway",
     cancel: "Cancel",
@@ -77,7 +77,7 @@ const en: MainMessages = {
     deckPassword:
       "The presentation has a password to open it. Open it in PowerPoint, remove the password (File ▸ Info ▸ Protect Presentation) and save it again.",
     deckOldFormat:
-      "This presentation is from PowerPoint 95 or earlier, a format Himnova Live doesn't read. Open it in a newer PowerPoint and save it as .pptx.",
+      "This presentation is from PowerPoint 95 or earlier, a format ALIVE Presenter doesn't read. Open it in a newer PowerPoint and save it as .pptx.",
     notAPresentation:
       "The file couldn't be opened as a presentation: it may be damaged, or not be a presentation. Try opening it in PowerPoint and saving it again as .pptx.",
     deckTooSlow:
@@ -123,10 +123,10 @@ const en: MainMessages = {
   },
   backups: {
     failed: "Couldn't make the backup.",
-    unreadable: "Couldn't read that file: it isn't a Himnova Live backup.",
+    unreadable: "Couldn't read that file: it isn't a ALIVE Presenter backup.",
     damaged: "That backup is damaged and can't be restored.",
-    notHimnova: "That file isn't a Himnova Live backup.",
-    newer: "That backup is from a newer version of Himnova Live. Update the app and try again.",
+    notHimnova: "That file isn't a ALIVE Presenter backup.",
+    newer: "That backup is from a newer version of ALIVE Presenter. Update the app and try again.",
   },
   scenes: {
     invalid: "The scene has invalid fields.",

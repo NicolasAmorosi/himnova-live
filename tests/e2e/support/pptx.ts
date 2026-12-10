@@ -49,6 +49,7 @@ export type PptxSlideSpec = {
   text?: { paragraphs: PptxParagraph[]; box: [x: number, y: number, w: number, h: number]; anchor?: "t" | "ctr" };
   /** Advances by itself after this long, with a fade. */
   advanceMs?: number;
+  transition?: string;
   /** More of the slide's shape tree, and its relationships, as XML. */
   shapes?: string;
   rels?: string;
@@ -79,7 +80,7 @@ function slideXml(slide: PptxSlideSpec): string {
       `<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr>` +
       `<p:txBody><a:bodyPr wrap="square" anchor="${slide.text.anchor ?? "ctr"}"/><a:lstStyle/>${slide.text.paragraphs.map(paragraph).join("")}</p:txBody></p:sp>`
     : "";
-  const transition = slide.advanceMs === undefined ? "" : `<p:transition spd="fast" advTm="${slide.advanceMs}"><p:fade/></p:transition>`;
+  const transition = slide.transition ?? (slide.advanceMs === undefined ? "" : `<p:transition spd="fast" advTm="${slide.advanceMs}"><p:fade/></p:transition>`);
   return (
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld ${NS}><p:cSld>${bg}<p:spTree>` +
     `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>${text}${slide.shapes ?? ""}` +

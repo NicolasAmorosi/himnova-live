@@ -12,9 +12,15 @@ import {
   type SceneTextStyle,
   type SceneVerticalAlign,
 } from "@shared/types/scene-style";
-import type { ProjectionOutput } from "@shared/types/projection";
+import type { ProjectionOutputKind } from "@shared/types/projection";
+import type { TextContrastMode } from "@shared/types/settings";
 
-export type TimerOutput = Extract<ProjectionOutput, { kind: "timer" }>;
+export type TimerOutput = Extract<ProjectionOutputKind, { kind: "timer" }> & { textContrast?: TextContrastMode | undefined };
+const VERTICAL_ALIGN: Record<SceneVerticalAlign, string> = {
+  top: "justify-start pt-[4.5cqw]",
+  middle: "justify-center",
+  bottom: "justify-end pb-[4.5cqw]",
+};
 
 /** `cqw` and not `cqh`, which is what these two were until it was measured:
  *  `OutputView`'s root is an `inline-size` container, so it has no block axis
@@ -23,11 +29,6 @@ export type TimerOutput = Extract<ProjectionOutput, { kind: "timer" }>;
  *  a gutter several times the height of the monitor itself. The same trap
  *  `SlideVideo`'s overlay documents in `output-view.tsx`. 4.5 cqw is the 8% of
  *  the height these meant to be, on a 16:9 stage. */
-const VERTICAL_ALIGN: Record<SceneVerticalAlign, string> = {
-  top: "justify-start pt-[4.5cqw]",
-  middle: "justify-center",
-  bottom: "justify-end pb-[4.5cqw]",
-};
 
 /**
  * One reading of the scene: the three lines exactly as they should be drawn
@@ -79,9 +80,11 @@ type Composition = {
 export function TimerScene({
   onImageError,
   output,
+  transparent = false,
 }: {
   onImageError?: ((url: string) => void) | undefined;
   output: TimerOutput;
+  transparent?: boolean;
 }) {
   const { backgroundUrl, clock, endMessage, format, style, title } = output;
   const now = useTimerNow(clock, format);
@@ -114,11 +117,13 @@ export function TimerScene({
 
   return (
     <>
-      {background ? <div className="absolute inset-0" style={{ background }} /> : null}
+      {!transparent && background ? <div className="absolute inset-0" data-contrast-backdrop="" style={{ background }} /> : null}
 
-      {imageBackground && backgroundUrl ? (
+      {!transparent && imageBackground && backgroundUrl ? (
         <StageImage
           className="absolute inset-0 size-full"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           onError={() => onImageError?.(backgroundUrl)}
           src={backgroundUrl}
           style={{ objectFit: imageBackground.fit }}
@@ -133,6 +138,7 @@ export function TimerScene({
         layerRole={leaving ? "entering" : "steady"}
         style={style}
         transition={style.end.transition}
+        contrast={output.textContrast}
       />
       {leaving ? (
         <SceneText
@@ -142,6 +148,7 @@ export function TimerScene({
           onLeaveComplete={leaving.complete}
           style={style}
           transition={style.end.transition}
+          contrast={output.textContrast}
         />
       ) : null}
     </>
@@ -233,39 +240,48 @@ function SceneText({
   onLeaveComplete,
   style,
   transition,
+  contrast,
 }: {
   composition: Composition;
   layerRole: LayerRole;
   onLeaveComplete?: (() => void) | undefined;
   style: SceneStyle;
   transition: SceneStyle["end"]["transition"];
+  contrast: TextContrastMode | undefined;
 }) {
   return (
     <div
       className={cn(
-        "absolute inset-0 flex flex-col items-center gap-[1.2cqw] px-[6cqw] text-center",
-        VERTICAL_ALIGN[style.verticalAlign],
+        "absolute flex flex-col items-center gap-[1.2cqw] text-center",
+        !style.position && ["inset-0 px-[6cqw]", VERTICAL_ALIGN[style.verticalAlign]],
       )}
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget && layerRole === "leaving") onLeaveComplete?.();
       }}
       style={{
+        ...(style.position ? {
+          left: `${style.position.x * 100}%`,
+          top: `${style.position.y * 100}%`,
+          width: "max-content",
+          maxWidth: "88%",
+          translate: "-50% -50%",
+        } : {}),
         fontFamily: cssFontFamily(style.fontFamily),
         ...transitionStyle(layerRole, transition, 1),
       }}
     >
-      {composition.title !== null ? <p style={textStyle(style.title)}>{composition.title}</p> : null}
+      {composition.title !== null ? <p data-adaptive-text="" data-timer-text="" style={textStyle(style.title, undefined, contrast)}>{composition.title}</p> : null}
       {/* `tabular-nums` is not cosmetic: with proportional digits every
           second changes the string's width and the whole number shuffles
           sideways, which on a three-metre screen is the only thing anybody
           looks at. `leading-none` keeps a 20cqw number from reserving half
           the frame in line-height it does not use. */}
       {composition.value !== null ? (
-        <p className="leading-none tabular-nums" style={textStyle(style.value, composition.valueColor)}>
+        <p className="leading-none tabular-nums" data-adaptive-text="" data-timer-text="" style={textStyle(style.value, composition.valueColor, contrast)}>
           {composition.value}
         </p>
       ) : null}
-      {composition.message ? <p style={textStyle(composition.messageStyle)}>{composition.message}</p> : null}
+      {composition.message ? <p data-adaptive-text="" data-timer-text="" style={textStyle(composition.messageStyle, undefined, contrast)}>{composition.message}</p> : null}
     </div>
   );
 }

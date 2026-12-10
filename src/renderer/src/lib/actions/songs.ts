@@ -1,6 +1,6 @@
 import { api } from "@renderer/lib/api";
 import { t } from "@renderer/lib/i18n/i18n-provider";
-import { toast } from "@renderer/lib/toast";
+import { failureToast, toast } from "@renderer/lib/toast";
 import { describeError } from "@renderer/lib/utils";
 import { currentMeasureAspect, fitSongSize } from "@renderer/lib/song-fit";
 import { findSong, resolveSong, themeForSong, useSongStore } from "@renderer/stores/song.store";
@@ -11,6 +11,7 @@ import type {
   ResolvedSong,
   Song,
   SongLanguage,
+  SongMediaBackground,
   SongSortOrder,
   SongTheme,
   SongThemeRow,
@@ -44,11 +45,13 @@ export async function loadSongs(): Promise<void> {
 export async function prepareSong(
   songId: number,
   language: SongLanguage = "both",
+  backgroundOverride?: SongMediaBackground | null,
 ): Promise<{ resolved: ResolvedSong; theme: SongTheme; sizeCqw: number } | null> {
   const { songs, themes } = useSongStore.getState();
   const song = findSong(songs, songId);
   if (!song) return null;
-  const theme = themeForSong(song, themes);
+  const savedTheme = themeForSong(song, themes);
+  const theme = backgroundOverride ? { ...savedTheme, background: backgroundOverride } : savedTheme;
   const resolved = resolveSong(song, theme, undefined, language);
   const fit = await fitSongSize(resolved, theme, currentMeasureAspect());
   return { resolved, theme, sizeCqw: fit.sizeCqw };
@@ -81,10 +84,11 @@ export function sameSlideIn(previous: ResolvedSong, slideIndex: number, next: Re
 export async function refreshLiveSong(songId: number | null = null): Promise<void> {
   const base = useProjectionStore.getState().base;
   if (base?.kind !== "song" || (songId !== null && base.songId !== songId)) return;
-  const prepared = await prepareSong(base.songId, base.language);
+  const { sceneEpoch } = useProjectionStore.getState();
+  const prepared = await prepareSong(base.songId, base.language, base.backgroundOverride);
   // The operator may have moved on while it was measured.
   const now = useProjectionStore.getState().base;
-  if (!prepared || now?.kind !== "song" || now.songId !== base.songId) return;
+  if (!prepared || now?.kind !== "song" || useProjectionStore.getState().sceneEpoch !== sceneEpoch || now.language !== base.language) return;
   useProjectionStore
     .getState()
     .setLiveSong(
@@ -101,9 +105,10 @@ export async function refreshLiveSong(songId: number | null = null): Promise<voi
 export async function setLiveSongLanguage(language: SongLanguage): Promise<void> {
   const base = useProjectionStore.getState().base;
   if (base?.kind !== "song" || base.language === language) return;
-  const prepared = await prepareSong(base.songId, language);
+  const { sceneEpoch } = useProjectionStore.getState();
+  const prepared = await prepareSong(base.songId, language, base.backgroundOverride);
   const now = useProjectionStore.getState().base;
-  if (!prepared || now?.kind !== "song" || now.songId !== base.songId) return;
+  if (!prepared || now?.kind !== "song" || useProjectionStore.getState().sceneEpoch !== sceneEpoch) return;
   // A language can cut a section into more slides or fewer: the same slide,
   // never the same number.
   useProjectionStore
@@ -133,7 +138,11 @@ export async function saveSong(input: SongUpsert): Promise<Song | null> {
     // app: main says which, in the operator's language — and has read a
     // changed library song's file again; a linked folder's is re-listed.
     const fileError = error instanceof IpcError && error.code.startsWith("SONG_FILE_");
-    toast.danger(fileError ? error.message : t("songs.saveError"));
+    const toastId = failureToast(fileError ? error.message : t("songs.saveError"), fileError ? null : error, () => {
+      void saveSong(input).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     if (fileError) void (before?.sourceFolder ? refreshSongFolder(before.sourceFolder) : loadSongs());
     return null;
   }
@@ -162,7 +171,11 @@ export async function duplicateSong(id: number, title: string): Promise<Song | n
     return song;
   } catch (error) {
     console.warn("[songs] could not duplicate the song", error);
-    toast.danger(t("songs.saveError"));
+    const toastId = failureToast(t("songs.saveError"), error, () => {
+      void duplicateSong(id, title).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }
@@ -214,7 +227,11 @@ export async function saveSongTheme(input: SongThemeUpsert): Promise<SongThemeRo
     return theme;
   } catch (error) {
     console.warn("[songs] could not save the theme", error);
-    toast.danger(t("songThemes.saveError"));
+    const toastId = failureToast(t("songThemes.saveError"), error, () => {
+      void saveSongTheme(input).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }

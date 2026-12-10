@@ -307,28 +307,35 @@ function patternPath(preset: string): string {
  *  the box) and inset (`fill`), stretched like PowerPoint stretches it, with
  *  its colour effects as an SVG filter. */
 export function ImageInBox({ id, image, w, h, resolve }: { id: string; image: ImageRef; w: number; h: number; resolve: ResolvePart }): ReactNode {
-  const f = image.fill ?? { l: 0, t: 0, r: 0, b: 0 };
-  const c = image.crop ?? { l: 0, t: 0, r: 0, b: 0 };
-  const boxW = w * (1 - f.l - f.r);
-  const boxH = h * (1 - f.t - f.b);
-  const fullW = boxW / Math.max(1e-6, 1 - c.l - c.r);
-  const fullH = boxH / Math.max(1e-6, 1 - c.t - c.b);
+  const box = imagePlacement(image);
   const filter = imageFilter(image, `${id}-fx`);
+  // The outer box follows the drawing model in EMU, but its image and filter
+  // must paint in small local units. Chromium has left stale tiles beyond
+  // 2^23 when a full-slide bitmap was painted directly in EMU.
+  const units = 1024;
   return (
-    <>
+    <svg width={w} height={h} viewBox={`0 0 ${units} ${units}`} preserveAspectRatio="none" overflow="visible">
       {filter}
       <image
         href={resolve(image.part)}
-        x={w * f.l - c.l * fullW}
-        y={h * f.t - c.t * fullH}
-        width={fullW}
-        height={fullH}
+        x={box.x * units}
+        y={box.y * units}
+        width={box.width * units}
+        height={box.height * units}
         preserveAspectRatio="none"
         opacity={image.alpha < 1 ? image.alpha : undefined}
         filter={filter ? `url(#${id}-fx)` : undefined}
       />
-    </>
+    </svg>
   );
+}
+
+export function imagePlacement(image: ImageRef): { x: number; y: number; width: number; height: number } {
+  const f = image.fill ?? { l: 0, t: 0, r: 0, b: 0 };
+  const c = image.crop ?? { l: 0, t: 0, r: 0, b: 0 };
+  const width = (1 - f.l - f.r) / Math.max(1e-6, 1 - c.l - c.r);
+  const height = (1 - f.t - f.b) / Math.max(1e-6, 1 - c.t - c.b);
+  return { x: f.l - c.l * width, y: f.t - c.t * height, width, height };
 }
 
 const LUMA = "0.2126 0.7152 0.0722 0 0";

@@ -156,6 +156,7 @@ export const programItems = sqliteTable(
      *  `utility_scene_id`: deleting a song a saved program uses is the
      *  operator's decision (`song:usages`). */
     songId: integer("song_id").references(() => songs.id, { onDelete: "restrict" }),
+    songBackgroundAssetId: integer("song_background_asset_id").references(() => mediaAssets.id, { onDelete: "set null" }),
 
     bibleVersionId: integer("bible_version_id").references(() => bibleVersions.id, {
       onDelete: "set null",

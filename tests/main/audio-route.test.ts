@@ -129,7 +129,7 @@ test("LIVE's output moves its sessions, GO LIVE moves PREVIEW's engine to it, an
   expect(h.ndi.mock.calls).toEqual([[{ device: ZOOM, previewApart: true }]]);
 
   // PREVIEW opens the file on its own output (the default here).
-  setPreviewVideo({ url: engineAssetUrl(1), paused: true, startAtSeconds: 0, volume: 0, picture: true }, control);
+  setPreviewVideo({ url: engineAssetUrl(1), paused: true, startAtSeconds: 0, volume: 0, picture: true, loop: false }, control);
   const previewEngine = h.engines[0]!;
   expect(previewEngine.load?.device).toBeUndefined();
 
@@ -187,7 +187,7 @@ test("an output the engine sessions lose reaches the control window once, and ag
   projectionState.setAudioTracks([{ trackId: "t1", url: engineAssetUrl(21), epoch: 20, paused: false, startAtSeconds: 0, volume: 1, loop: false }]);
   syncLiveEngine();
   const [music, video] = h.engines.slice(-2); // the audio tracks are synced first
-  setPreviewVideo({ url: engineAssetUrl(22), paused: true, startAtSeconds: 0, volume: 0, picture: true }, control);
+  setPreviewVideo({ url: engineAssetUrl(22), paused: true, startAtSeconds: 0, volume: 0, picture: true, loop: false }, control);
   const previewEngine = h.engines.at(-1)!;
   const said = () => h.broadcast.mock.calls.filter(([channel]) => channel === "audio-out").map(([, payload]) => payload as unknown);
   h.broadcast.mockClear();
@@ -249,7 +249,7 @@ test("outputs are matched against the engine's own list; one that cannot choose 
 test("PREVIEW's status comes only from the engine PREVIEW has now, not from one A, B, A left behind", () => {
   const status = { time: 42, duration: 60, paused: false, ended: false };
   const preview = (assetId: number) =>
-    setPreviewVideo({ url: engineAssetUrl(assetId), paused: true, startAtSeconds: 0, volume: 0, picture: true }, control);
+    setPreviewVideo({ url: engineAssetUrl(assetId), paused: true, startAtSeconds: 0, volume: 0, picture: true, loop: false }, control);
   preview(7);
   const first = h.engines.at(-1)! as unknown as { events: { status?: (s: typeof status) => void } };
   preview(8);

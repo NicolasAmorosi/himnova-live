@@ -1,7 +1,7 @@
 import { assetUrl } from "@shared/urls";
 import type { ProjectionOutputKind } from "@shared/types/projection";
 import type { TimerClock } from "@shared/types/timer";
-import type { UtilityScene } from "@shared/types/utility";
+import { isTimerOverlay, type UtilityScene } from "@shared/types/utility";
 
 /**
  * A utility scene as the projection window wants it.
@@ -30,7 +30,9 @@ export function timerOutputFor(
     // yet (see `backgroundOfKind`): a url for it would 404, and the projector —
     // and the editor's preview with it — would paint the browser's broken-image
     // glyph over the scene. No url is what "nothing" looks like.
-    backgroundUrl: background.kind === "image" && background.assetId > 0 ? assetUrl(background.assetId) : null,
+    backgroundUrl: !isTimerOverlay(scene) && background.kind === "image" && background.assetId > 0
+      ? assetUrl(background.assetId)
+      : null,
     title: scene.title,
     message: scene.message,
     endMessage: scene.config.endMessage,

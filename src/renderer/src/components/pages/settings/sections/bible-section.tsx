@@ -2,6 +2,9 @@ import { useState, type DragEvent, type KeyboardEvent } from "react";
 import { useI18n, useT } from "@renderer/lib/i18n/i18n-provider";
 import {
   Button,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
   EmptyState,
   FieldGroup,
   FieldRow,
@@ -11,7 +14,7 @@ import {
   Select,
   Tooltip,
 } from "@renderer/components/ui";
-import { ConfirmModal } from "@renderer/components/shared/modal";
+import { ConfirmModal, Modal, ModalTitle } from "@renderer/components/shared/modal";
 import { ProgramUsages } from "@renderer/components/shared/program-usages";
 import { BundledBiblesGroup, LanguageGroup } from "@renderer/components/shared/settings-groups/bundled-bibles-group";
 import { useBundledBibles } from "@renderer/lib/hooks/use-bundled-bibles";
@@ -22,7 +25,13 @@ import { toast } from "@renderer/lib/toast";
 import { useBibleStore } from "@renderer/stores/bible.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
-import { BIBLE_VERSION_NAME_MAX_LENGTH, isBibleVersionName } from "@shared/types/bible";
+import {
+  BIBLE_CUSTOM_LANGUAGE_MAX_LENGTH,
+  BIBLE_VERSION_NAME_MAX_LENGTH,
+  customBibleLanguageLabel,
+  encodeCustomBibleLanguage,
+  isBibleVersionName,
+} from "@shared/types/bible";
 import type { BibleVersionDTO, BibleVersionUsage } from "@shared/types/bible";
 import { LOCALES } from "@shared/types/settings";
 
@@ -31,6 +40,7 @@ import { LOCALES } from "@shared/types/settings";
  *  would change the question under them, and an empty one is the ordinary
  *  case rather than a loading state. Same shape as `ScenesModal`'s. */
 type Pending = { version: BibleVersionDTO; usages: BibleVersionUsage[] };
+const CUSTOM_LANGUAGE_OPTION = "custom:";
 
 /**
  * «Bible»: the versions — import, install one of those inside the installer,
@@ -91,6 +101,9 @@ export function BibleSection() {
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [draftName, setDraftName] = useState("");
   const [pending, setPending] = useState<Pending | null>(null);
+  const [customVersion, setCustomVersion] = useState<BibleVersionDTO | null>(null);
+  const [customLabel, setCustomLabel] = useState("");
+  const customLanguage = encodeCustomBibleLanguage(customLabel);
   // Which row a drag is hovering, by version id — `null` means "no drop
   // indicator", never "drop at the end": this list is short enough to always
   // have a row under the cursor, so a drop outside one is not a move.
@@ -164,17 +177,34 @@ export function BibleSection() {
     toast.success(t("settings.bible.setDefaultDone", { name: version.name }));
   }
 
-  async function setLanguage(version: BibleVersionDTO, language: string) {
-    if (language === version.language) return;
+  async function setLanguage(version: BibleVersionDTO, language: string): Promise<boolean> {
+    if (language === version.language) return true;
     setBusyId(version.id);
     try {
       await api.bible.setLanguage(version.id, language);
       await loadVersions();
+      return true;
     } catch (error) {
       console.error("[bible] language change failed", error);
       toast.danger(describeError(error, t("settings.bible.languageFailed")));
+      return false;
     } finally {
       setBusyId(null);
+    }
+  }
+
+  function chooseLanguage(version: BibleVersionDTO, language: string) {
+    if (language === CUSTOM_LANGUAGE_OPTION) {
+      setCustomLabel(customBibleLanguageLabel(version.language) ?? "");
+      setCustomVersion(version);
+    } else {
+      void setLanguage(version, language);
+    }
+  }
+
+  async function saveCustomLanguage() {
+    if (customVersion && customLanguage && busyId === null && await setLanguage(customVersion, customLanguage)) {
+      setCustomVersion(null);
     }
   }
 
@@ -332,7 +362,7 @@ export function BibleSection() {
                         e.dataTransfer.setData(BIBLE_VERSION_MIME, String(version.id));
                         setDraggingId(version.id);
                       }}
-                      onLanguageChange={(next) => void setLanguage(version, next)}
+                      onLanguageChange={(next) => chooseLanguage(version, next)}
                       onRenameCommit={() => void commitRename(version)}
                       onRenameKey={(e) => handleRenameKey(e, version)}
                       onRenameStart={() => startRename(version)}
@@ -364,6 +394,44 @@ export function BibleSection() {
           />
         </div>
       ) : null}
+
+      <Modal
+        onOpenChange={(open) => {
+          if (!open && busyId === null) setCustomVersion(null);
+        }}
+        open={customVersion !== null}
+        size="sm"
+      >
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveCustomLanguage();
+          }}
+        >
+          <DialogHeader>
+            <ModalTitle>{t("settings.bible.customLanguageTitle")}</ModalTitle>
+          </DialogHeader>
+          <DialogContent>
+            <label className="flex flex-col gap-2 text-sm">
+              {t("settings.bible.customLanguageLabel")}
+              <Input
+                disabled={busyId !== null}
+                maxLength={BIBLE_CUSTOM_LANGUAGE_MAX_LENGTH}
+                onChange={(event) => setCustomLabel(event.target.value)}
+                value={customLabel}
+              />
+            </label>
+          </DialogContent>
+          <DialogFooter>
+            <Button disabled={busyId !== null} onClick={() => setCustomVersion(null)} type="button" variant="ghost">
+              {t("common.cancel")}
+            </Button>
+            <Button disabled={!customLanguage || busyId !== null} loading={busyId !== null} type="submit" variant="primary">
+              {t("common.save")}
+            </Button>
+          </DialogFooter>
+        </form>
+      </Modal>
 
       <ConfirmModal
         confirmLabel={
@@ -461,11 +529,12 @@ function VersionRow({
   const t = useT();
   const [dragReady, setDragReady] = useState(false);
   const defaultLabel = isDefault ? t("settings.bible.isDefault") : t("settings.bible.setDefault");
-  // The interface's four, and the version's own when it is another one: a file
-  // that says «de» keeps «Alemán» on offer.
-  const languages = LOCALES.includes(version.language as (typeof LOCALES)[number])
-    ? [...LOCALES]
-    : [...LOCALES, version.language];
+  const languages = [...new Set<string>([
+    ...LOCALES,
+    "tl",
+    "ceb",
+    version.language,
+  ])];
 
   return (
     <li
@@ -539,7 +608,10 @@ function VersionRow({
                   className="w-36"
                   disabled={busy}
                   onChange={onLanguageChange}
-                  options={languages.map((code) => ({ label: languageLabel(code), value: code }))}
+                  options={[
+                    ...languages.map((code) => ({ label: languageLabel(code), value: code })),
+                    { label: t("settings.bible.customLanguageOption"), value: CUSTOM_LANGUAGE_OPTION },
+                  ]}
                   value={version.language}
                 />
               </div>

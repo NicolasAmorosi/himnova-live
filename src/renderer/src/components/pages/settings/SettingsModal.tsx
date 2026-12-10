@@ -64,17 +64,19 @@ export function SettingsModal() {
     setVisited(open ? [...visited, section] : []);
   }
 
+  // Grouped as Output / Content / App: projector setup is one door (the
+  // first three tabs), so a first-timer no longer tries three of them.
   const sections: readonly TabItem<SettingsSection>[] = [
-    { icon: "display", label: t("settings.sections.projection"), value: "projection" },
-    { icon: "columns", label: t("settings.sections.screens"), value: "screens" },
-    { icon: "broadcast", label: t("settings.sections.stream"), value: "stream" },
-    { icon: "volume", label: t("settings.sections.sound"), value: "sound" },
-    { icon: "ppt", label: t("settings.sections.slides"), value: "slides" },
-    { icon: "bible", label: t("settings.sections.bible"), value: "bible" },
-    { icon: "song", label: t("settings.sections.songs"), value: "songs" },
-    { icon: "settings", label: t("settings.sections.system"), value: "system" },
-    { icon: "backup", label: t("settings.sections.backups"), value: "backups" },
-    { icon: "info", label: t("settings.sections.about"), value: "about" },
+    { group: t("settings.groups.output"), icon: "display", label: t("settings.sections.projection"), value: "projection" },
+    { group: t("settings.groups.output"), icon: "columns", label: t("settings.sections.screens"), value: "screens" },
+    { group: t("settings.groups.output"), icon: "broadcast", label: t("settings.sections.stream"), value: "stream" },
+    { group: t("settings.groups.content"), icon: "bible", label: t("settings.sections.bible"), value: "bible" },
+    { group: t("settings.groups.content"), icon: "song", label: t("settings.sections.songs"), value: "songs" },
+    { group: t("settings.groups.content"), icon: "ppt", label: t("settings.sections.slides"), value: "slides" },
+    { group: t("settings.groups.app"), icon: "volume", label: t("settings.sections.sound"), value: "sound" },
+    { group: t("settings.groups.app"), icon: "settings", label: t("settings.sections.system"), value: "system" },
+    { group: t("settings.groups.app"), icon: "backup", label: t("settings.sections.backups"), value: "backups" },
+    { group: t("settings.groups.app"), icon: "info", label: t("settings.sections.about"), value: "about" },
   ];
 
   return (

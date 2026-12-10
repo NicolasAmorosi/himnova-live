@@ -19,7 +19,11 @@ import { defaultUtilityScenes } from "../../src/shared/types/utility";
 import { parseLyrics } from "../../src/shared/song-text";
 import mainEs from "../../src/main/i18n/messages/es";
 
-vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir() }, BrowserWindow: {}, screen: {} }));
+vi.mock("electron", () => ({
+  app: { commandLine: { hasSwitch: () => true }, getPath: () => os.tmpdir() },
+  BrowserWindow: {},
+  screen: {},
+}));
 vi.mock("../../src/main/slides/deck-service", () => ({ pinDecks: () => undefined }));
 vi.mock("../../src/main/media/engine-sessions", () => ({ stopPreviewEngine: () => undefined }));
 vi.mock("../../src/main/windows/close-guard", () => ({ resolveClose: () => undefined }));

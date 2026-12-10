@@ -7,6 +7,8 @@ import { usePreviewContent, usePreviewOutput } from "@renderer/lib/hooks/use-pre
 import { usePreviewMediaStatus } from "@renderer/lib/hooks/use-preview-media-status";
 import { usePreviewEngineVideo } from "@renderer/lib/hooks/use-preview-engine-video";
 import { attachPreviewVideo } from "@renderer/lib/actions/preview-playback";
+import { useSongMotion } from "@renderer/lib/hooks/use-song-motion";
+import { useSettingsStore } from "@renderer/stores/settings.store";
 
 /** Stage one of the two-stage flow: what the operator has queued up, never on
  *  the projector until GO LIVE — that control now sits above this monitor,
@@ -22,6 +24,8 @@ export function PreviewMonitor() {
   const t = useT();
   const content = usePreviewContent();
   const output = usePreviewOutput(content);
+  const textContrast = useSettingsStore((s) => s.settings["text.previewContrast"]);
+  const motion = useSongMotion(content?.kind === "song" && output?.kind === "song" ? content.theme : null, "preview");
   const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(null);
   usePreviewMediaStatus(videoElement);
   const engineFailedUrl = usePreviewEngineVideo(output);
@@ -66,8 +70,9 @@ export function PreviewMonitor() {
           audible
           errorLabel={t("media.loadError")}
           mode="preview"
-          output={output}
-          reportedErrorUrls={engineFailedUrl ? [engineFailedUrl] : []}
+          output={{ ...output, ...(motion.video ? { songVideo: motion.video } : {}), textContrast }}
+          previewSongSurface="preview"
+          reportedErrorUrls={(engineFailedUrl || motion.failedUrl) ? [engineFailedUrl ?? motion.failedUrl!] : []}
           videoRef={handleVideoRef}
         />
       ) : convertingAssetId !== null ? (

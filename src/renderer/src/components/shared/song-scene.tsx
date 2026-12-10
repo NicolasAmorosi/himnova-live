@@ -1,9 +1,10 @@
 import { cn } from "@renderer/lib/utils";
-import { sceneTextCss } from "./scene-text";
+import { contrastTextColor, sceneTextCss } from "./scene-text";
 import { StageImage } from "./stage-image";
 import { cssFontFamily, cssSceneBackground, type SceneVerticalAlign } from "@shared/types/scene-style";
 import type { ProjectionOutput } from "@shared/types/projection";
 import { SONG_FOOTER_LINES, type SongChord, type SongTheme } from "@shared/types/song";
+import type { TextContrastMode } from "@shared/types/settings";
 
 export type SongOutput = Extract<ProjectionOutput, { kind: "song" }>;
 
@@ -14,6 +15,7 @@ export type SongSlideContent = Pick<SongOutput, "backgroundUrl" | "footer" | "li
   translation?: readonly string[] | null | undefined;
   /** Only the musicians' screen sends them (`SongOutput.chords`). */
   chords?: readonly (readonly SongChord[])[] | undefined;
+  textContrast?: TextContrastMode | undefined;
 };
 
 /** A row of chords over every line makes the block this much taller, so the
@@ -86,7 +88,7 @@ export function SongScene({
   /** The theme's video plays under this scene: its still is not drawn here. */
   videoBehind?: boolean;
 }) {
-  const { backgroundUrl, chords, footer, lines, sizeCqw, theme, translation } = content;
+  const { backgroundUrl, chords, footer, lines, sizeCqw, theme, translation, textContrast = "original" } = content;
   const chorded = chords?.some((line) => line.length > 0) ?? false;
   // A video background paints no colour of its own: the live video is under
   // this scene (`OutputView`'s `SongVideoLayer`), and everywhere else its still
@@ -100,11 +102,13 @@ export function SongScene({
 
   return (
     <>
-      {background ? <div className="absolute inset-0" style={{ background }} /> : null}
+      {background ? <div className="absolute inset-0" data-contrast-backdrop="" style={{ background }} /> : null}
 
       {imageBackground && backgroundUrl ? (
         <StageImage
           className="absolute inset-0 size-full"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           onError={() => onImageError?.(backgroundUrl)}
           src={backgroundUrl}
           style={{ objectFit: imageBackground.fit }}
@@ -121,10 +125,11 @@ export function SongScene({
         <div
           className="max-h-full min-h-0 w-full overflow-hidden"
           data-song-block=""
+          data-adaptive-text=""
           // What the measurer multiplies each probe by, so it measures the chords as they are drawn.
           data-song-scale={chorded ? CHORDED_SCALE : 1}
           style={{
-            ...sceneTextCss(theme.text),
+            ...sceneTextCss(theme.text, undefined, textContrast),
             fontSize: `${chorded ? sizeCqw * CHORDED_SCALE : sizeCqw}cqw`,
             fontFamily: cssFontFamily(theme.fontFamily),
             lineHeight: theme.lineHeight,
@@ -148,7 +153,7 @@ export function SongScene({
             <div
               data-song-translation=""
               style={{
-                color: theme.translation.color,
+                color: contrastTextColor(theme.translation.color, textContrast),
                 fontSize: `${theme.translation.scale}em`,
                 fontStyle: theme.translation.italic ? "italic" : undefined,
                 marginTop: "0.5em",
@@ -166,8 +171,9 @@ export function SongScene({
         <div
           className="absolute flex flex-col justify-end overflow-hidden"
           data-song-footer=""
+          data-adaptive-text=""
           style={{
-            ...sceneTextCss(theme.footer.text),
+            ...sceneTextCss(theme.footer.text, undefined, textContrast),
             bottom: `${bottom}cqw`,
             fontFamily: cssFontFamily(theme.fontFamily),
             height: `${reserve - FOOTER_GAP_CQW}cqw`,

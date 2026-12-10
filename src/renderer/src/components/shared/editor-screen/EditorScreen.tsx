@@ -64,9 +64,10 @@ type EditorScreenProps<T extends string> = {
  *
  * Built on `Modal size="screen"`, so it inherits the focus trap, the inert
  * work screen, Escape (after any open dropdown has used it), and the global
- * shortcuts switched off while it is open — which is the owner's rule: with an
- * editor open, no key acts on the projector. `LiveIndicator` shows what is
- * on air instead.
+ * shortcuts switched off while it is open — with one deliberate exception:
+ * BLACK/LOGO stay reachable (keys and the `LiveIndicator` buttons), because
+ * covering a mistake on the projector must never wait for closing the editor.
+ * `LiveIndicator` shows what is on air instead of the LIVE column.
  */
 export function EditorScreen<T extends string>({
   children,
@@ -127,7 +128,7 @@ export function EditorScreen<T extends string>({
                 </span>
                 <input
                   aria-label={name.label}
-                  className="h-8 min-w-24 max-w-96 truncate rounded-md field-sizing-content border border-transparent bg-transparent px-2 font-stretch-extra-condensed text-xl font-bold text-foreground placeholder-shown:border-border hover:border-border placeholder:text-subtle focus-ring focus:border-border focus:bg-surface"
+                  className="h-8 min-w-24 max-w-96 truncate rounded-md field-sizing-content border border-transparent bg-transparent px-2 font-stretch-[var(--wa-heading-stretch)] text-xl font-bold text-foreground placeholder-shown:border-border hover:border-border placeholder:text-subtle focus-ring focus:border-border focus:bg-surface"
                   maxLength={name.maxLength}
                   onChange={(e) => name.onChange(e.target.value)}
                   // Enter in the name saves, as it did in the programs' old

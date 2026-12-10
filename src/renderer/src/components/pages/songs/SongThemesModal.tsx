@@ -3,6 +3,7 @@ import { useI18n, type MessageKey } from "@renderer/lib/i18n/i18n-provider";
 import { ConfirmModal } from "@renderer/components/shared/modal";
 import { EditorScreen, EditorStage, useEditorDraft } from "@renderer/components/shared/editor-screen";
 import { OutputView } from "@renderer/components/shared/output-view";
+import { useSongMotion } from "@renderer/lib/hooks/use-song-motion";
 import {
   BackgroundFields,
   FontFamilyFields,
@@ -194,6 +195,7 @@ export function SongThemesModal({ onOpenChange, open }: { onOpenChange: (open: b
       : resolved;
   }, [previewed, style, license, sample]);
   const fit = useSettledSongFit(preview, style);
+  const motion = useSongMotion(open && editing && fit ? style : null, "theme");
   // «Con traducción» on the first slide that HAS one: a song's translation may start later.
   const position =
     sample === "last"
@@ -214,6 +216,7 @@ export function SongThemesModal({ onOpenChange, open }: { onOpenChange: (open: b
         ),
         videoUnderlay: null,
         slideVideo: null,
+        ...(motion.video ? { songVideo: motion.video } : {}),
         plates: [],
         transition: INSTANT_TRANSITION,
       }
@@ -586,7 +589,12 @@ export function SongThemesModal({ onOpenChange, open }: { onOpenChange: (open: b
             }
             warning={savable ? undefined : t("songThemes.invalidHint")}
           >
-            {output ? <OutputView mode="preview" output={output} /> : null}
+            {output ? <OutputView
+              mode="preview"
+              output={output}
+              previewSongSurface="theme"
+              reportedErrorUrls={motion.failedUrl ? [motion.failedUrl] : []}
+            /> : null}
           </EditorStage>
         ) : null}
       </EditorScreen>

@@ -12,6 +12,7 @@ import { forwardKeysToControl } from "./projection-window";
 import { operatorDisplay } from "./control-window";
 import { crashLimit } from "./crash-limit";
 import { chooseStageDisplay } from "./projector-display-choice";
+import { appIconPath } from "../paths";
 
 const stageCrashed = crashLimit();
 
@@ -155,6 +156,7 @@ function createStageWindow(display: Electron.Display, own: boolean): BrowserWind
     skipTaskbar: !own,
     backgroundColor: "#000000",
     title: mt("window.stageTitle"),
+    icon: appIconPath,
     show: false,
     webPreferences: {
       preload: PRELOAD,

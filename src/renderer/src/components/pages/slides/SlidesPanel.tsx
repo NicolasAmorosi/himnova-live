@@ -14,6 +14,7 @@ import { UtilityTrackRow } from "@renderer/components/shared/utility-track-row";
 import { PlateTrackRow } from "@renderer/components/shared/plate-track-row";
 import { PanelBody, PanelHeader } from "@renderer/components/shared/panel";
 import { PreviewMissingState } from "@renderer/components/shared/preview-missing-state";
+import { TextContrastSelect } from "@renderer/components/shared/text-contrast-select";
 import { DamagedSlideBadge } from "@renderer/components/shared/damaged-slide";
 import { useDeckStore } from "@renderer/stores/deck.store";
 import { PreviewMonitor } from "@renderer/components/pages/monitors/preview-monitor";
@@ -22,11 +23,11 @@ import { useBibleStore } from "@renderer/stores/bible.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
-import { type PreviewContent, usePreviewContent } from "@renderer/lib/hooks/use-preview";
+import { type PreviewContent, usePreviewContent, usePreviewTimerOverlay } from "@renderer/lib/hooks/use-preview";
 import { clearPreview, previewVerse, setPreviewSlide } from "@renderer/lib/actions/preview";
-import { goLive, gotoSongSlide } from "@renderer/lib/actions/playback";
+import { goLive } from "@renderer/lib/actions/playback";
 import { sameSlideIn } from "@renderer/lib/actions/songs";
-import { SongSlideGrid } from "@renderer/components/shared/song-slide-grid";
+import { SongNavigation } from "@renderer/components/shared/song-navigation";
 import { SongSectionButtons } from "@renderer/components/shared/song-section-buttons";
 import { jumpTo } from "@shared/song-jump";
 import type { BibleVerseDTO } from "@shared/types/bible";
@@ -47,6 +48,7 @@ import { PreviewMediaBar } from "./preview-media-bar";
 export function SlidesPanel() {
   const t = useT();
   const content = usePreviewContent();
+  const timerOverlay = usePreviewTimerOverlay();
   const verses = useBibleStore((s) => s.verses);
   const liveVerseIndex = useBibleStore((s) => s.currentVerseIndex);
   const target = usePreviewStore((s) => s.target);
@@ -90,6 +92,8 @@ export function SlidesPanel() {
             <ThumbTile
               index={verse.verse}
               live={liveVerseIndex === index && base?.kind === "bible"}
+              liveCue="dot"
+              liveLabel={t("footer.live")}
               onClick={() => previewVerse(index, row)}
               onDoubleClick={() => {
                 previewVerse(index, row);
@@ -121,15 +125,15 @@ export function SlidesPanel() {
       // PREVIEW shows both languages; the live song may be in one, cut into
       // other slides — the same slide there, never the same number.
       return (
-        <SongSlideGrid
+        <SongNavigation
           // On a detour no slide of the order is on air.
           liveIndex={live && !live.detour ? sameSlideIn(live.song, live.slideIndex, content.resolved) : null}
           onActivate={(index) => {
             setPreviewSlide(index);
-            if (live) gotoSongSlide(sameSlideIn(content.resolved, index, live.song));
-            else void goLive();
+            void goLive(content.resolved);
           }}
           onSelect={setPreviewSlide}
+          panel="preview"
           scrollToIndex={previewSlideIndex}
           selectedIndex={previewSlideIndex}
           song={content.resolved}
@@ -237,14 +241,33 @@ export function SlidesPanel() {
   return (
     <>
       <PanelHeader
-        actions={<DamagedSlideBadge url={previewModelUrl} />}
+        actions={
+          <>
+            <DamagedSlideBadge url={previewModelUrl} />
+            <TextContrastSelect preview />
+          </>
+        }
         meta={[heading]}
         title={t("slides.title")}
       />
       <div className="flex min-h-0 flex-1 flex-col gap-4 p-4">
+        {/* Same keyboard-signs line as the LIVE column's, on purpose: the two
+            columns are twins (their rows must land on the same pixel), so a
+            hint that exists on one side exists on the other. */}
+        <p className="-mb-2 text-2xs text-subtle">{t("live.keyboardHints")}</p>
         <MonitorWithStrip bus="preview">
           <PreviewMonitor />
         </MonitorWithStrip>
+        {timerOverlay ? (
+          <MediaPanel className="w-full">
+            <UtilityTrackRow
+              onDelete={() => usePreviewStore.getState().setTimerOverlay(null)}
+              onGoLive={() => void goLive()}
+              scene={timerOverlay}
+              transport="previewOverlay"
+            />
+          </MediaPanel>
+        ) : null}
         {mediaBar}
         <PanelBody className="p-1.5">{body()}</PanelBody>
       </div>
@@ -319,13 +342,15 @@ function ScheduleChapterGrid({ fallback, item }: { fallback: ReactNode; item: Bi
         <ThumbTile
           index={verse.verse}
           live={onAir && bibleLive && own(verse)}
+          liveCue="dot"
+          liveLabel={t("footer.live")}
           // The row's own verses are what PREVIEW already holds.
           onClick={() => {
             if (!own(verse)) void previewItemVerse(item, verse.verse);
           }}
           onDoubleClick={() => {
             if (own(verse)) void goLive();
-            else void previewItemVerse(item, verse.verse).then(goLive);
+            else void previewItemVerse(item, verse.verse).then(() => goLive());
           }}
           selected={own(verse)}
           tabIndex={tabIndex}

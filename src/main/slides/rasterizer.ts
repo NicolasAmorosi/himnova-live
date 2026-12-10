@@ -11,10 +11,10 @@ const PRELOAD = path.join(__dirname, "../preload/index.js");
 /** The window keeps the PDFs it opened: long enough that a deck on the
  *  projector between two hymns still has its document open when the operator
  *  comes back to it. */
-const IDLE_SHUTDOWN_MS = 5 * 60_000;
+const IDLE_SHUTDOWN_MS = 60_000;
 /** Encoded pages kept in memory, so the projector and the monitors get at once
  *  what PREVIEW already drew. A full slide is 0.1–1.3 MB, a thumbnail ~10 KB. */
-const PAGE_CACHE_BYTES = 128 * 1024 * 1024;
+const PAGE_CACHE_BYTES = 40 * 1024 * 1024;
 
 /** A PDF as the deck row describes it: the file, at the stamp it was read at. */
 export type PdfSource = { sourcePath: string; sourceSizeBytes: number; sourceMtimeMs: number };

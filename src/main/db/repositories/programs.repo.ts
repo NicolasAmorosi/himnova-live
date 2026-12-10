@@ -2,7 +2,7 @@ import { eq, count, desc, min } from "drizzle-orm";
 import type Database from "better-sqlite3";
 import type { Db } from "../client";
 import { programItems, programs } from "../schema";
-import { withLiveBibleIds } from "./draft.repo";
+import { withLiveBibleIds, withLiveSongBackgrounds } from "./draft.repo";
 import { IpcError } from "@shared/ipc/result";
 import type {
   ProgramDTO,
@@ -32,7 +32,12 @@ function toItemDTO(row: typeof programItems.$inferSelect): ProgramItemDTO {
     case "plate":
       return { ...base, kind: "plate", overlayPlateId: row.overlayPlateId! };
     case "song":
-      return { ...base, kind: "song", songId: row.songId! };
+      return {
+        ...base,
+        kind: "song",
+        songId: row.songId!,
+        ...(row.songBackgroundAssetId !== null ? { backgroundAssetId: row.songBackgroundAssetId } : {}),
+      };
     case "bible":
       return {
         id: row.id,
@@ -156,7 +161,7 @@ export class ProgramsRepo {
           .run().lastInsertRowid as number;
       }
 
-      withLiveBibleIds(this.db, input.items).forEach((item: ProgramItemUpsert, index: number) => {
+      withLiveSongBackgrounds(this.db, withLiveBibleIds(this.db, input.items)).forEach((item, index) => {
         this.db.insert(programItems).values(toRow(programId, index, item, now)).run();
       });
 
@@ -444,7 +449,13 @@ function toRow(programId: number, position: number, item: ProgramItemUpsert, now
     case "plate":
       return { ...common, kind: "plate" as const, overlayPlateId: item.overlayPlateId, title: item.title };
     case "song":
-      return { ...common, kind: "song" as const, songId: item.songId, title: item.title };
+      return {
+        ...common,
+        kind: "song" as const,
+        songId: item.songId,
+        songBackgroundAssetId: item.backgroundAssetId ?? null,
+        title: item.title,
+      };
     case "bible":
       return {
         ...common,

@@ -23,6 +23,16 @@ const ARROW_KEYS_LIST: string[] = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRi
  */
 const REMOTE_KEYS = new Set(["PageUp", "PageDown"]);
 
+/**
+ * The emergency cover: BLACK/LOGO (B/L and a remote's blank-screen «.»).
+ * These keep working while a modal suspends every other shortcut — if
+ * something wrong appears on the projector while an editor is open
+ * mid-service, covering it must not wait for closing the editor and risking
+ * the draft. The one exception is a text field: there the keystroke is the
+ * operator's writing (`suppressesKey` still owns that call).
+ */
+const COVER_KEYS = new Set(["b", "B", "l", "L", "."]);
+
 /** Live stepping: the keyboard's arrows and the remote's buttons. */
 const LIVE_STEP: Record<string, 1 | -1> = { ArrowRight: 1, PageDown: 1, ArrowLeft: -1, PageUp: -1 };
 
@@ -216,17 +226,17 @@ function runShortcut(key: string, repeat: boolean, shift = false, code = ""): bo
  * when it opens, and a click on the projector's screen does it on any system —
  * through main's `projector-key` forward.
  *
- * Suppressed entirely while `suspended` (any modal open — see
- * `useAnyModalOpen`): only the work screen has shortcuts. In a text field only
- * the remote's keys work; on a control reached with Tab, that control keeps
- * the keys it consumes (see `suppressesKey`); on one the mouse focused, none.
+ * While `suspended` (any modal open — see `useAnyModalOpen`) every shortcut
+ * is off EXCEPT the emergency cover (`COVER_KEYS`): BLACK/LOGO stay reachable
+ * from inside an editor, unless the operator is typing in a text field right
+ * then. In a text field only the remote's keys work; on a control reached
+ * with Tab, that control keeps the keys it consumes (see `suppressesKey`);
+ * on one the mouse focused, none.
  */
 export function useGlobalShortcuts(suspended: boolean): void {
   useEffect(trackFocusModality, []);
 
   useEffect(() => {
-    if (suspended) return;
-
     function onKeyDown(e: KeyboardEvent): void {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // A key a widget already handled is not a shortcut. `Select` answers
@@ -237,12 +247,14 @@ export function useGlobalShortcuts(suspended: boolean): void {
         e.target.blur();
         return;
       }
+      if (suspended && !COVER_KEYS.has(e.key)) return;
       if (suppressesKey(e.target, e.key)) return;
       if (runShortcut(e.key, e.repeat, e.shiftKey, e.code)) e.preventDefault();
     }
 
     window.addEventListener("keydown", onKeyDown);
     const stopProjectorKeys = onIpc("projector-key", ({ code, key, repeat, shift }) => {
+      if (suspended && !COVER_KEYS.has(key)) return;
       runShortcut(key, repeat, shift, code);
     });
     return () => {

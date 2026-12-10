@@ -13,6 +13,7 @@ import { previewReachedEnd, stopPreviewPlayback } from "@renderer/lib/actions/pr
 import {
   dropSentPreview,
   followChain,
+  previewFollowingRow,
   previewedScheduleItem,
   previewJustTookItself,
 } from "@renderer/lib/actions/preview";
@@ -30,10 +31,13 @@ import { playableAssetUrl } from "@renderer/stores/engine-assets.store";
 import { getCachedMediaAsset } from "@renderer/lib/hooks/use-media-asset";
 import type { AssetKind } from "@shared/constants";
 import { assetUrl } from "@shared/urls";
-import { prepareSong } from "@renderer/lib/actions/songs";
-import { songBackgroundVideo } from "@renderer/lib/song-output";
+import { prepareSong, sameSlideIn } from "@renderer/lib/actions/songs";
+import { mediaSongBackground, songBackgroundVideo } from "@renderer/lib/song-output";
 import { jumpTo, stepSong, type SongJumpTarget } from "@shared/song-jump";
 import { counters } from "@renderer/lib/counters";
+import { isTimerOverlay } from "@shared/types/utility";
+import { initialClock, resumeClock } from "@shared/timer";
+import type { ResolvedSong } from "@shared/types/song";
 
 /** Sends a standalone audio asset live. Unlike every other kind of content,
  *  this never touches `base`/`overlay` — audio is never what's on screen, so
@@ -279,7 +283,7 @@ async function goLiveWithMediaAsset(
 function goLiveWithUtilityScene(sceneId: number, scheduleIndex: number | null): boolean {
   const utility = useUtilityStore.getState();
   const scene = findScene(utility.scenes, sceneId);
-  if (!scene) return false;
+  if (!scene || isTimerOverlay(scene)) return false;
 
   // Already on the projector: nothing to send, only to uncover. Taking the
   // path below restarted a running countdown at its full duration — PREVIEW
@@ -317,8 +321,16 @@ function goLiveWithUtilityScene(sceneId: number, scheduleIndex: number | null): 
  * and, like a deck, guarded by the live intent across that wait. Says whether
  * it went live; the caller places the on-air rail (`settleRail`).
  */
-async function goLiveWithSong(songId: number, startSlideIndex: number, intent: number): Promise<boolean> {
-  const prepared = await prepareSong(songId);
+async function goLiveWithSong(
+  songId: number,
+  startSlideIndex: number,
+  intent: number,
+  backgroundAssetId?: number,
+): Promise<boolean> {
+  const override = backgroundAssetId === undefined
+    ? null
+    : mediaSongBackground(await api.library.get(survivingAssetId(backgroundAssetId)));
+  const prepared = await prepareSong(songId, "both", override);
   if (!prepared || prepared.resolved.slides.length === 0 || !isCurrentLiveIntent(intent)) return false;
   useAudioStore.getState().setDeckTrack(null);
   useBibleStore.getState().setCurrentVerseIndex(null);
@@ -333,6 +345,7 @@ async function goLiveWithSong(songId: number, startSlideIndex: number, intent: n
     lyricsHidden: false,
     enterSeq: 0,
     theme: prepared.theme,
+    ...(override ? { backgroundOverride: override } : {}),
     sizeCqw: prepared.sizeCqw,
     backgroundVideo: songBackgroundVideo(prepared.theme, null),
     // Both languages first (owner, 2026-11-05); the LIVE row switches.
@@ -407,6 +420,39 @@ async function goLiveWithPlate(plateId: number): Promise<boolean> {
   const store = useProjectionStore.getState();
   if (!store.livePlates.some((live) => live.id === plate.id)) store.showPlate(plate);
   return true;
+}
+
+async function goLiveWithPreviewTimer(staged: NonNullable<ReturnType<typeof usePreviewStore.getState>["timerOverlay"]>): Promise<void> {
+  await useDisplayStore.getState().openIfNeeded();
+  const preview = usePreviewStore.getState();
+  if (preview.timerOverlay !== staged) return;
+  const { row, sceneId } = staged;
+  const utility = useUtilityStore.getState();
+  const scene = findScene(utility.scenes, sceneId);
+  if (!scene || !isTimerOverlay(scene) || (row && rowIndexOf(row) < 0)) {
+    preview.setTimerOverlay(null);
+    return;
+  }
+
+  // Like a plate, this never claims the content rail, cuts the decoder, or lifts a cover.
+  const projection = useProjectionStore.getState();
+  if (projection.timerOverlay?.scene.id === sceneId) {
+    projection.setTimerOverlayVisibility(sceneId, true);
+  } else {
+    const now = Date.now();
+    const run = utility.run?.sceneId === sceneId ? utility.run : null;
+    const clock = run?.started ? run.clock : resumeClock(run?.clock ?? initialClock(scene.tool, scene.config, now), now);
+    projection.setTimerOverlay({ scene, clock, started: true, visible: true });
+  }
+  preview.setTimerOverlay(null);
+  if (row) previewFollowingRow(row);
+}
+
+function isOverlayRow(item: ProgramItemDTO): boolean {
+  if (item.kind === "plate") return true;
+  if (item.kind !== "utility") return false;
+  const scene = findScene(useUtilityStore.getState().scenes, item.utilitySceneId);
+  return scene !== null && isTimerOverlay(scene);
 }
 
 /** The plate a preview target puts up, if it is one — straight from the
@@ -494,7 +540,7 @@ async function goLiveWithScheduleItem(
       return goLiveWithUtilityScene(item.utilitySceneId, index) ? "base" : "failed";
     }
     case "song": {
-      const live = await goLiveWithSong(item.songId, startSlideIndex, intent);
+      const live = await goLiveWithSong(item.songId, startSlideIndex, intent, item.backgroundAssetId);
       if (live) settleRail();
       return live ? "base" : "failed";
     }
@@ -539,7 +585,7 @@ export async function goLiveWithNextScheduleItem(): Promise<boolean> {
   const next = items.findIndex(
     (item, index) =>
       index > activeIndex &&
-      item.kind !== "plate" &&
+      !isOverlayRow(item) &&
       !(item.kind === "media" && getCachedMediaAsset(item.mediaAssetId)?.kind === "audio"),
   );
   const row = items[next];
@@ -571,7 +617,7 @@ export async function goLiveWithNextScheduleAudio(ended: LiveAudioTrack): Promis
   const playing = ended.assetId === null ? null : survivingAssetId(ended.assetId);
   const from = byId >= 0 ? byId : items.findIndex((item) => item.kind === "media" && item.mediaAssetId === playing);
   if (from < 0) return;
-  const next = items.slice(from + 1).find((item) => item.kind !== "plate");
+  const next = items.slice(from + 1).find((item) => !isOverlayRow(item));
   if (next?.kind !== "media") return;
   // Observed, never claimed — an audio is not what is on screen; CLEAR during
   // the read below still means silence.
@@ -609,7 +655,10 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
   }
   if (base?.kind === "song") {
     const song = target.kind === "song" ? target.songId : item?.kind === "song" ? item.songId : null;
-    return song === base.songId;
+    const background = item?.kind === "song" ? item.backgroundAssetId : undefined;
+    const onAir = base.backgroundOverride?.assetId;
+    return song === base.songId &&
+      (background === undefined ? onAir === undefined : onAir !== undefined && survivingAssetId(background) === survivingAssetId(onAir));
   }
   // An image sent again faded into itself: the same file in a later row, or picked again from the library. One
   // that failed to load is sent again, the operator's retry, as a failed video is.
@@ -628,14 +677,63 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
  * What reached the projector (or the speakers) leaves PREVIEW (`dropSentPreview`), or a schedule row leaves the next
  * one there.
  */
-export async function goLive(): Promise<void> {
-  const { slideIndex, target } = usePreviewStore.getState();
-  if (!target || previewJustTookItself()) return;
+/** The send currently in flight, by the preview it pinned. A second press on
+ *  the SAME target while it is still converting/opening — GO LIVE
+ *  double-clicked, Enter pressed again because nothing seemed to happen —
+ *  is a duplicate of a send already on its way, not a new intention: it must
+ *  not start a second read whose landing could take whatever PREVIEW moved
+ *  on to in the meantime. A different target is untouched and supersedes
+ *  through `liveIntent` as always. */
+let goLiveInFlight: {
+  target: PreviewTarget | null;
+  slideIndex: number;
+  timerOverlay: ReturnType<typeof usePreviewStore.getState>["timerOverlay"];
+  songId: number | null;
+} | null = null;
+
+export async function goLive(activatedSong?: ResolvedSong): Promise<void> {
+  const { slideIndex, target, timerOverlay } = usePreviewStore.getState();
+  const songId = activatedSong?.id ?? null;
+  if (
+    goLiveInFlight !== null &&
+    goLiveInFlight.target === target &&
+    goLiveInFlight.slideIndex === slideIndex &&
+    goLiveInFlight.timerOverlay === timerOverlay &&
+    goLiveInFlight.songId === songId
+  ) {
+    return;
+  }
+  const flight = { target, slideIndex, timerOverlay, songId };
+  goLiveInFlight = flight;
+  try {
+    await goLiveOnce(activatedSong);
+  } finally {
+    if (goLiveInFlight === flight) goLiveInFlight = null;
+  }
+}
+
+async function goLiveOnce(activatedSong?: ResolvedSong): Promise<void> {
+  const { slideIndex, target, timerOverlay } = usePreviewStore.getState();
+  if (!activatedSong) {
+    if (previewJustTookItself()) return;
+    if (timerOverlay !== null) return goLiveWithPreviewTimer(timerOverlay);
+  }
+  if (!target) return;
   const positionSeconds = previewReachedEnd() ? 0 : usePreviewStore.getState().positionSeconds;
   // Everything PREVIEW names is pinned here, before the first `await`: the operator keeps working while the
   // projector opens (up to 5 s), and the row clicked meanwhile used to be what went out (2026-11-15 audit, A5).
   const item = target.kind === "scheduleItem" ? previewedScheduleItem() : undefined;
   if (target.kind === "scheduleItem" && !item) return;
+  if (activatedSong) {
+    const songId = target.kind === "song" ? target.songId : item?.kind === "song" ? item.songId : null;
+    if (songId !== activatedSong.id) return;
+    const { base } = useProjectionStore.getState();
+    if (base?.kind === "song" && isAlreadyLive(target, item)) {
+      // Continue the on-air song at the equivalent lyric, including a different Live language.
+      gotoSongSlide(sameSlideIn(activatedSong, slideIndex, base.song));
+      return;
+    }
+  }
   const { verses } = useBibleStore.getState();
 
   const plateId = previewedPlateId(target, item);
@@ -679,7 +777,10 @@ export async function goLive(): Promise<void> {
   if (!isCurrentLiveIntent(intent)) return;
 
   const row = target.kind === "verse" ? target.row : item;
-  if (await sendPreviewed(target, item, verses, slideIndex, positionSeconds, intent)) dropSentPreview(target, row);
+  if (await sendPreviewed(target, item, verses, slideIndex, positionSeconds, intent)) {
+    // An explicit lyric activation leaves an independently staged countdown in Preview.
+    if (!activatedSong || usePreviewStore.getState().timerOverlay === null) dropSentPreview(target, row);
+  }
 }
 
 /** GO LIVE on what is already live under NEGRO or LOGO: uncovered with a fade, as B, L and VIVO do; it was a cut
@@ -744,6 +845,74 @@ async function sendPreviewed(
   }
 }
 
+/**
+ * The way back from a wrong send: whatever was on the projector just before
+ * the current content (`previousBase` in the projection store) goes back on —
+ * at the slide or verse position it had reached, with its deck's music
+ * restarted when it had any, and uncovered like every send. The content it
+ * replaces becomes the new way back, so a second press returns to it: the
+ * round trip stays deliberate instead of losing the accidental send.
+ *
+ * A button's action, not a shortcut's (owner's rule for this surface: simple
+ * first — the LIVE header button is there; no new letter to learn). False,
+ * with nothing changed, when there is nothing to go back to.
+ */
+export async function returnToPrevious(): Promise<boolean> {
+  const before = useProjectionStore.getState();
+  const target = before.previousBase;
+  if (!target) return false;
+  if (
+    target.kind === "deck" &&
+    (before.previousLiveDeck === null || before.previousLiveDeck.assetId !== target.assetId)
+  ) {
+    return false;
+  }
+  const intent = claimLiveIntent();
+  await useDisplayStore.getState().openIfNeeded();
+  if (!isCurrentLiveIntent(intent)) return false;
+  const store = useProjectionStore.getState();
+  if (store.previousBase !== target) return false;
+  store.beginScene();
+  if (!store.restorePrevious()) return false;
+
+  // The deck's own music was cut when it was replaced; coming back starts it
+  // (from the top — its place was the slide's, not a remembered timestamp),
+  // and anything else coming back takes the deck track down with it, exactly
+  // as its own send would.
+  if (target.kind === "deck") {
+    const liveDeck = useProjectionStore.getState().liveDeck;
+    useAudioStore.getState().setDeckTrack(
+      liveDeck?.soundtrack
+        ? {
+            url: liveDeck.soundtrack.url,
+            epoch: useProjectionStore.getState().soundtrackEpoch,
+            paused: false,
+            startAtSeconds: 0,
+            label: "",
+            volume: defaultMediaVolume(),
+            loop: false,
+          }
+        : null,
+    );
+  } else {
+    useAudioStore.getState().setDeckTrack(null);
+  }
+  // No row may claim the rail for a return: which row the previous content
+  // came from is not remembered, and a rail lit on the wrong row is a monitor
+  // lying. The Bible cursor follows the verse when it is still in the loaded
+  // chapter, and is let go otherwise.
+  useProgramStore.getState().setActive(null);
+  if (target.kind === "bible") {
+    const verseNumber = /:(\d+)$/.exec(target.reference)?.[1];
+    const verses = useBibleStore.getState().verses;
+    const at = verseNumber ? verses.findIndex((v) => v.verse === Number(verseNumber)) : -1;
+    useBibleStore.getState().setCurrentVerseIndex(at >= 0 ? at : null);
+  } else {
+    useBibleStore.getState().setCurrentVerseIndex(null);
+  }
+  return true;
+}
+
 /** Takes everything off the projector — the CLEAR row in Settings ->
  *  Live content (it is destructive, so it does not sit in the toolbar).
  *  The projection
@@ -752,6 +921,7 @@ async function sendPreviewed(
 export function clearLive(): void {
   claimLiveIntent();
   const store = useProjectionStore.getState();
+  store.setTimerOverlay(null);
   store.beginScene();
   store.setOverlay("none");
   store.setBase(null);

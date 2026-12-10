@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { AppShell } from "@renderer/components/pages/layout/AppShell";
 import { ProgramsModal } from "@renderer/components/pages/programs/ProgramsModal";
 import { SettingsModal } from "@renderer/components/pages/settings/SettingsModal";
-import { FirstStepsPanel } from "@renderer/components/pages/welcome/FirstStepsPanel";
 import { WelcomeScreen } from "@renderer/components/pages/welcome/WelcomeScreen";
 import { WhatsNewScreen } from "@renderer/components/pages/welcome/WhatsNewScreen";
 import { LATEST_WHATS_NEW, whatsNewDue } from "@shared/whats-new";
@@ -272,7 +271,6 @@ export function App() {
           }}
           onOpenSettings={() => openSettings()}
         />
-        <FirstStepsPanel />
       </ErrorBoundary>
       {/* One boundary per modal, deliberately NOT a share of the shell's:
           a throw in a dialog must cost the operator that dialog, not the

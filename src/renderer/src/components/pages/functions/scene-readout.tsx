@@ -8,7 +8,7 @@ import { resetTimer } from "@renderer/lib/actions/utility";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { clockForScene, useUtilityStore } from "@renderer/stores/utility.store";
 import { formatTimerClock, hasReachedZero, isTimerRunning } from "@shared/timer";
-import type { UtilityScene } from "@shared/types/utility";
+import { isTimerOverlay, type UtilityScene } from "@shared/types/utility";
 
 /**
  * What the list row of a scene whose clock is actually going shows on its
@@ -30,15 +30,16 @@ import type { UtilityScene } from "@shared/types/utility";
  * this unconditionally would re-render every second to paint a value nobody
  * asked to see.
  */
-export function SceneReadout({ scene }: { scene: UtilityScene }) {
+export function SceneReadout({ liveOverlay, scene }: { liveOverlay: boolean; scene: UtilityScene }) {
   const t = useT();
-  const base = useProjectionStore((s) => s.base);
+  const base = useProjectionStore((s) => isTimerOverlay(scene) ? null : s.base);
+  const liveClock = useProjectionStore((s) => liveOverlay ? s.timerOverlay?.clock : undefined);
   const run = useUtilityStore((s) => s.run);
 
   // Same memo, same key and same reason as `UtilityTrackRow`'s: a fresh clock
   // object on every render would re-arm the tick that caused the render.
   const startOfDay = new Date().setHours(0, 0, 0, 0);
-  const clock = useMemo(() => clockForScene(base, run, scene, startOfDay), [base, run, scene, startOfDay]);
+  const clock = useMemo(() => liveClock ?? clockForScene(base, run, scene, startOfDay), [base, liveClock, run, scene, startOfDay]);
 
   const now = useTimerNow(clock, scene.config.format);
   const running = isTimerRunning(clock);
@@ -74,7 +75,7 @@ export function SceneReadout({ scene }: { scene: UtilityScene }) {
           // anything because the operator pressed the same button twice.
           onClick={(event: MouseEvent<HTMLButtonElement>) => {
             event.stopPropagation();
-            resetTimer(scene);
+            resetTimer(scene, liveOverlay ? "liveOverlay" : isTimerOverlay(scene) ? "previewOverlay" : "scene");
           }}
           onDoubleClick={(event: MouseEvent<HTMLButtonElement>) => event.stopPropagation()}
           size="xs"

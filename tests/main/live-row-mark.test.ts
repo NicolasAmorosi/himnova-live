@@ -16,7 +16,7 @@ import type { CloseDecision } from "../../src/shared/types/window";
 
 const { win, resolveClose } = vi.hoisted(() => ({ win: {}, resolveClose: vi.fn() }));
 vi.mock("electron", () => ({
-  app: { getPath: () => os.tmpdir() },
+  app: { commandLine: { hasSwitch: () => true }, getPath: () => os.tmpdir() },
   BrowserWindow: { fromWebContents: () => win },
   screen: {},
 }));

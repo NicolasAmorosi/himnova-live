@@ -1,6 +1,6 @@
 import { api } from "@renderer/lib/api";
 import { t } from "@renderer/lib/i18n/i18n-provider";
-import { toast } from "@renderer/lib/toast";
+import { failureToast, toast } from "@renderer/lib/toast";
 import { rememberSavedRowIds, useProgramStore } from "@renderer/stores/program.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { previewScheduleItem } from "@renderer/lib/actions/preview";
@@ -50,7 +50,12 @@ export function toUpsertItems(items: ProgramItemDTO[]): ProgramItemUpsert[] {
       case "plate":
         return { kind: "plate", overlayPlateId: item.overlayPlateId, title: item.title };
       case "song":
-        return { kind: "song", songId: item.songId, title: item.title };
+        return {
+          kind: "song",
+          songId: item.songId,
+          title: item.title,
+          ...(item.backgroundAssetId !== undefined ? { backgroundAssetId: item.backgroundAssetId } : {}),
+        };
       case "bible":
         return {
           kind: "bible",
@@ -132,8 +137,12 @@ export async function saveCurrentProgram(): Promise<boolean> {
     adoptSaved(await api.programs.load(summary.id), sent, currentProgramId);
     toast.success(t("programs.saved", { name: summary.name }));
     return !useProgramStore.getState().dirty;
-  } catch {
-    toast.danger(t("programs.saveError"));
+  } catch (error) {
+    const toastId = failureToast(t("programs.saveError"), error, () => {
+      void saveCurrentProgram().then((ok) => {
+        if (ok) toast.dismiss(toastId);
+      });
+    });
     return false;
   }
 }
@@ -150,8 +159,12 @@ export async function createProgramFromCurrent(meta: ProgramMetaInput, into?: nu
     adoptSaved(await api.programs.load(summary.id), sent, savedFrom);
     toast.success(t("programs.saved", { name: summary.name }));
     return summary;
-  } catch {
-    toast.danger(t("programs.createError"));
+  } catch (error) {
+    const toastId = failureToast(t("programs.createError"), error, () => {
+      void createProgramFromCurrent(meta, into).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }
@@ -169,8 +182,12 @@ export async function createProgram(meta: ProgramMetaInput, openAfter: boolean):
     }
     toast.success(t("programs.saved", { name: summary.name }));
     return summary;
-  } catch {
-    toast.danger(t("programs.createError"));
+  } catch (error) {
+    const toastId = failureToast(t("programs.createError"), error, () => {
+      void createProgram(meta, openAfter).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }
@@ -185,8 +202,12 @@ export async function updateProgramMeta(id: number, meta: ProgramMetaInput): Pro
     }
     toast.success(t("programs.updated", { name: summary.name }));
     return summary;
-  } catch {
-    toast.danger(t("programs.updateError"));
+  } catch (error) {
+    const toastId = failureToast(t("programs.updateError"), error, () => {
+      void updateProgramMeta(id, meta).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }
@@ -200,8 +221,12 @@ export async function duplicateProgram(id: number, meta: ProgramMetaInput): Prom
     const summary = await api.programs.duplicate({ id, ...meta });
     toast.success(t("programs.saved", { name: summary.name }));
     return summary;
-  } catch {
-    toast.danger(t("programs.duplicateError"));
+  } catch (error) {
+    const toastId = failureToast(t("programs.duplicateError"), error, () => {
+      void duplicateProgram(id, meta).then((saved) => {
+        if (saved) toast.dismiss(toastId);
+      });
+    });
     return null;
   }
 }

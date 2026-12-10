@@ -3,7 +3,13 @@ import { playableAssetUrl } from "@renderer/stores/engine-assets.store";
 import { counters } from "@renderer/lib/counters";
 import type { ProjectionOutputKind, SlideEnter } from "@shared/types/projection";
 import type { SongPosition } from "@shared/song-jump";
-import type { ResolvedSong, SongFooterShow, SongTheme } from "@shared/types/song";
+import type { ResolvedSong, SongFooterShow, SongMediaBackground, SongTheme } from "@shared/types/song";
+import type { MediaAsset } from "@shared/types/media";
+
+export function mediaSongBackground(asset: MediaAsset | null): SongMediaBackground | null {
+  if (!asset || asset.missingSince !== null || (asset.kind !== "image" && asset.kind !== "video")) return null;
+  return { kind: asset.kind, assetId: asset.id, fit: "cover" };
+}
 
 /** The theme's background as a url, when it is an image with a file —
  *  `timerOutputFor`'s sentinel: an image background without one yet is none.

@@ -75,6 +75,8 @@ export type TimerFormat = {
  *  projection window; the rest is what the CONTROL window uses to build the
  *  mark in the first place. */
 export type TimerConfig = {
+  /** A countdown can run above the current presentation as an independent layer. */
+  useCurrentBackground?: boolean;
   /** `"countdown"`: how long it runs. */
   durationMs: number;
   /** `"countdown-to-time"`: minutes since local midnight. A number, not a

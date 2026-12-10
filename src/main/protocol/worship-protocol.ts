@@ -119,7 +119,11 @@ export function registerWorshipProtocolHandler(mediaRepo: MediaRepo): void {
             if (!model || !(await readableSource(model))) return new Response("Gone", { status: 410 });
             return new Response(request.method === "HEAD" ? null : model.json, {
               status: 200,
-              headers: { "Cache-Control": "public, max-age=31536000, immutable", "Content-Type": "application/json" },
+              headers: {
+                "Cache-Control": "public, max-age=31536000, immutable",
+                "Content-Type": "application/json",
+                "Content-Length": String(Buffer.byteLength(model.json)),
+              },
             });
           }
           // worship://deck/<deckId>/<slideIndex>[/thumb]
@@ -406,7 +410,7 @@ export function keepLiveDeckSource(deckId: number, musicPath: string | null = nu
  *  already read is still answered from here at once. A 415 is kept (the same bytes never convert, or killed the
  *  parts' thread). A 404 never is, sized past the budget (a part that ran out of its thread's clock answers 404 too): the readers answer a read error (a pen drive that
  *  hiccups) as a missing part, and kept it was a missing picture for the session (review follow-up). */
-const deckParts = byteLru<DeckPart>(64 * 1024 * 1024, (found) =>
+const deckParts = byteLru<DeckPart>(24 * 1024 * 1024, (found) =>
   found === 404 ? Number.POSITIVE_INFINITY : found === 415 ? 0 : found.body.byteLength,
 );
 
@@ -425,7 +429,7 @@ async function serveDeckPart(request: Request, deckId: number, kind: "part" | "f
   const found = await deckParts(key, () => readDeckPart(sourcePath, kind, part));
   if (found === 404) return new Response("Not found", { status: 404 });
   if (found === 415) return new Response("Unreadable", { status: 415 });
-  return new Response(request.method === "HEAD" ? null : new Uint8Array(found.body), {
+  return new Response(request.method === "HEAD" ? null : found.body, {
     status: 200,
     headers: {
       "Cache-Control": "public, max-age=31536000, immutable",

@@ -20,8 +20,10 @@ Pieces copied almost verbatim because they solve a non-obvious problem:
 
 Since 2026-11-11 the product is called **Himnova Live** (*himno* + *nova*, «a new song», Ps 96:1); it was
 **Lumina Live** from 2026-10-22 to 2.7.2, whose identity replaced the Adventist palette (ALPS/Denim) of earlier
-versions. The rename changed the **mark and the wordmark**; the **UI palette stays the one of the 2026-10-22
-identity sheet** (an Illustrator PDF: palette per mode, logo + wordmark), with what reading its internals found:
+versions. The rename changed the **mark and the wordmark**. The **light mode keeps the 2026-10-22
+identity sheet** (an Illustrator PDF: palette per mode, logo + wordmark); the **dark mode diverged from it**
+in the 2026-12 sanctuary re-theme («Soft Obsidian»): charcoal neutrals, a gold accent, headings at natural
+width — the table and consequences below say which mode each claim belongs to.
 
 - The **light mode Secondary** is labeled `#2f557f` (same as the Primary) but drawn `#213c59`. The drawn value wins.
 - The sheet's typeface is **Noto Sans ExtraCondensed** (ExtraBold for titles, SemiBold for labels): the same family
@@ -45,13 +47,13 @@ directly — so the theme toggle doesn't require touching any component.
 
 | Sheet | Light | Dark | Token |
 |---|---|---|---|
-| Background | `#ffffff` | `#162231` | `background`, `surface` (panels, bar, fields) |
-| Dialog box | `#f5f6f9` | `#1b2c41` | `card` (dialogs, menus, tooltips, thumbnails) |
-| Borders | `#c8d2dc` | `#2e4155` | `border` |
-| Primary | `#2f557f` | `#203651` | `primary` — the main button |
-| Secondary | `#213c59` | `#8299b2` | `secondary` — the secondary button |
-| Primary / secondary text | `#182a40` / `#5c7089` | `#eef2f6` / `#9aa9b8` | `foreground` / `muted-foreground` |
-| Accent | `#3e8391` | `#3e8391` | `accent` — selected, focus, on |
+| Background | `#ffffff` | `#17191e` | `background`, `surface` (panels, bar, fields) |
+| Dialog box | `#f5f6f9` | `#22262d` | `card` (dialogs, menus, tooltips, thumbnails) |
+| Borders | `#c8d2dc` | `#303640` | `border` |
+| Primary | `#2f557f` | `#514736` | `primary` — the main button |
+| Secondary | `#213c59` | `#303640` | `secondary` — the secondary button |
+| Primary / secondary text | `#182a40` / `#5c7089` | `#d9dce2` / `#9ca3af` | `foreground` / `muted-foreground` |
+| Accent | `#3a7b88` | `#bda16b` (gold) | `accent` — selected, focus, on |
 | Indicators | `#448d21` `#ffa92d` `#e36520` `#dd1f1f` | same | `success`, `warning`, `badge-ppt`, `danger` and `on-air` |
 
 The roles were decided by the identity's owner (2026-10-22): **Primary = main button,
@@ -60,15 +62,15 @@ the orange of the logo's «Live» was kept for the brand and the presentations b
 
 Consequences that matter when touching the palette:
 
-1. **The dark Primary is the sheet's navy `#2f557f`, the light theme's** (owner, 2026-11-05): the
-   dark theme's own `#203651` sat 1.31:1 from the background and «Guardar» read only by its edge.
-   Now 2.09:1, white on it 7.7:1; it still carries `border-primary-border` (`#3b5f87`, Primary →
-   Secondary at 15%, also its hover). In light that token equals the fill and adds nothing.
+1. **The dark Primary is a brown-gold `#514736` with its border `#776648`** (the Soft Obsidian
+   re-theme): a dark fill only 1.31:1 from the charcoal background, so the border is what keeps
+   «Guardar» a button and not a label — it is not optional in dark. In light the Primary stays the
+   sheet's navy `#2f557f` and its border equals the fill, adding nothing.
 2. **What the sheet doesn't define is MIXED, not invented.** `muted` and `hover` are Dialog →
    Borders at 35% and 65%; the strongest light border is Borders → Secondary text at 20%; the
    selected row (`active`) is Background + 26% accent in dark, which is the most it can take
    before `text-subtle` on top of it drops below 4.5:1.
-3. **Selection is teal everywhere**: the border of the chosen thumbnail, the active tab's rail,
+3. **Selection is the accent everywhere** (teal in light, gold in dark): the border of the chosen thumbnail, the active tab's rail,
    a pressed toggle (fill), switch, slider, progress, drag indicator. Selected rows and tabs also
    carry a `ring-accent/40` hairline: the tint alone, in light, is barely one shade below the
    dialog.
@@ -90,10 +92,10 @@ that appear as standalone text or icon. Each one is its sheet color lightened (d
 | Token | Dark | Light |
 |---|---|---|
 | `danger-ink` | `#eb7979` (red + 40% white, 5.09) | `#dd1f1f` as-is (4.53 on `#f5f6f9`) |
-| `accent-ink` | `#78a8b2` (teal + 30%, 5.42) | `#356f7b` (teal − 15%, 5.24) |
-| `success-ink` | `#7caf64` (green + 30%, 5.51) | `#3a781c` (green − 15%, 5.00) |
+| `accent-ink` | `#c5ab79` (the dark gold, lightened to pass on charcoal) | `#356f7b` (teal − 15%, 5.24) |
+| `success-ink` | `#88bc70` (green lightened for charcoal) | `#3a781c` (green − 15%, 5.00) |
 | `warning-ink` | `#ffa92d` as-is (7.39) | `#8c5d19` (amber − 45%, 5.26) |
-| `badge-audio-ink` | = `accent-ink` | = `accent-ink` |
+| `badge-audio-ink` | `#89b2bb` | `#356f7b` |
 
 (`accent-ink` was called `primary-ink` when blue was both action and selection.)
 
@@ -148,8 +150,10 @@ operated in a dark projection booth.
 ## Typography: Noto Sans and its ExtraCondensed cut
 
 Noto Sans for everything the operator reads; **Noto Sans ExtraCondensed**
-(`font-stretch-extra-condensed`, 62.5%) for titles — `Title` h1/h2 (the SCHEDULE / PREVIEW / LIVE
-headers and the Settings groups), modal titles (`ModalTitle`) and the wordmark. A condensed cut
+(`font-stretch-extra-condensed`, 62.5%) for titles **in the light theme** — `Title` h1/h2 (the
+SCHEDULE / PREVIEW / LIVE headers and the Settings groups), modal titles (`ModalTitle`) and the
+wordmark. The dark theme sets `--wa-heading-stretch: 100%`: its titles are the natural-width cut,
+one of the Soft Obsidian divergences above. A condensed cut
 reads smaller than its size, which is why h2 goes up to 15 px where a text label would be 14.
 
 Both come from the SAME variable file: `main.tsx` imports

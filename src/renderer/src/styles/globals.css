@@ -115,6 +115,11 @@
  * the projector output silently disagree with what the LIVE monitor shows,
  * which the confidence-monitor invariant (CLAUDE.md) doesn't allow.
  */
+@keyframes wa-reveal-slide-bar {
+  from { visibility: hidden; }
+  to { visibility: visible; }
+}
+
 @keyframes wa-scene-fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -232,111 +237,57 @@
   .wa-stage-card, .wa-stage-card-closing { transition-duration: 1ms; }
 }
 
-/*
- * Palette: the 2026-10-22 identity sheet ("Identidad App Lumina Live.pdf",
- * 2026-10-22). Every hue below is a value from that sheet, or a step derived
- * from two of them — never an invented colour:
- *
- *   Light   background #ffffff · dialog #f5f6f9 · borders #c8d2dc
- *           primary #2f557f · secondary #213c59 (the sheet LABELS it
- *           #2f557f but draws #213c59; the drawn value is the one used)
- *           text #182a40 / #5c7089
- *   Dark    background #162231 · dialog #1b2c41 · borders #2e4155
- *           primary #203651 · secondary #8299b2
- *           text #eef2f6 / #9aa9b8
- *   Both    accent #3e8391 · indicators #448d21 #ffa92d #e36520 #dd1f1f
- *   Logo    flame #ffa92d / #e36520 / #d14600, "Live" wordmark #d14600
- *
- * Roles, as decided with the owner: PRIMARY fills the main buttons,
- * SECONDARY the secondary ones, and the teal ACCENT means "selected /
- * focused / on" everywhere — selection, focus ring, switches, sliders,
- * progress, the active tab, a pressed toggle. The red indicator is the
- * on-air colour (and danger, as two tokens).
- *
- * Steps the sheet does not define (hover, muted, the selected row) are mixes
- * of two sheet colours, the same way the old ALPS palette interpolated its
- * Denim ramp. Two fills are a few % darker than their sheet value so white
- * text on them passes WCAG AA (4.5:1) — invisible to the eye, measured:
- *   success #448d21 -> #3f821e (white 4.14 -> 4.75)
- *   accent  #3e8391 -> #3a7b88 (white 4.32 -> 4.81)
- * The amber indicator never carries white text: its foreground is the
- * sheet's dark text (7.59:1).
- *
- * Two physical palettes (dark = default, light = alternate) map onto ONE
- * semantic token set consumed by @theme inline below. Components only ever
- * reference the semantic names (bg-background, text-foreground, bg-primary,
- * ...) — never --wa-* directly — so the theme toggle (settings 'ui.theme',
- * `data-theme` on <html>) needs no per-component changes.
- */
+/* Soft Obsidian uses layered neutrals and thin borders for the operator UI.
+ * Gold marks interaction; presentation content and Live status keep their own palette. */
 :root, [data-theme="dark"] {
-  /* Native parts — a range's empty track, a date field's calendar icon and popup,
-     scrollbars — follow the theme; without it they stayed light on dark. */
   color-scheme: dark;
-  --wa-bg-primary: #162231;
-  --wa-bg-secondary: #162231;
-  /* dialog -> borders, 35% / 65% */
-  --wa-bg-tertiary: #223348;
-  --wa-bg-card: #1b2c41;
-  --wa-bg-hover: #273a4e;
-  /* The selected row: background + 26% accent. Teal because selection IS the
-   * accent's meaning; 26% is the most it takes before `text-subtle` on it
-   * drops under 4.5:1. */
-  --wa-bg-active: #203b4a;
-  --wa-text-primary: #eef2f6;
-  --wa-text-secondary: #9aa9b8;
-  /* One visible step below secondary that still reads 4.5:1 on muted. */
-  --wa-text-muted: #93a2b3;
-  /* The sheet's navy, the light theme's primary (owner, 2026-11-05): the dark
-   * theme's own #203651 sat 1.31:1 from the background and «Guardar» read only
-   * by its border. This one is 2.09:1, white on it 7.7:1. Hover and edge:
-   * primary -> secondary (#8299b2), 15%. */
-  --wa-primary: #2f557f;
-  --wa-primary-hover: #3b5f87;
-  --wa-primary-border: #3b5f87;
-  /* The Himnova Live mark's foil gold on the navy (6.6:1). */
-  --wa-brand-mark: #c6a15b;
-  --wa-secondary: #8299b2;
-  --wa-secondary-hover: #91a5bb;
-  --wa-secondary-foreground: #162231;
-  --wa-accent: #3a7b88;
-  --wa-ring: #78a8b2;
+  --wa-bg-primary: #17191e;
+  --wa-bg-secondary: #1d2026;
+  --wa-bg-tertiary: #272c34;
+  --wa-bg-card: #22262d;
+  --wa-bg-hover: #2b3038;
+  --wa-bg-active: #383229;
+  --wa-text-primary: #d9dce2;
+  --wa-text-secondary: #9ca3af;
+  --wa-text-muted: #9ca3af;
+  --wa-primary: #514736;
+  --wa-primary-hover: #60533e;
+  --wa-primary-border: #776648;
+  --wa-primary-foreground: #f1e9d9;
+  --wa-secondary: #303640;
+  --wa-secondary-hover: #3d4550;
+  --wa-secondary-foreground: #d9dce2;
+  --wa-accent: #bda16b;
+  --wa-accent-foreground: #17191e;
+  --wa-ring: #c5ab79;
   --wa-danger: #dd1f1f;
   --wa-success: #3f821e;
   --wa-warning: #ffa92d;
   --wa-warning-foreground: #182a40;
   --wa-on-air: #dd1f1f;
-  --wa-border: #2e4155;
-  --wa-border-light: #3f5368;
+  --wa-border: #303640;
+  --wa-border-light: #494f5a;
   --wa-badge-ppt: #e36520;
   --wa-badge-video: #ffa92d;
   --wa-badge-image: #448d21;
   --wa-badge-audio: #3e8391;
   --wa-badge-bible: #8299b2;
-  --wa-scrim: rgb(0 0 0 / 0.6);
-  --wa-shadow-raised: 0 2px 4px -2px rgb(0 0 0 / 0.3), 0 4px 12px -2px rgb(0 0 0 / 0.25);
-  --wa-shadow-overlay: 0 8px 16px -8px rgb(0 0 0 / 0.4), 0 20px 40px -8px rgb(0 0 0 / 0.5);
-
-  /*
-   * "ink" = this hue as TEXT/ICON on one of the app's own surfaces, as opposed
-   * to the plain token, which is a FILL (bg-danger, bg-accent, ... with white
-   * on top). They cannot be one value: on the dark theme a red readable on
-   * #1b2c41 is a light red, and white on a light red is unreadable — the two
-   * roles pull in opposite directions.
-   *
-   * Each is its sheet colour tinted toward white just past 4.5:1 on the
-   * worst surface it lands on (`bg-card`, or `bg-muted` where noted):
-   *   danger  #dd1f1f + 40% -> 5.09      accent  #3e8391 + 30% -> 5.42
-   *   success #448d21 + 30% -> 5.51      warning #ffa92d as is  -> 7.39
-   */
+  --wa-scrim: rgb(0 0 0 / 0.58);
+  --wa-shadow-raised: 0 8px 24px -8px rgb(0 0 0 / 0.5);
+  --wa-shadow-overlay: 0 16px 40px -12px rgb(0 0 0 / 0.56);
   --wa-danger-ink: #eb7979;
-  --wa-accent-ink: #78a8b2;
-  --wa-success-ink: #7caf64;
+  --wa-accent-ink: #c5ab79;
+  --wa-success-ink: #88bc70;
   --wa-warning-ink: #ffa92d;
-  --wa-badge-audio-ink: #78a8b2;
+  --wa-badge-audio-ink: #89b2bb;
+  --wa-heading-stretch: 100%;
 }
 
 [data-theme="light"] {
   color-scheme: light;
+  --wa-heading-stretch: 62.5%;
+  --wa-primary-foreground: #ffffff;
+  --wa-accent-foreground: #ffffff;
   --wa-bg-primary: #ffffff;
   --wa-bg-secondary: #ffffff;
   --wa-bg-tertiary: #f1f3f7;
@@ -352,8 +303,6 @@
   --wa-primary: #2f557f;
   --wa-primary-hover: #213c59;
   --wa-primary-border: #2f557f;
-  /* Foil gold on white is 2.4:1: the old gold (5.0:1), as the brand sheet sets it. */
-  --wa-brand-mark: #8c6a2e;
   --wa-secondary: #213c59;
   --wa-secondary-hover: #182d44;
   --wa-secondary-foreground: #ffffff;
@@ -407,13 +356,12 @@
   --color-primary: var(--wa-primary);
   --color-primary-hover: var(--wa-primary-hover);
   --color-primary-border: var(--wa-primary-border);
-  --color-primary-foreground: #ffffff;
+  --color-primary-foreground: var(--wa-primary-foreground);
   --color-secondary: var(--wa-secondary);
   --color-secondary-hover: var(--wa-secondary-hover);
   --color-secondary-foreground: var(--wa-secondary-foreground);
-  /* Teal: selected / focused / on. Never a plain decoration. */
   --color-accent: var(--wa-accent);
-  --color-accent-foreground: #ffffff;
+  --color-accent-foreground: var(--wa-accent-foreground);
   --color-scrim: var(--wa-scrim);
   --color-border: var(--wa-border);
   --color-border-light: var(--wa-border-light);
@@ -427,8 +375,6 @@
   /* Red, reserved for ONE meaning: content is on the projector right now. */
   --color-on-air: var(--wa-on-air);
   --color-on-air-foreground: #ffffff;
-  /* The wordmark's initial (`Wordmark`). Logo-only, never a UI state. */
-  --color-brand-mark: var(--wa-brand-mark);
 
   --color-badge-ppt: var(--wa-badge-ppt);
   --color-badge-video: var(--wa-badge-video);
@@ -451,9 +397,7 @@
   --color-warning-ink: var(--wa-warning-ink);
   --color-badge-audio-ink: var(--wa-badge-audio-ink);
 
-  /* Noto Sans for everything the operator reads; its ExtraCondensed cut (the
-   * same variable file, `font-stretch-extra-condensed`) for titles and the
-   * wordmark, as the identity sheet sets them. */
+  /* The existing offline variable font keeps the operator UI readable in every locale. */
   --font-sans: "Noto Sans Variable", "Noto Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
 
   /*
@@ -462,8 +406,8 @@
    *   12  text-xs     hints, captions, descriptions
    *   13  text-dense  dense rows: an inspector's fields, toolbars
    *   14  text-sm     body, fields, buttons; Title h3 = a section's title
-   *   15  Title h2    the three column titles (condensed reads smaller)
-   *   20  text-xl     an editor's title (condensed)
+   *   15  Title h2    the three column titles
+   *   20  text-xl     an editor's title
    *   24  Readout     a figure read at a glance (the stage panel's countdown)
    * Body text never goes under 13 px on the dark theme: small light-on-dark
    * text is what reads worst in a dark booth (NN/g, «Dark Mode»).

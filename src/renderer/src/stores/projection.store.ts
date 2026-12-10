@@ -33,6 +33,7 @@ import { linesAt, translationAt, type SongPosition } from "@shared/song-jump";
 import type { ResolvedSong, SongLanguage, SongTheme } from "@shared/types/song";
 import { defaultMediaVolume, useSettingsStore } from "@renderer/stores/settings.store";
 import { busVolume, DEFAULT_AUDIO_OUT, type AudioOut } from "@shared/types/audio";
+import type { TextContrastMode } from "@shared/types/settings";
 
 /** The deck currently loaded for projection — slide urls are durable, DB-backed
  *  and stable across restarts, so this is plain data with no session lifecycle. */
@@ -64,6 +65,10 @@ export type AutoplayMode = "synced" | "detached";
 
 export type ProjectionStoreState = {
   base: BaseContent | null;
+  timerOverlay: { scene: UtilityScene; clock: TimerClock; started: boolean; visible: boolean } | null;
+  setTimerOverlay: (overlay: ProjectionStoreState["timerOverlay"]) => void;
+  setTimerOverlayVisibility: (sceneId: number, visible: boolean) => void;
+  updateTimerOverlayClock: (sceneId: number, clock: TimerClock, started: boolean) => void;
   overlay: OverlayState;
   logoUrl: string | null;
   /** LOGO without an image: `logo.name` and `logo.background`, mirrored by `App.tsx`. */
@@ -114,6 +119,14 @@ export type ProjectionStoreState = {
   slideEntryMs: number;
 
   liveDeck: LiveDeck | null;
+  /** What was on the projector just before the current content was sent:
+    *  the way back from a wrong send (`restorePrevious`). Holds ONE step —
+    *  the last replaced base and, for a deck, the deck that belongs to it,
+    *  so it comes back at the slide (and with the slides) it had. Written by
+    *  `setBase`/`setLiveDeck` when the identity on air actually changes;
+    *  `null` until something has been replaced. */
+  previousBase: BaseContent | null;
+  previousLiveDeck: LiveDeck | null;
   autoplay: AutoplayState;
   autoplayMode: AutoplayMode;
   soundtrackEpoch: number;
@@ -143,6 +156,7 @@ export type ProjectionStoreState = {
   transitionDurationMs: number;
   /** `projection.videoEnd`, mirrored by `App.tsx` like the transition. */
   videoEnd: VideoEndAction;
+  videoLoopOverride: boolean | null;
   /** The LIVE master in effect (`liveMasterVolume`: the LIVE strip's fader, 100 % with the strips off), mirrored by
    *  `App.tsx` like the transition. `selectOutput` multiplies it into each live video's level (`busVolume`), so the
    *  projector and the media engine get the level they play at as state; the audio tracks get it in
@@ -175,6 +189,7 @@ export type ProjectionStoreState = {
   /** `slides.fallbackFont` and `ui.locale`, mirrored by `App` like `bibleStyle`
    *  and carried by every `slide` output: the projector has no settings. */
   slideText: SlideTextSettings;
+  textContrast: TextContrastMode;
   /**
    * The overlay plates the operator has put up — RESOLVED copies, none
    * colliding with another (`platesCollide`), in `PLATE_KINDS` order so the projector's DOM order never
@@ -266,6 +281,11 @@ export type ProjectionStoreState = {
   /** T: only the theme's background on the projector, or the lyrics back. */
   setLyricsHidden: (hidden: boolean) => void;
 
+  /** Swaps the projector back to `previousBase` (and its deck), making what
+    *  it replaced the new way-back, so pressing it again returns. Uncoveres
+    *  (BLACK/LOGO lifted) like every send. False — and no state change — when
+    *  there is nothing to go back to, or the previous deck's slides are gone. */
+  restorePrevious: () => boolean;
   setLiveDeck: (deck: LiveDeck | null) => void;
   setSlideIndex: (index: number) => void;
   setAutoplay: (state: AutoplayState) => void;
@@ -292,11 +312,13 @@ export type ProjectionStoreState = {
   beginScene: () => void;
   setTransitionSettings: (style: TransitionStyle, durationMs: number) => void;
   setVideoEnd: (videoEnd: VideoEndAction) => void;
+  toggleVideoLoop: () => void;
   setLiveMasterVolume: (volume: number) => void;
   setLiveMeters: (on: boolean) => void;
   setLiveAudioOut: (audioOut: AudioOut) => void;
   setBibleStyle: (style: BibleStyle) => void;
   setSlideText: (text: SlideTextSettings) => void;
+  setTextContrast: (mode: TextContrastMode) => void;
   /** Puts a plate up, taking down whichever plate it collides with (`platesCollide`). */
   showPlate: (plate: Plate) => void;
   hidePlate: (id: number) => void;
@@ -411,6 +433,38 @@ function freshSlideVideo(epoch: number): {
   };
 }
 
+/** Whether two bases are the same thing on air, for the way-back snapshot:
+  *  a deck advancing slides, a song moving verses or the engine re-pointing a
+  *  video's url are the same content wearing a new position — replacing them
+  *  must not make the content its own way back. A different verse of the same
+  *  passage IS a different picture, and going back to it is the point. */
+function sameLiveIdentity(a: BaseContent | null, b: BaseContent | null): boolean {
+  if (!a || !b || a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case "deck":
+      return b.kind === "deck" && a.assetId === b.assetId;
+    case "video":
+      return b.kind === "video" && a.assetId === b.assetId;
+    case "image":
+      return b.kind === "image" && a.assetId === b.assetId;
+    case "song":
+      return (
+        b.kind === "song" &&
+        a.songId === b.songId &&
+        (a.backgroundOverride?.assetId ?? null) === (b.backgroundOverride?.assetId ?? null)
+      );
+    case "utility":
+      return b.kind === "utility" && a.sceneId === b.sceneId;
+    case "bible":
+      return b.kind === "bible" && a.reference === b.reference && a.text === b.text;
+  }
+}
+
+/** The deck that belongs to `base`, when `base` is one — the snapshot's deck. */
+function deckOf(state: Pick<ProjectionStoreState, "base" | "liveDeck">): LiveDeck | null {
+  return state.base?.kind === "deck" && state.liveDeck?.assetId === state.base.assetId ? state.liveDeck : null;
+}
+
 export const useProjectionStore = create<ProjectionStoreState>()(
   subscribeWithSelector((set, get) => ({
     base: null,
@@ -430,6 +484,8 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     slideEntryMs: 0,
 
     liveDeck: null,
+    previousBase: null,
+    previousLiveDeck: null,
     autoplay: "off",
     autoplayMode: "synced",
     soundtrackEpoch: 0,
@@ -440,12 +496,24 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     transitionStyle: "crossfade",
     transitionDurationMs: 300,
     videoEnd: "logo",
+    videoLoopOverride: null,
     liveMasterVolume: 1,
     liveMeters: false,
     liveAudioOut: DEFAULT_AUDIO_OUT,
     bibleStyle: DEFAULT_BIBLE_STYLE,
     slideText: { fallbackFont: null, locale: "es" },
+    textContrast: "original",
     livePlates: [],
+    timerOverlay: null,
+    setTimerOverlay: (timerOverlay) => set({ timerOverlay }),
+    setTimerOverlayVisibility: (sceneId, visible) =>
+      set((state) => state.timerOverlay?.scene.id === sceneId && state.timerOverlay.visible !== visible
+        ? { timerOverlay: { ...state.timerOverlay, visible } }
+        : state),
+    updateTimerOverlayClock: (sceneId, clock, started) =>
+      set((state) => state.timerOverlay?.scene.id === sceneId
+        ? { timerOverlay: { ...state.timerOverlay, clock, started } }
+        : state),
     plateHideClocks: {},
 
     setBase: (base) =>
@@ -453,13 +521,64 @@ export const useProjectionStore = create<ProjectionStoreState>()(
         const next = {
           base,
           videoPaused: false,
+          videoLoopOverride: null,
           videoVolume: defaultMediaVolume(),
           slideEntry: null,
           slideEntryMs: 0,
           ...freshSlideVideo(state.slideVideoEpoch),
         };
-        return { ...next, mediaErrors: errorsAfter(state, next) };
+        // The way back: what this replaces is remembered — unless there was
+        // nothing on air, it is the same thing on air (a position patch, the
+        // engine re-pointing a url), or `setLiveDeck` already remembered it
+        // a beat ago on its way to a deck swap (see there).
+        const keepPrevious =
+          state.base === null || sameLiveIdentity(state.base, base) || state.previousBase === state.base;
+        return {
+          ...next,
+          mediaErrors: errorsAfter(state, next),
+          ...(keepPrevious ? {} : { previousBase: state.base, previousLiveDeck: deckOf(state) }),
+        };
       }),
+
+    restorePrevious: () => {
+      const state = get();
+      const target = state.previousBase;
+      if (target === null || sameLiveIdentity(target, state.base)) return false;
+      // A deck without its slides cannot come back: showing its base would
+      // paint black where the way back promised the hymn.
+      if (
+        target.kind === "deck" &&
+        (state.previousLiveDeck === null || state.previousLiveDeck.assetId !== target.assetId)
+      ) {
+        return false;
+      }
+      const currentDeck = deckOf(state);
+      set((s) => {
+        const base = {
+          base: target,
+          videoPaused: false,
+          videoLoopOverride: null,
+          videoVolume: defaultMediaVolume(),
+          slideEntry: null,
+          slideEntryMs: 0,
+          ...freshSlideVideo(s.slideVideoEpoch),
+        };
+        return {
+          ...base,
+          liveDeck: target.kind === "deck" ? state.previousLiveDeck : null,
+          autoplay:
+            target.kind === "deck" && state.previousLiveDeck?.autoAdvance ? "playing" : "off",
+          autoplayMode: "synced",
+          soundtrackEpoch:
+            target.kind === "deck" ? s.soundtrackEpoch + 1 : s.soundtrackEpoch,
+          overlay: "none" as OverlayState,
+          previousBase: s.base,
+          previousLiveDeck: currentDeck,
+          mediaErrors: errorsAfter(s, base),
+        };
+      });
+      return true;
+    },
     setOverlay: (overlay) => set({ overlay }),
     setLogoUrl: (logoUrl) => set({ logoUrl }),
     setLogoScene: (logoScene) => set({ logoScene }),
@@ -504,7 +623,8 @@ export const useProjectionStore = create<ProjectionStoreState>()(
 
     setLiveScene: (scene) =>
       set((state) => {
-        const { base } = state;
+        const { base, timerOverlay } = state;
+        if (timerOverlay?.scene.id === scene.id) return { timerOverlay: { ...timerOverlay, scene } };
         if (base?.kind !== "utility" || base.sceneId !== scene.id || base.scene === scene) return state;
         return { base: { ...base, scene } };
       }),
@@ -581,6 +701,12 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     setLiveDeck: (liveDeck) =>
       set((state) => {
         const slideVideo = freshSlideVideo(state.slideVideoEpoch);
+        // A deck swap lands here BEFORE `setBase` (the deck must be ready
+        // before its base changes) — by the time `setBase` runs, `liveDeck`
+        // is already the new deck, so the way back to the old one has to be
+        // remembered here, while it is still the live one.
+        const replacingDeck =
+          liveDeck !== null && state.base?.kind === "deck" && liveDeck.assetId !== state.base.assetId;
         return {
           liveDeck,
           autoplay: "off",
@@ -590,6 +716,9 @@ export const useProjectionStore = create<ProjectionStoreState>()(
           slideEntryMs: 0,
           ...slideVideo,
           mediaErrors: errorsAfter(state, slideVideo),
+          ...(replacingDeck
+            ? { previousBase: state.base, previousLiveDeck: deckOf(state) }
+            : {}),
         };
       }),
 
@@ -696,6 +825,8 @@ export const useProjectionStore = create<ProjectionStoreState>()(
     setTransitionSettings: (transitionStyle, transitionDurationMs) =>
       set({ transitionStyle, transitionDurationMs }),
     setVideoEnd: (videoEnd) => set({ videoEnd }),
+    toggleVideoLoop: () =>
+      set((state) => state.base?.kind === "video" ? { videoLoopOverride: !selectVideoLoop(state) } : state),
     setLiveMasterVolume: (liveMasterVolume) => set({ liveMasterVolume }),
     setLiveMeters: (liveMeters) => set({ liveMeters }),
     setLiveAudioOut: (liveAudioOut) =>
@@ -706,6 +837,7 @@ export const useProjectionStore = create<ProjectionStoreState>()(
       ),
     setBibleStyle: (bibleStyle) => set({ bibleStyle }),
     setSlideText: (slideText) => set({ slideText }),
+    setTextContrast: (textContrast) => set({ textContrast }),
     showPlate: (plate) =>
       set((state) => {
         const livePlates = orderedPlates([...state.livePlates.filter((p) => !platesCollide(p, plate)), plate]);
@@ -782,7 +914,7 @@ function selectVideoUnderlay(state: ProjectionStoreState): VideoUnderlay {
     paused: state.videoPaused,
     startAtSeconds: state.base.startAtSeconds,
     volume: busVolume(state.videoVolume, state.liveMasterVolume),
-    loop: state.videoEnd === "loop",
+    loop: selectVideoLoop(state),
   };
 }
 
@@ -937,12 +1069,15 @@ function selectPlates(state: ProjectionStoreState): ProjectionOutput["plates"] {
 
 export function selectOutput(state: ProjectionStoreState): ProjectionOutput {
   const songVideo = selectSongVideo(state);
+  const timer = platesVisible(state) ? state.timerOverlay : null;
   return {
     ...selectOutputWithoutUnderlay(state),
+    ...(state.textContrast === "original" ? {} : { textContrast: state.textContrast }),
     videoUnderlay: selectVideoUnderlay(state),
     slideVideo: selectSlideVideo(state),
     ...(songVideo ? { songVideo } : {}),
     plates: selectPlates(state),
+    ...(timer?.visible ? { countdownOverlay: { sceneId: timer.scene.id, timer: timerOutputFor(timer.scene, timer.clock) } } : {}),
     transition: selectTransition(state),
     ...(state.liveMeters ? { meters: true as const } : {}),
     ...(state.liveAudioOut.sinkId === "" && state.liveAudioOut.engineDevice === null ? {} : { audioOut: state.liveAudioOut }),
@@ -1001,8 +1136,14 @@ type OutputInputs = readonly [
   ProjectionStoreState["transitionDurationMs"],
   ProjectionStoreState["bibleStyle"],
   ProjectionStoreState["slideText"],
+  ProjectionStoreState["textContrast"],
   ProjectionStoreState["livePlates"],
+  ProjectionStoreState["timerOverlay"],
 ];
+
+export function selectVideoLoop(state: ProjectionStoreState): boolean {
+  return state.videoLoopOverride ?? state.videoEnd === "loop";
+}
 
 function outputInputs(state: ProjectionStoreState): OutputInputs {
   return [
@@ -1010,7 +1151,7 @@ function outputInputs(state: ProjectionStoreState): OutputInputs {
     state.overlay,
     state.logoUrl,
     state.logoScene,
-    state.videoEnd === "loop",
+    selectVideoLoop(state),
     state.videoPaused,
     state.videoVolume,
     state.base?.kind === "video" || liveSlideClip(state) !== null ? state.liveMasterVolume : null,
@@ -1028,7 +1169,9 @@ function outputInputs(state: ProjectionStoreState): OutputInputs {
     state.transitionDurationMs,
     state.bibleStyle,
     state.slideText,
+    state.textContrast,
     state.livePlates,
+    state.timerOverlay,
   ];
 }
 

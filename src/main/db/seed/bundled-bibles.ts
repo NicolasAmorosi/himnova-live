@@ -1,5 +1,4 @@
 import { BUILTIN_BIBLE_CODE } from "@shared/constants";
-import type { Locale } from "@shared/types/settings";
 import type { BibleVersionDTO, BundledBibleDTO } from "@shared/types/bible";
 
 export type BundledBible = {
@@ -10,14 +9,14 @@ export type BundledBible = {
    *  this repo; `resources/bibles/NOTICE.txt` says where each text comes from. */
   file: string;
   name: string;
-  language: Locale;
+  language: string;
   /** The attribution the text's licence asks to show, in its own words; `null` when none. */
   credit: string | null;
 };
 
 /**
- * The Bible versions inside the installer: public-domain or freely licensed classics in the interface's four
- * languages. A new profile gets those of its language at first launch, in this order (the first is the default);
+ * The Bible versions inside the installer: public-domain or freely licensed classics.
+ * A new profile gets those of its interface language at first launch, in this order (the first is the default);
  * any other is installed from Settings ▸ Bible with one click, no internet. Everything after the RV1909 is Zefania
  * XML: it carries each verse's own number, so a verse a text leaves out (the ASV's 16) is a gap, never a shift.
  */
@@ -51,6 +50,20 @@ export const BUNDLED_BIBLES: readonly BundledBible[] = [
     credit:
       "Bíblia Livre (BLIVRE), Copyright © Diego Santos, Mario Sérgio, e Marco Teles, fevereiro de 2018. " +
       "Licença Creative Commons Atribuição 4.0 Brasil.",
+  },
+  {
+    code: "adb1905",
+    file: "adb1905.xml",
+    name: "Ang Dating Biblia (1905)",
+    language: "tl",
+    credit: "Public domain. Philippine Bible Society. Digitized by Richard and Dolores Long via CrossWire and getBible.",
+  },
+  {
+    code: "cebb1917",
+    file: "cebb1917.xml",
+    name: "Ang Biblia (1917, Bugna)",
+    language: "ceb",
+    credit: "Public domain. Philippine Bible Society. Bugna digitization by Christian Wagner (Light in Asia).",
   },
 ];
 

@@ -14,6 +14,7 @@ import { SongSlideTile } from "./song-slide-tile";
 export function SongSlideGrid({
   columns = DECK_GRID_COLUMNS,
   fit: fitProp,
+  liveHint,
   liveIndex,
   onActivate,
   onSelect,
@@ -26,6 +27,9 @@ export function SongSlideGrid({
   columns?: number;
   /** The size its caller measures itself: the song editor's, settled while typing (`useSettledSongFit`). */
   fit?: SongFit | null;
+  /** «Click: sends this to the projector» for the LIVE panel's tiles —
+    *  undefined in PREVIEW, where a click only moves the cursor. */
+  liveHint?: string | undefined;
   liveIndex: number | null;
   onActivate?: (index: number) => void;
   onSelect: (index: number) => void;
@@ -54,6 +58,7 @@ export function SongSlideGrid({
           backgroundUrl={backgroundUrl}
           footer={footerAt(song, theme, { slideIndex: index, detour: null })}
           index={index}
+          titleHint={liveHint}
           live={liveIndex === index}
           onClick={() => onSelect(index)}
           onDoubleClick={onActivate ? () => onActivate(index) : undefined}

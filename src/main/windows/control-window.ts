@@ -7,6 +7,7 @@ import { trustWindow } from "../ipc/trusted-senders";
 import { broadcast, controlWindows, registerBroadcastTarget } from "../services/broadcast";
 import { syncStageWindow } from "./stage-window";
 import { crashLimit } from "./crash-limit";
+import { appIconPath } from "../paths";
 
 const PRELOAD = path.join(__dirname, "../preload/index.js");
 
@@ -20,7 +21,9 @@ export function createControlWindow(): BrowserWindow {
     height: Math.min(900, height),
     minWidth: 1000,
     minHeight: 700,
-    backgroundColor: "#162231",
+    backgroundColor: "#17191e",
+    icon: appIconPath,
+    title: "ALIVE Presenter",
     show: false,
     webPreferences: {
       preload: PRELOAD,
@@ -42,6 +45,16 @@ export function createControlWindow(): BrowserWindow {
   void loadPage(win, "index.html");
 
   win.once("ready-to-show", () => win.show());
+  win.webContents.on("before-input-event", (event, input) => {
+    if (input.type !== "keyDown" || input.alt || input.control || input.meta || input.shift) return;
+    if (input.key === "F11") {
+      event.preventDefault();
+      if (!input.isAutoRepeat) win.setFullScreen(!win.isFullScreen());
+    } else if (input.key === "Escape" && win.isFullScreen()) {
+      event.preventDefault();
+      win.setFullScreen(false);
+    }
+  });
   // A dead page left the operator without controls for the rest of the service, with only quitting left, which took
   // the projector with it (2026-11-15 audit, A30). Reloaded, the page starts from the copy of what is live it kept
   // with main (`window:liveCopy`), so the room sees and hears nothing of it. Past the cap it is the operator's call:

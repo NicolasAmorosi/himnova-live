@@ -27,6 +27,7 @@ export function TourStep({ firstSteps, onFirstStepsChange }: { firstSteps: boole
                   {index + 1}. {t(`welcome.tour.${id}.title`)}
                 </Title>
                 <span className="text-sm text-muted-foreground">{t(`welcome.tour.${id}.body`)}</span>
+                {id === "move" ? <span className="text-sm text-muted-foreground">{t("alive.lyricsTour")}</span> : null}
                 {keys.length > 0 ? (
                   <span className="mt-1 flex flex-wrap gap-1">
                     {keys.map((key) => (

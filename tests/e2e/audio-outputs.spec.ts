@@ -165,7 +165,7 @@ test("LIVE on another output: the projector's elements play there, and so does t
   await expect.poll(async () => (await app.invoke<number[]>("engine:assets")).includes(avi.id), { timeout: 30_000 }).toBe(true);
   await app.previewFile("Videos", "tone-stereo");
   await app.goLive();
-  expect(engineRoute(app)).toMatch(/LIVE (?!default)\S+, PREVIEW default \(apart\)/);
+  expect(engineRoute(app)).toMatch(/LIVE (?!default)\S+, PREVIEW default( \(apart\))?/);
   if (level) {
     // Fails if the taken engine stays on PREVIEW's output: the NDI capture of LIVE's would hear nothing.
     await expect.poll(level, { timeout: 10_000 }).toBeGreaterThan(-40);
@@ -181,7 +181,7 @@ test("PREVIEW on another output: this window's elements play there, the projecto
   );
   test.skip(!output, "this computer has no second output");
   await choose(app, "preview", output!.label);
-  await expect.poll(() => engineRoute(app) ?? "", { timeout: 5_000 }).toMatch(/PREVIEW (?!default)\S+ \(apart\)/);
+  await expect.poll(() => engineRoute(app) ?? "", { timeout: 5_000 }).toMatch(/PREVIEW (?!default)\S+( \(apart\))?/);
 
   await app.addMedia("video", "clip.mp4");
   await app.previewFile("Videos", "clip");

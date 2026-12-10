@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { MediaTrackRow } from "@renderer/components/shared/media-track-row";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { useTimerNow } from "@renderer/lib/hooks/use-timer-now";
-import { resetTimer, seekTimer, toggleTimer } from "@renderer/lib/actions/utility";
+import { resetTimer, seekTimer, toggleTimer, type TimerTransport } from "@renderer/lib/actions/utility";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { clockForScene, useUtilityStore } from "@renderer/stores/utility.store";
 import { countdownElapsedSeconds, formatTimerClock, hasReachedZero, isTimerRunning } from "@shared/timer";
@@ -16,9 +16,12 @@ type UtilityTrackRowProps = {
    *  two, which is the point: everything else about a time scene reads and
    *  behaves identically wherever the row is. */
   onDelete: () => void;
+  onGoLive?: () => void;
+  onTakeDown?: () => void;
   /** The LIVE panel's row: `onDelete` takes it off the projector. */
   offAir?: boolean;
   scene: UtilityScene;
+  transport?: TimerTransport;
 };
 
 /**
@@ -46,10 +49,14 @@ type UtilityTrackRowProps = {
  * - **The readout** belongs to all four, because every one of them is a number
  *   the operator has to be able to read without looking at the projector.
  */
-export function UtilityTrackRow({ offAir = false, onDelete, scene }: UtilityTrackRowProps) {
+export function UtilityTrackRow({
+  offAir = false, onDelete, onGoLive, onTakeDown, scene, transport = "scene",
+}: UtilityTrackRowProps) {
   const t = useT();
-  const base = useProjectionStore((s) => s.base);
-  const run = useUtilityStore((s) => s.run);
+  const base = useProjectionStore((s) => transport === "scene" ? s.base : null);
+  const overlay = useProjectionStore((s) =>
+    transport === "liveOverlay" && s.timerOverlay?.scene.id === scene.id ? s.timerOverlay : null);
+  const run = useUtilityStore((s) => transport === "liveOverlay" ? null : s.run);
 
   // Memoized, and load-bearing rather than an optimization: for a scene with
   // no clock of its own `clockForScene` builds a fresh object, and
@@ -63,7 +70,10 @@ export function UtilityTrackRow({ offAir = false, onDelete, scene }: UtilityTrac
   // DATE and nothing finer, so this is stable through every tick and still
   // re-resolves for an app that was left open overnight.
   const startOfDay = new Date().setHours(0, 0, 0, 0);
-  const clock = useMemo(() => clockForScene(base, run, scene, startOfDay), [base, run, scene, startOfDay]);
+  const clock = useMemo(
+    () => overlay?.clock ?? clockForScene(base, run, scene, startOfDay),
+    [base, overlay?.clock, run, scene, startOfDay],
+  );
 
   const now = useTimerNow(clock, scene.config.format);
   const running = isTimerRunning(clock);
@@ -71,7 +81,7 @@ export function UtilityTrackRow({ offAir = false, onDelete, scene }: UtilityTrac
   // START or RESUME: the bit `TimerClock` does not carry. A live scene
   // was started on its way to the projector (`ensureStarted`), even after the
   // armed slot has moved on to another scene.
-  const started = run?.sceneId === scene.id ? run.started : base?.kind === "utility" && base.sceneId === scene.id;
+  const started = overlay?.started ?? (run?.sceneId === scene.id ? run.started : base?.kind === "utility" && base.sceneId === scene.id);
   const hasTransport = scene.tool === "countdown" || scene.tool === "stopwatch";
   const hasBar = scene.tool === "countdown";
 
@@ -83,11 +93,13 @@ export function UtilityTrackRow({ offAir = false, onDelete, scene }: UtilityTrac
       label={scene.name}
       offAir={offAir}
       onDelete={onDelete}
-      onRestart={hasTransport ? () => resetTimer(scene) : undefined}
+      onGoLive={onGoLive}
+      onTakeDown={onTakeDown}
+      onRestart={hasTransport ? () => resetTimer(scene, transport) : undefined}
       onSeek={
-        hasBar ? (seconds) => seekTimer(scene, scene.config.durationMs - seconds * MS_PER_SECOND) : undefined
+        hasBar ? (seconds) => seekTimer(scene, scene.config.durationMs - seconds * MS_PER_SECOND, transport) : undefined
       }
-      onTogglePause={hasTransport ? () => toggleTimer(scene) : undefined}
+      onTogglePause={hasTransport ? () => toggleTimer(scene, transport) : undefined}
       pauseLabel={t("utilities.pause")}
       paused={!running}
       playLabel={started ? t("utilities.resume") : t("utilities.start")}

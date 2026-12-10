@@ -21,8 +21,8 @@ import { useSettingsStore } from "@renderer/stores/settings.store";
 import { useUiStore, type CloseGuardReasons } from "@renderer/stores/ui.store";
 import type { Locale } from "@shared/types/settings";
 import { canCheck, type UpdateStatus } from "@shared/types/updates";
-import { LATEST_WHATS_NEW } from "@shared/whats-new";
 import { commitPendingRemovals } from "@renderer/lib/actions/remove-asset";
+import { OperatorGuide } from "@renderer/components/pages/welcome/OperatorGuide";
 
 /** Main's update status, kept current. Subscribed before asking, and the
  *  answer never overwrites an event that arrived first. */
@@ -93,6 +93,7 @@ export function AboutSection() {
   const updateSettings = useSettingsStore((s) => s.update);
   /** «Restart and update» with something at risk: the close's own question. */
   const [risks, setRisks] = useState<CloseGuardReasons | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
   const offered = offeredVersion(status);
   const failed = () => toast.danger(t("settings.updatesErrors.unknown"));
   const installLabel =
@@ -130,6 +131,9 @@ export function AboutSection() {
       <FieldGroup title={t("settings.groups.about")}>
         <FieldRow description={t("settings.versionDesc")} label={t("settings.version")}>
           <Caption className="select-text">{__APP_VERSION__}</Caption>
+        </FieldRow>
+        <FieldRow label={t("alive.foundation")}>
+          <Caption className="select-text">Nicolas Amorosi</Caption>
         </FieldRow>
         <FieldRow
           description={
@@ -219,7 +223,7 @@ export function AboutSection() {
         </FieldRow>
         <FieldRow description={t("settings.licenseDesc")} label={t("settings.license")}>
           {/* The license's own identifier, like the version: not translated. */}
-          <Caption className="select-text">GPL-3.0</Caption>
+          <Caption className="select-text">GPL-3.0-or-later</Caption>
           <Button
             onClick={() =>
               void api.system.openSourceCode().catch((error: unknown) => console.warn("[about] could not open the repo", error))
@@ -238,18 +242,12 @@ export function AboutSection() {
 
       {/* Its own card, apart from the version and the licence (owner, 2026-11-09). */}
       <FieldGroup title={t("settings.groups.help")}>
-        <FieldRow description={t("settings.onlineGuideDesc")} label={t("settings.onlineGuide")}>
-          <Button
-            onClick={() =>
-              void api.system.openGuide().catch((error: unknown) => console.warn("[about] could not open the guide", error))
-            }
-            size="sm"
-            variant="outline"
-          >
-            {t("settings.onlineGuideOpen")}
+        <FieldRow description={t("alive.guideDescription")} label={t("alive.guide")}>
+          <Button onClick={() => setGuideOpen(true)} size="sm" variant="outline">
+            {t("alive.openGuide")}
           </Button>
         </FieldRow>
-        <FieldRow description={t("settings.whatsNewDesc", { version: LATEST_WHATS_NEW })} label={t("settings.whatsNew")}>
+        <FieldRow description={t("settings.whatsNewDesc", { version: __APP_VERSION__ })} label={t("settings.whatsNew")}>
           <Button onClick={() => useUiStore.getState().openWhatsNew()} size="sm" variant="outline">
             {t("settings.whatsNewOpen")}
           </Button>
@@ -273,6 +271,8 @@ export function AboutSection() {
           />
         </FieldRow>
       </FieldGroup>
+
+      {guideOpen ? <OperatorGuide onClose={() => setGuideOpen(false)} /> : null}
 
       <ConfirmModal
         confirmLabel={installLabel}

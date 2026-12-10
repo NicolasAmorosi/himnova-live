@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { Card, Icon, IconButton, ProgressBar, Title } from "@renderer/components/ui";
 import { cn } from "@renderer/lib/utils";
@@ -6,18 +6,28 @@ import { useSettingsStore } from "@renderer/stores/settings.store";
 import { FIRST_STEP_IDS } from "@shared/types/settings";
 
 /**
- * «Primeros pasos»: a small checklist in the work screen's corner whose items tick themselves as the
- * operator does each thing (`effects/first-steps.ts`) — the welcome's tour, learnt by doing it instead of
- * by reading it. It folds to its title, and ✕ puts it away (back from Settings ▸ About). Inside `#root`, so
- * a modal makes it inert like the rest of the work screen.
+ * «Primeros pasos»: a small checklist docked at the foot of the left column
+ * (under the schedule, in the normal flow) whose items tick themselves as the
+ * operator does each thing (`effects/first-steps.ts`) — the welcome's tour,
+ * learnt by doing it instead of by reading it. It used to float `fixed` over
+ * the LIVE column's slide grid — the exact spot the operator glances at for
+ * the next cue — for as many weeks as onboarding took. It folds to its title,
+ * folds itself once the first thing has gone live, and ✕ puts it away (back
+ * from Settings ▸ About). Inside `#root`, so a modal makes it inert like the
+ * rest of the work screen.
  */
 export function FirstStepsPanel() {
   const t = useT();
   const open = useSettingsStore((s) => s.settings["welcome.firstStepsOpen"]);
   const done = useSettingsStore((s) => s.settings["welcome.firstStepsDone"]);
   const update = useSettingsStore((s) => s.update);
-  // Folded, it shows the one step to do next: in its corner it sits over the LIVE column's slides.
+  // Folded, it shows the one step to do next. Once the first thing has gone
+  // live («live» ticked by the effect), it folds itself back — onboarding
+  // served its moment, and an expanded checklist is one more thing to read.
   const [folded, setFolded] = useState(true);
+  useEffect(() => {
+    if (done.includes("live")) setFolded(true);
+  }, [done]);
   if (!open) return null;
 
   const count = FIRST_STEP_IDS.filter((id) => done.includes(id)).length;
@@ -27,7 +37,7 @@ export function FirstStepsPanel() {
   return (
     <Card
       aria-label={t("firstSteps.title")}
-      className="fixed right-4 bottom-14 z-[var(--z-sticky)] flex w-80 flex-col"
+      className="flex w-full flex-col rounded-none border-x-0 border-b-0 shadow-none"
       role="complementary"
     >
       <div className="flex items-center gap-2 py-2 pr-1.5 pl-4">

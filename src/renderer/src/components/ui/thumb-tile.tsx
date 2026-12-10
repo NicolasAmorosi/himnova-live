@@ -19,7 +19,7 @@ const decodedSrcs = createBoundedSet(2_000);
 /** The corner number's box. A text-only tile reserves this same box at the
  *  start of its first line, so a long verse flows around the number instead
  *  of running underneath it. */
-const INDEX_BADGE = "rounded-sm px-1 text-[0.625rem] leading-4 font-semibold";
+const INDEX_BADGE = "rounded-sm px-1 text-[0.6875rem] leading-4 font-semibold";
 
 type ThumbTileProps = {
   className?: string;
@@ -35,6 +35,14 @@ type ThumbTileProps = {
   overlay?: ReactNode;
   /** Marks the tile that is on the projector right now. */
   live?: boolean;
+  /** How `live` is said: the full on-air ring in the LIVE grid ("ring",
+    *  the default), or a corner dot + word in PREVIEW ("dot") — there the
+    *  ring belongs to the selection cue, and colour alone must not be the
+    *  only thing saying "on air" (red ring vs teal ring read alike at a
+    *  glance in a dark booth). */
+  liveCue?: "dot" | "ring";
+  /** The word the dot cue carries ("LIVE"), localized by the caller. */
+  liveLabel?: string | undefined;
   /** "What goes in the media area isn't known yet" — a deck whose conversion
    *  status hasn't come back, or one still converting. Paints a skeleton over
    *  the media area instead of the `icon` fallback, so an empty tile reads as
@@ -76,6 +84,8 @@ export function ThumbTile({
   index,
   label,
   live = false,
+  liveCue = "ring",
+  liveLabel,
   loading = false,
   media,
   onClick,
@@ -130,7 +140,10 @@ export function ThumbTile({
         // On air wins over chosen: in the LIVE grid the chosen tile IS the one
         // on air, and teal there said «chosen» where the room is looking
         // (2026-11-05 review). Chosen AND on air is the thicker red ring.
-        live
+        // With the dot cue (PREVIEW) the ring stays selection's own and the
+        // live mark is the corner chip below, so the two states are told
+        // apart by shape and word, not by hue alone.
+        live && liveCue === "ring"
           ? cn("border-on-air ring-on-air", selected ? "ring-2" : "ring-1")
           : selected
             ? "border-accent ring-2 ring-accent"
@@ -174,7 +187,10 @@ export function ThumbTile({
             // `-mb-1` keeps it shorter than one line so only the first line
             // wraps around it. No bottom padding: `line-clamp` clips at the
             // padding box, so any padding there shows half of the sixth line.
-            <span className="line-clamp-5 w-full self-start px-1.5 pt-0.5 text-2xs leading-tight text-white/90">
+            // Verse text is content, not a counter: 13px floor (the app's own
+            // "body never under 13px on dark" rule), held at arm's length in
+            // a dark booth.
+            <span className="line-clamp-5 w-full self-start px-1.5 pt-0.5 text-[0.8125rem] leading-tight text-white/90">
               {index !== undefined ? (
                 <span aria-hidden="true" className={cn(INDEX_BADGE, "invisible float-left -mb-1 -ml-1 mr-1")}>
                   {index}
@@ -191,7 +207,13 @@ export function ThumbTile({
           </span>
         ) : null}
         {live ? (
-          <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-on-air shadow-surface" />
+          liveCue === "dot" && liveLabel ? (
+            <span aria-hidden="true" className="absolute top-0.5 right-0.5 rounded-sm bg-on-air px-1 text-[0.625rem] leading-4 font-semibold text-white shadow-surface">
+              {liveLabel}
+            </span>
+          ) : (
+            <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-on-air shadow-surface" />
+          )
         ) : null}
         {/* Over the media area, never in its place: positioning it means the
             tile's geometry is identical whether or not anything is loading,

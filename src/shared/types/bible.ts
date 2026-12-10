@@ -12,7 +12,7 @@ export type BundledBibleDTO = {
   code: string;
   /** The catalog's name: the installed row may have been renamed since, and Settings shows the row's. */
   name: string;
-  /** "es" | "en" | "it" | "pt". */
+  /** Language tag used for Settings and the version picker. */
   language: string;
   /** The installed version's id, `null` while it is not installed. */
   versionId: number | null;
@@ -20,9 +20,28 @@ export type BundledBibleDTO = {
   credit: string | null;
 };
 
-/** What `bible_versions.language` holds: a two-letter tag (`normalizeLanguage` reduces every format's to one). */
+export const BIBLE_CUSTOM_LANGUAGE_MAX_LENGTH = 48;
+const CUSTOM_LANGUAGE_PREFIX = "custom:";
+
+export function customBibleLanguageLabel(language: string): string | undefined {
+  return language.startsWith(CUSTOM_LANGUAGE_PREFIX)
+    ? language.slice(CUSTOM_LANGUAGE_PREFIX.length)
+    : undefined;
+}
+
+export function encodeCustomBibleLanguage(raw: string): string | null {
+  const label = raw.trim().normalize("NFC");
+  if (!label || label.length > BIBLE_CUSTOM_LANGUAGE_MAX_LENGTH || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(label)) return null;
+  return CUSTOM_LANGUAGE_PREFIX + label;
+}
+
+/** The existing language column stores legacy tags, Philippine tags, or a prefixed display label. */
 export function isBibleLanguage(value: unknown): value is string {
-  return typeof value === "string" && /^[a-z]{2}$/.test(value);
+  if (typeof value !== "string") return false;
+  const label = customBibleLanguageLabel(value);
+  return label === undefined
+    ? /^(?:[a-z]{2}|ceb)$/.test(value)
+    : encodeCustomBibleLanguage(label) === value;
 }
 
 /** Which saved programs cite a version, for the "delete anyway" confirmation.

@@ -1,6 +1,6 @@
 {
-  "name": "worship-app",
-  "version": "2.16.0",
+  "name": "alive-presenter",
+  "version": "1.0.1",
   "description": "Free and open-source church presentation software: slides, video, Bible and timers on a second screen.",
   "main": "./out/main/index.js",
   "author": "Nicolas Amorosi",
@@ -27,9 +27,9 @@
     "tutorials": "npm run build && playwright test -c playwright.tutorials.config.ts",
     "db:generate": "drizzle-kit generate",
     "fetch:binaries": "tsx scripts/fetch-binaries.ts",
-    "package:win": "npm run build && tsx scripts/fetch-binaries.ts --release win32-x64 && electron-builder --win",
+    "package:win": "npm run build && tsx scripts/fetch-binaries.ts --release win32-x64 && electron-builder --win --publish never",
     "package:mac": "npm run build && tsx scripts/fetch-binaries.ts --release darwin-arm64 && electron-builder --mac",
-    "package:linux": "npm run build && tsx scripts/fetch-binaries.ts --release linux-x64 && electron-builder --linux -c.productName=himnova-live",
+    "package:linux": "npm run build && tsx scripts/fetch-binaries.ts --release linux-x64 && electron-builder --linux -c.productName=alive-presenter",
     "package:dir": "npm run build && tsx scripts/fetch-binaries.ts && electron-builder --dir"
   },
   "dependencies": {
@@ -74,9 +74,10 @@
     "zustand": "^5.0.3"
   },
   "build": {
-    "appId": "com.worshipapp.app",
-    "productName": "Himnova Live",
-    "artifactName": "Himnova-Live-${os}-${arch}.${ext}",
+    "appId": "org.alivechurch.presenter",
+    "productName": "ALIVE Presenter",
+    "buildVersion": "1.0.1.1",
+    "artifactName": "ALIVE-Presenter-${version}-${os}-${arch}.${ext}",
     "asar": true,
     "asarUnpack": [
       "**/node_modules/better-sqlite3/**"
@@ -95,7 +96,11 @@
     "extraResources": [
       {
         "from": "drizzle",
-        "to": "migrations"
+        "to": "migrations",
+        "filter": [
+          "*.sql",
+          "meta/_journal.json"
+        ]
       },
       {
         "from": "resources/bibles",
@@ -118,6 +123,29 @@
           "qcms_bg.wasm",
           "LICENSE_*"
         ]
+      },
+      {
+        "from": "build/icon.png",
+        "to": "alive-icon.png"
+      },
+      {
+        "from": "LICENSE",
+        "to": "licenses/ALIVE-Presenter-GPL.txt"
+      },
+      {
+        "from": "resources/engine-NOTICE.txt",
+        "to": "licenses/engine-NOTICE.txt"
+      },
+      {
+        "from": "src/renderer/src/assets/fonts/slides",
+        "to": "licenses/fonts",
+        "filter": [
+          "OFL-*.txt"
+        ]
+      },
+      {
+        "from": "node_modules/@fontsource-variable/noto-sans/LICENSE",
+        "to": "licenses/fonts/OFL-NotoSans.txt"
       }
     ],
     "directories": {
@@ -127,6 +155,15 @@
       "appimage": "1.0.3"
     },
     "win": {
+      "files": [
+        "out/**",
+        "package.json",
+        "!node_modules/**/*.{d.ts,map}",
+        "!node_modules/node-addon-api/!(LICENSE.md){,/**}",
+        "!node_modules/better-sqlite3/{deps,src}/**",
+        "!node_modules/better-sqlite3/build/**/*.{filters,lastbuildstate,recipe,tlog,vcxproj}",
+        "!node_modules/better-sqlite3/prebuilds/!(win32-${arch}).node"
+      ],
       "target": [
         {
           "target": "nsis",
@@ -145,17 +182,19 @@
             "!.local"
           ]
         }
-      ]
+      ],
+      "icon": "build/icon.ico",
+      "executableName": "ALIVE Presenter"
     },
     "mac": {
       "target": "dmg",
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Himnova Live sends the projection to programs such as OBS over NDI on your local network.",
-        "NSAudioCaptureUsageDescription": "Himnova Live sends its own sound (videos, music, hymns) with the projection over NDI.",
-        "NSCameraUsageDescription": "Himnova Live shows on the projector a camera or capture device you add as a video source.",
-        "NSMicrophoneUsageDescription": "Himnova Live plays the sound of a camera or capture device you add as a video source.",
+        "NSLocalNetworkUsageDescription": "ALIVE Presenter sends the projection to programs such as OBS over NDI on your local network.",
+        "NSAudioCaptureUsageDescription": "ALIVE Presenter sends its own sound (videos, music, hymns) with the projection over NDI.",
+        "NSCameraUsageDescription": "ALIVE Presenter shows on the projector a camera or capture device you add as a video source.",
+        "NSMicrophoneUsageDescription": "ALIVE Presenter plays the sound of a camera or capture device you add as a video source.",
         "NSBonjourServices": [
           "_ndi._tcp"
         ]
@@ -211,7 +250,7 @@
       "synopsis": "Church presentation software",
       "desktop": {
         "entry": {
-          "Name": "Himnova Live"
+          "Name": "ALIVE Presenter"
         }
       },
       "extraResources": [
@@ -235,7 +274,11 @@
         "it_IT",
         "pt_BR"
       ],
-      "language": "1033"
+      "language": "1033",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "shortcutName": "ALIVE Presenter"
     },
     "deb": {
       "depends": [
@@ -251,6 +294,8 @@
         "libmpv2 | libmpv1",
         "libopengl0"
       ]
-    }
-  }
+    },
+    "publish": null
+  },
+  "productName": "ALIVE Presenter"
 }

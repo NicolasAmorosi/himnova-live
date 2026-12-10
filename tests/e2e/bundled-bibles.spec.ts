@@ -53,3 +53,38 @@ test("a version included with the app is installed in Ajustes, listed under its 
   const projector = await app.projector();
   await expect(projector.getByText("For God so loved the world", { exact: false })).toBeVisible();
 });
+
+for (const { name, language, query } of [
+  { name: "Ang Dating Biblia (1905)", language: "Filipino / Tagalog", query: "pagsinta ng Dios sa sanglibutan" },
+  { name: "Ang Biblia (1917, Bugna)", language: "Cebuano / Bisaya", query: "gihigugma sa Dios ang kalibutan" },
+]) {
+  test(`${name} installs offline and supports text search, chapter navigation and projection`, async ({ app }) => {
+    await app.control.context().setOffline(true);
+    const settings = await openBibleSettings(app);
+    const included = settings.getByRole("list", { name: "Versiones incluidas" }).getByRole("list", { name: language });
+    const version = included.getByRole("group", { name });
+    await expect(version).toContainText("Public domain");
+    await version.getByRole("button", { name: "Instalar" }).click();
+    await expect(toast(app, `Se instaló ${name}`)).toBeVisible();
+    await settings.getByRole("button", { name: "Volver" }).click();
+
+    await app.openResources("Biblia");
+    const tab = bibleTab(app);
+    await tab.getByRole("combobox", { name: "Versión" }).click();
+    await app.control.getByRole("option", { name }).click();
+    await tab.getByRole("group", { name: "Modo de búsqueda" }).getByRole("button", { name: "Texto", exact: true }).click();
+    const search = tab.getByRole("textbox", { name: "Buscar texto…" });
+    await search.fill(query);
+    await search.press("Enter");
+    await expect(tab.getByRole("listitem").filter({ hasText: "Juan 3:16" })).toContainText(query);
+    await tab.getByRole("group", { name: "Modo de búsqueda" }).getByRole("button", { name: "Referencia", exact: true }).click();
+    await app.openChapter("Juan 3");
+    await tab.getByRole("listitem").filter({ hasText: query }).click();
+    expect(app.hasProjector()).toBe(false);
+    await app.goLive();
+    const projector = await app.projector();
+    await expect(projector.getByText(query, { exact: false })).toBeVisible();
+    await app.control.keyboard.press("ArrowRight");
+    await expect(projector.getByText("Juan 3:17", { exact: false })).toBeVisible();
+  });
+}

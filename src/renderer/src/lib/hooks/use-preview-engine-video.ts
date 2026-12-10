@@ -17,7 +17,7 @@ import type { ProjectionOutput } from "@shared/types/projection";
  * Returns the url the engine could not open, if any, for the caller's own
  * notice: there is no element here to report it.
  */
-function usePreviewEngine(url: string | null, paused: boolean, picture: boolean): string | null {
+function usePreviewEngine(url: string | null, paused: boolean, picture: boolean, loop = false): string | null {
   const volume = usePreviewStore((s) => s.volume);
   const [failedUrl, setFailedUrl] = useState<string | null>(null);
 
@@ -32,8 +32,8 @@ function usePreviewEngine(url: string | null, paused: boolean, picture: boolean)
 
   // After the effect above, so a new url reaches main after the old one's `null`.
   useEffect(() => {
-    if (url) void api.preview.setVideo({ url, paused, startAtSeconds: usePreviewStore.getState().positionSeconds, volume, picture });
-  }, [url, paused, volume, picture]);
+    if (url) void api.preview.setVideo({ url, paused, startAtSeconds: usePreviewStore.getState().positionSeconds, volume, picture, loop });
+  }, [url, paused, volume, picture, loop]);
 
   useEffect(() => {
     if (!url) return;
@@ -62,7 +62,7 @@ function usePreviewEngine(url: string | null, paused: boolean, picture: boolean)
 export function usePreviewEngineVideo(output: ProjectionOutput | null): string | null {
   const video = output?.videoUnderlay;
   const url = video && engineAssetIdOfUrl(video.url) !== null ? video.url : null;
-  return usePreviewEngine(url, video?.paused ?? true, true);
+  return usePreviewEngine(url, video?.paused ?? true, true, video?.loop ?? false);
 }
 
 /** A sound in PREVIEW — an audio file, a deck's music — through the engine

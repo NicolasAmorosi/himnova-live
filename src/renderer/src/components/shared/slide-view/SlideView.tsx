@@ -1,6 +1,7 @@
 import type {
   Frame,
   GroupElement,
+  ImageRef,
   LineEnd,
   PictureElement,
   ShapeElement,
@@ -10,7 +11,7 @@ import type {
   TableElement,
 } from "@shared/types/slide-model";
 import { memo, useId, type CSSProperties, type ReactNode } from "react";
-import { cqw, effectFilter, ImageInBox, SlideTextContext, strokeProps, svgPaint, type PaintContext, type ResolvePart } from "./slide-paint";
+import { cqw, effectFilter, imagePlacement, ImageInBox, SlideTextContext, strokeProps, svgPaint, type PaintContext, type ResolvePart } from "./slide-paint";
 import { SlideChart } from "./slide-chart";
 import { SlideText } from "./slide-text";
 import { useFontsLoaded } from "./slide-metrics";
@@ -38,7 +39,11 @@ export const SlideView = memo(function SlideView({ model, resolve, text = NO_TEX
   const scope: Scope = { id, resolve, slideWidth: model.width, background: model.background, slide: { w: model.width, h: model.height } };
   // The background is painted like any fill — an SVG rect — so a picture
   // background gets its transparency and colour effects too.
-  const bg = svgPaint(model.background, `${id}-bg`, paintContext(scope, ROOT, 0, 0), scope.slide);
+  const background = model.background;
+  const photo = background?.kind === "image" && background.mode === "stretch" && !background.image.effects.length
+    ? background.image
+    : null;
+  const bg = photo ? null : svgPaint(background, `${id}-bg`, paintContext(scope, ROOT, 0, 0), scope.slide);
   return (
     <div
       style={{
@@ -50,10 +55,12 @@ export const SlideView = memo(function SlideView({ model, resolve, text = NO_TEX
         backgroundColor: "white",
       }}
     >
-      <svg viewBox={`0 0 ${model.width} ${model.height}`} preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0 }}>
-        <defs>{bg.defs}</defs>
-        <rect width={model.width} height={model.height} fill={bg.paint === "none" ? "white" : bg.paint} />
-      </svg>
+      {photo ? <SlidePhoto image={photo} resolve={resolve} /> : bg && (
+        <svg viewBox={`0 0 ${model.width} ${model.height}`} preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0 }}>
+          <defs>{bg.defs}</defs>
+          <rect width={model.width} height={model.height} fill={bg.paint === "none" ? "white" : bg.paint} />
+        </svg>
+      )}
       <SlideTextContext value={text}>
         {model.elements.map((el, i) => (
           <Element key={i} el={el} place={ROOT} scope={scope} path={`${i}`} />
@@ -342,6 +349,10 @@ function lineMarkers(el: ShapeElement, paint: string, id: string): { defs: React
 }
 
 function Picture({ el, place, scope, path }: { el: PictureElement; place: Place; scope: Scope; path: string }): ReactNode {
+  const filter = effectFilter(el.effects, scope.slideWidth);
+  if (!el.clip && !el.fill && !el.line && !el.effects.overlay && !el.effects.softEdge && !filter && !el.image.effects.length) {
+    return <div style={{ ...frameStyle(el.frame, place, scope), overflow: "hidden" }}><SlidePhoto image={el.image} resolve={scope.resolve} /></div>;
+  }
   const { x, y, w, h } = boxOf(el.frame, place);
   const clipId = `${scope.id}-${path}-c`;
   const ctx = paintContext(scope, place, x, y);
@@ -356,7 +367,7 @@ function Picture({ el, place, scope, path }: { el: PictureElement; place: Place;
         width="100%"
         height="100%"
         overflow="visible"
-        style={{ position: "absolute", inset: 0, filter: effectFilter(el.effects, scope.slideWidth) }}
+        style={{ position: "absolute", inset: 0, filter }}
       >
         <defs>
           {fill.defs}
@@ -386,6 +397,28 @@ function Picture({ el, place, scope, path }: { el: PictureElement; place: Place;
         ) : null}
       </svg>
     </div>
+  );
+}
+
+/** Rectangular photos can use Chromium's regular image paint path. Cropped or
+ * inset photos retain the same geometry as their SVG equivalents. */
+function SlidePhoto({ image, resolve }: { image: ImageRef; resolve: ResolvePart }): ReactNode {
+  const { x, y, width, height } = imagePlacement(image);
+  return (
+    <img
+      alt=""
+      draggable={false}
+      src={resolve(image.part)}
+      style={{
+        position: "absolute",
+        left: `${x * 100}%`,
+        top: `${y * 100}%`,
+        width: `${width * 100}%`,
+        height: `${height * 100}%`,
+        maxWidth: "none",
+        opacity: image.alpha,
+      }}
+    />
   );
 }
 

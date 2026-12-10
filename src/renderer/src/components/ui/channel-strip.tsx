@@ -157,6 +157,14 @@ type ChannelStripProps = {
    *  mute icon is only dimmed). */
   alarmWhenMuted?: boolean;
   className?: string;
+  /** The strip's name for its collapse button («Achicar la tira»). */
+  collapseLabel?: string;
+  /** Collapsed: a rail with the toggle, the level in dB and the mute — the
+    *  meter, fader and output menu fold away so a small booth screen gets
+    *  its width back, without ever hiding mute or level. */
+  collapsed?: boolean;
+  /** The strip's name for its expand button («Expandir la tira»). */
+  expandLabel?: string;
   /** Names the strip: «Sonido de EN VIVO». */
   label: string;
   /** Whether the strip is silent: what the mute button's pressed state and icon say. */
@@ -166,6 +174,9 @@ type ChannelStripProps = {
   /** Every step of the fader, with the level its gesture started from (`from`): a drag or a held key down to 0 is a
    *  mute, and what it comes back to is where the hand started, never the last step before 0. */
   onChange: (volume: number, from: number) => void;
+  /** Folds/unfolds the strip; absent, no toggle is offered (the welcome's
+    *  demo strip). */
+  onToggleCollapsed?: (() => void) | undefined;
   onToggleMute: () => void;
   /** The output control at the strip's foot. */
   output: ReactNode;
@@ -191,10 +202,14 @@ type ChannelStripProps = {
 export function ChannelStrip({
   alarmWhenMuted = false,
   className,
+  collapseLabel,
+  collapsed = false,
+  expandLabel,
   label,
   muted,
   muteLabel,
   onChange,
+  onToggleCollapsed,
   onToggleMute,
   output,
   subscribeLevels,
@@ -209,9 +224,44 @@ export function ChannelStrip({
     gestureFrom.current = value;
   };
 
+  const muteButton = (
+    <Tooltip content={muteLabel}>
+      <IconButton aria-label={muteLabel} aria-pressed={muted} onClick={onToggleMute} size="xs" variant="ghost">
+        <Icon
+          className={cn(muted && (alarmWhenMuted ? "text-danger-ink" : "text-subtle"))}
+          name={muted ? "volumeOff" : "volume"}
+        />
+      </IconButton>
+    </Tooltip>
+  );
+  // The level said in dB in the open (the fader's title alone left the meter's
+  // unitless scale numbers unexplained).
+  const readout = (
+    <span className="max-w-full truncate px-0.5 text-center text-2xs leading-tight tabular-nums text-muted-foreground">
+      {db}
+    </span>
+  );
+
   return (
-    <div aria-label={label} className={cn("relative w-12 shrink-0", className)} role="group">
+    <div aria-label={label} className={cn("relative shrink-0", collapsed ? "w-7" : "w-12", className)} role="group">
       <div className="absolute inset-0 flex flex-col items-center gap-1 pt-1">
+      {onToggleCollapsed && (collapsed ? expandLabel : collapseLabel) ? (
+        <IconButton
+          aria-label={(collapsed ? expandLabel : collapseLabel) as string}
+          onClick={onToggleCollapsed}
+          size="xs"
+          variant="ghost"
+        >
+          <Icon name={collapsed ? "chevronLeft" : "chevronRight"} />
+        </IconButton>
+      ) : null}
+      {collapsed ? (
+        <>
+          {readout}
+          {muteButton}
+        </>
+      ) : (
+        <>
       <div className="flex min-h-0 w-full flex-1 justify-center gap-0.5">
         <LevelMeter subscribe={subscribeLevels} />
         <input
@@ -232,15 +282,11 @@ export function ChannelStrip({
           value={position}
         />
       </div>
-      <Tooltip content={muteLabel}>
-        <IconButton aria-label={muteLabel} aria-pressed={muted} onClick={onToggleMute} size="xs" variant="ghost">
-          <Icon
-            className={cn(muted && (alarmWhenMuted ? "text-danger-ink" : "text-subtle"))}
-            name={muted ? "volumeOff" : "volume"}
-          />
-        </IconButton>
-      </Tooltip>
+      {readout}
+      {muteButton}
       {output}
+        </>
+      )}
       </div>
     </div>
   );

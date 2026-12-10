@@ -100,16 +100,24 @@ export function reconcileDisplayRoles(): void {
   }
 }
 
-/** Fullscreen on `display`, without taking the keyboard from the control
- *  window on Windows (see `createProjectionWindow`). */
-function place(current: Attached, display: Display): void {
-  const { win } = current;
-  win.setBounds(display.bounds);
-  if (process.platform === "win32") win.showInactive();
-  else win.show();
+export function projectorIsHidden(win: BrowserWindow): boolean {
+  return attached?.win === win && attached.hidden;
+}
+
+/** Move in normal window state first. A fullscreen HWND cannot be reliably
+ * moved to another monitor by setBounds, especially after a DPI change. */
+export function showProjectionFullscreen(win: BrowserWindow, display: Display): void {
+  if (process.platform !== "darwin" && win.isFullScreen()) win.setFullScreen(false);
+  win.setBounds(display.bounds, false);
   win.setSkipTaskbar(true);
   win.setFullScreen(true);
   win.setAlwaysOnTop(true, "screen-saver");
+  if (process.platform === "win32") win.showInactive();
+  else win.show();
+}
+
+function place(current: Attached, display: Display): void {
+  showProjectionFullscreen(current.win, display);
   current.displayId = display.id;
   current.hidden = false;
   // Another screen may be another projector, with a fit of its own.
@@ -182,7 +190,7 @@ function onDisplaysChanged(): void {
 /** A screen changed size (another resolution, rotated): the fullscreen windows on it are fitted again — Windows
  *  and Linux leave them at the old size, half off the picture or with a strip of desktop showing. */
 function onDisplayMetricsChanged(_event: unknown, display: Display, changed: string[]): void {
-  if (!changed.includes("bounds")) return;
+  if (!changed.includes("bounds") && !changed.includes("scaleFactor")) return;
   reconcileDisplayRoles();
   const current = attached;
   if (

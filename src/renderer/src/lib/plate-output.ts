@@ -39,8 +39,9 @@ export function plateOutputFor(plate: Plate): ProjectionPlate {
  * frame is already in the rasterized slide.
  */
 export function plateStage(live: ProjectionOutput, videoStillUrl: string | null): ProjectionOutput {
+  const { countdownOverlay: _countdownOverlay, ...picture } = live;
   const stage: ProjectionOutputKind =
-    live.kind === "video" ? (videoStillUrl ? { kind: "image", url: videoStillUrl } : { kind: "black" }) : live;
+    live.kind === "video" ? (videoStillUrl ? { kind: "image", url: videoStillUrl } : { kind: "black" }) : picture;
   return { ...stage, videoUnderlay: null, slideVideo: null, plates: live.plates, transition: INSTANT_TRANSITION };
 }
 

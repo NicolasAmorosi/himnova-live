@@ -76,7 +76,7 @@ function sceneContentKey(output: ProjectionOutput): string {
 
 /** What a push can change without changing the picture: a level, a pause, a resume point, the meters, the outputs, a
  *  plate (drawn above the layers on its own). */
-const NOT_PICTURE = new Set(["transition", "plates", "meters", "audioOut", "volume", "paused", "startAtSeconds"]);
+const NOT_PICTURE = new Set(["transition", "plates", "meters", "audioOut", "volume", "paused", "startAtSeconds", "textContrast"]);
 
 function pictureKey(output: ProjectionOutput): string {
   return JSON.stringify(output, (key: string, value: unknown) => (NOT_PICTURE.has(key) ? undefined : value));

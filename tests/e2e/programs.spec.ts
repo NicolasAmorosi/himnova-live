@@ -15,9 +15,15 @@ const manager = (app: WorshipApp) => app.control.getByRole("dialog", { name: "Pr
 const programRow = (app: WorshipApp, name: string) =>
   manager(app).getByRole("listitem").filter({ has: app.control.getByText(name, { exact: true }) });
 
-/** «Vaciar» is the trash icon at the foot of the schedule's tool strip (2026-11-05). */
+/** «Vaciar» is the trash icon at the foot of the schedule's tool strip (2026-11-05). It always
+ *  asks now (saved or not): confirm when the dialog is up. Tests that assert the dialog itself
+ *  click «Vaciar» directly instead of using this. */
 async function clearSchedule(app: WorshipApp) {
   await scheduleSection(app).getByRole("button", { name: "Vaciar", exact: true }).click();
+  const confirm = app.control.getByRole("button", { name: "Sí, vaciar" });
+  if (await confirm.waitFor({ state: "visible", timeout: 2000 }).then(() => true).catch(() => false)) {
+    await confirm.click();
+  }
 }
 
 async function addAll(app: WorshipApp, ...names: string[]) {
@@ -54,12 +60,13 @@ test("a row goes with «Quitar» or the Delete key, and «Vaciar» asks before t
   await app.openResources("Medios", "Audios");
   await expect(app.control.getByRole("tabpanel", { name: "Audios" }).getByRole("button", { name: "song" })).toBeVisible();
 
-  // Unsaved: «Vaciar» asks first, the same way «Nuevo programa» does.
-  await clearSchedule(app);
-  const warning = app.control.getByRole("dialog", { name: "Cambios sin guardar" });
-  await expect(warning).toContainText("Hay cambios sin guardar en el programa actual");
+  // «Vaciar» always asks first (saved or not), naming what it is about to empty.
+  await scheduleSection(app).getByRole("button", { name: "Vaciar", exact: true }).click();
+  const warning = app.control.getByRole("dialog", { name: "¿Vaciar el programa?" });
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText("quedará vacío");
   await expect(rows(app)).toHaveText([/clip/]);
-  await warning.getByRole("button", { name: "Descartar y vaciar" }).click();
+  await warning.getByRole("button", { name: "Sí, vaciar" }).click();
   await expect(app.control.getByText("Programa vacío")).toBeVisible();
 });
 

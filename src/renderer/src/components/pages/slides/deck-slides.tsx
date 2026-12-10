@@ -270,6 +270,8 @@ export function DeckSlides({ assetId, missingSince }: { assetId: number; missing
           <ThumbTile
             index={slide.index}
             live={liveIndex === slide.index}
+            liveCue="dot"
+            liveLabel={t("footer.live")}
             onClick={() => setPreviewSlide(slide.index)}
             // The cache dir can be evicted under us; surface it instead of
             // leaving a broken image.

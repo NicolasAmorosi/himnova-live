@@ -11,7 +11,7 @@ import {
 import { useBibleStore } from "@renderer/stores/bible.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { gotoSlide, gotoSongSlide } from "@renderer/lib/actions/playback";
-import { SongSlideGrid } from "@renderer/components/shared/song-slide-grid";
+import { SongNavigation } from "@renderer/components/shared/song-navigation";
 import { projectVerse } from "@renderer/lib/actions/bible";
 import { ModelSlide } from "@renderer/components/shared/slide-view/ModelSlide";
 import { DamagedSlideMark } from "@renderer/components/shared/damaged-slide";
@@ -20,7 +20,10 @@ import { DamagedSlideMark } from "@renderer/components/shared/damaged-slide";
  * Below the LIVE monitor: whatever the projector is actually showing, as the
  * same kind of grid the centre column uses for the preview — a deck's slides,
  * or a passage's verses. Clicking a tile jumps the projector there directly;
- * there is no second stage here, this content is already live.
+ * there is no second stage here, this content is already live. That is the
+ * one column where a click is public, so its tiles SAY so (`live.clickHint`)
+ * — a new operator must not learn it by sending a slide live by accident.
+ * (And «Back to previous» in the LIVE header undoes it in one press.)
  */
 export function LiveContentGrid() {
   const t = useT();
@@ -49,7 +52,7 @@ export function LiveContentGrid() {
             overlay={<DamagedSlideMark url={slide.modelUrl} />}
             src={slide.modelUrl ? null : slide.thumbUrl}
             tabIndex={tabIndex}
-            title={t("deck.slideAlt", { index: slide.index })}
+            title={`${t("deck.slideAlt", { index: slide.index })} — ${t("live.clickHint")}`}
           />
         )}
         // This grid IS the live monitor's second half: it follows the
@@ -81,6 +84,7 @@ export function LiveContentGrid() {
             selected={liveVerseIndex === index}
             tabIndex={tabIndex}
             text={verse.text}
+            title={t("live.clickHint")}
           />
         )}
         scrollToIndex={liveVerseIndex}
@@ -93,9 +97,10 @@ export function LiveContentGrid() {
   if (base?.kind === "song") {
     const live = base.detour ? null : base.slideIndex;
     return (
-      <SongSlideGrid
+      <SongNavigation
         liveIndex={live}
         onSelect={gotoSongSlide}
+        panel="live"
         scrollToIndex={base.slideIndex}
         selectedIndex={live}
         song={base.song}

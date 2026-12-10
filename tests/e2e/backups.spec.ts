@@ -80,7 +80,7 @@ test("a file that is not a Himnova copy is refused, and nothing restarts", async
   await expect(dialog.getByRole("radio").filter({ hasText: "Otro archivo" })).toHaveAttribute("aria-checked", "true");
   await dialog.getByRole("button", { name: "Restaurar y reiniciar" }).click();
 
-  await expect(toast(app, "No se pudo leer ese archivo: no es una copia de Himnova Live.")).toBeVisible();
+  await expect(toast(app, "No se pudo leer ese archivo: no es una copia de ALIVE Presenter.")).toBeVisible();
   await expect(dialog).toBeVisible();
   expect(fs.existsSync(path.join(app.profile, "backups", "restore-pending"))).toBe(false);
 });
@@ -97,7 +97,7 @@ test("another app's database is refused, and the next launch still opens the chu
   await dialog.getByRole("button", { name: "Elegir otra copia…" }).click();
   await dialog.getByRole("button", { name: "Restaurar y reiniciar" }).click();
 
-  await expect(toast(app, "Ese archivo no es una copia de Himnova Live.")).toBeVisible();
+  await expect(toast(app, "Ese archivo no es una copia de ALIVE Presenter.")).toBeVisible();
   expect(fs.existsSync(path.join(app.profile, "backups", "restore-pending"))).toBe(false);
   await app.quit();
   const again = await relaunch(app);

@@ -11,13 +11,30 @@ const es = {
     controlRecoveryFailed:
       "La ventana de control se cerró por un error y no se pudo recuperar. Lo que está al aire sigue igual: reiniciá la app cuando puedas.",
   },
+  layout: { liveFocus: "Foco en vivo", resizeColumns: "Redimensionar columnas" },
+  help: {
+    title: "Ayuda",
+    search: "Buscar atajos",
+    keys: {
+      stepPreview: "Mueve PREVIEW (no sale al proyector)",
+      stepLive: "Mueve lo que está en vivo",
+      space: "Pausa/reanuda el avance automático",
+      delete: "Quita lo seleccionado",
+      songJump: "Canción en vivo: 1–9 estrofa · C coro · P puente · F final · I intro · R precoro · T letra",
+    },
+  },
   header: {
     openDisplay: "Abrir pantalla",
     /** The name of a schedule never saved: not «New program», the button's command (2026-11-05). */
     untitled: "Sin título",
     closeDisplay: "Cerrar pantalla",
+    goLiveHint: "Elegí algo para mostrar primero",
+    nothingLiveHint: "Nada en el proyector todavía",
   },
   schedule: {
+    removeBackground: "Quitar el fondo asignado",
+    removeBackgroundNamed: "Quitar el fondo asignado: {name}",
+    setBackground: "Poner fondo",
     title: "Programa",
     empty: "Programa vacío",
     emptyHint: "Agregá elementos o arrastrá archivos",
@@ -38,6 +55,10 @@ const es = {
     cleared: "Se vació el programa",
     clear: "Vaciar",
     discardAndClear: "Descartar y vaciar",
+    clearTitle: "¿Vaciar el programa?",
+    clearWarning:
+      "«{name}» quedará vacío: el orden de servicio actual se vacía. El programa guardado sigue en «Programas guardados».",
+    clearConfirm: "Sí, vaciar",
     addAll: "Agregar medios",
     addAllHint: "Agregar PPT, video, imagen o audio al programa (podés elegir varios archivos de distinto tipo a la vez)",
     draftRestored: "Se recuperó el programa que estabas armando",
@@ -204,6 +225,7 @@ const es = {
     inDevelopment: "En desarrollo",
     utilities: "Utilidades",
     inputs: "Entradas",
+    soon: "pronto",
     inputsTitle: "Fuentes de video externas",
     inputsHint:
       "Va a permitir mandar EN VIVO una cámara o capturadora conectada al equipo, y más adelante fuentes de red como NDI.",
@@ -489,6 +511,76 @@ const es = {
       bottomRight: "Abajo a la derecha",
     },
   },
+  alive: {
+    guideTopics: {
+      schedule: {
+        title: "Programa y proyección",
+        intro: "Prepara el orden del culto y elige qué sale en pantalla.",
+        steps: "Agrega recursos al Programa y arrastra las filas para ordenarlas. Usa Guardar para conservar el programa." + "\n" +
+          "Selecciona una fila del Programa o la biblioteca para verla en PREVIEW. Elige la diapositiva o el versículo inicial y pulsa EN VIVO o Enter." + "\n" +
+          "Usa los controles de EN VIVO o las flechas izquierda y derecha para avanzar. NEGRO y LOGO cubren la proyección. Pulsa VIVO para recuperarla.",
+      },
+      songs: {
+        title: "Canciones y letra",
+        intro: "Importa canciones, busca una sección y elige un fondo para el culto.",
+        steps: "En Canciones, usa Importar y selecciona el archivo Songs.db de EasyWorship. Busca la canción importada y agrégala al Programa." + "\n" +
+          "Elige Miniaturas o Letra simple debajo del monitor. En Letra simple, haz clic una vez en PREVIEW para seleccionar una letra y dos veces para proyectarla. En EN VIVO, un clic cambia la proyección. Los botones de sección permiten saltar entre partes." + "\n" +
+          "Arrastra un video de Medios sobre una canción del Programa para asignarle un fondo temporal. Usa Quitar el fondo asignado para volver al tema de la canción. El video sigue al cambiar de diapositiva.",
+      },
+      media: {
+        title: "Imágenes, video y presentaciones",
+        intro: "Prepara un archivo o recorre una presentación.",
+        steps: "En Medios, importa o vincula archivos. Selecciona una imagen, video, PowerPoint o PDF para verlo en PREVIEW. Elige la diapositiva o página inicial antes de proyectar." + "\n" +
+          "Usa los controles del video para reproducir, pausar o buscar un punto. Repetir video se configura por separado en PREVIEW y EN VIVO. Si EN VIVO no repite, se aplica la acción de fin configurada.",
+      },
+      bible: {
+        title: "Biblia",
+        intro: "Instala una Biblia incluida o importa tu traducción.",
+        steps: "En Configuración → Biblia, instala las copias incluidas de Ang Dating Biblia (1905) y Ang Biblia en cebuano (1917), o importa un archivo. Elige el idioma o escribe una etiqueta personalizada." + "\n" +
+          "En la pestaña Biblia, elige la versión y busca o selecciona el libro, capítulo y versículo. Prepara el versículo o agrégalo al Programa y pulsa EN VIVO cuando esté listo.",
+      },
+      countdowns: {
+        title: "Cuentas regresivas",
+        intro: "Usa una cuenta con fondo propio o sobre el contenido que ya está al aire.",
+        steps: "Abre Funciones → Utilidades → Editar escenas. Configura duración, texto, tipografía y mensaje final. Arrastra el texto en el lienzo o usa Restablecer al centro. Guarda la escena para conservar la posición. Para una cuenta independiente, elige un fondo sólido, degradado o de imagen." + "\n" +
+          "Para superponerla, activa Transparente / Usar el fondo actual en Fondo. Envía primero el medio a EN VIVO. Selecciona la cuenta para prepararla en PREVIEW y pulsa EN VIVO para mostrarla." + "\n" +
+          "En la fila de la cuenta en EN VIVO puedes pausar, reanudar o reiniciar. Usa Ocultar y pulsa EN VIVO en esa fila para volver a mostrarla. NEGRO y LOGO también la cubren.",
+      },
+      settings: {
+        title: "Pantallas y copias de seguridad",
+        intro: "Asigna las pantallas y conserva una copia de recuperación.",
+        steps: "En Configuración → Pantallas, elige la salida de proyección. Si usas una pantalla de escenario, asígnala por separado. Comprueba la imagen en la pantalla real antes del culto." + "\n" +
+          "En Windows, usa el modo Extender. La proyección externa abre a pantalla completa y, en la pantalla del operador, se abre en una ventana. F11 alterna la pantalla completa en la ventana activa. Esc sale de la pantalla completa." + "\n" +
+          "Usa los controles del sol para ajustar el contraste en PREVIEW y EN VIVO por separado. Original mantiene los colores, Auto analiza el fondo e Invertir cambia el tratamiento claro u oscuro configurado." + "\n" +
+          "En Configuración, usa las copias de seguridad antes de un cambio importante. Para restaurar, elige la copia correcta y revisa la confirmación. Guarda por separado los archivos multimedia vinculados.",
+      },
+    },
+    closeGuide: "Cerrar guía",
+    countdownRelease: "Las cuentas regresivas transparentes usan la imagen actual. Arrastra el texto en el editor de escenas para guardar su posición.",
+    displayRelease: "Mejoras en la proyección de PowerPoint y en el uso de memoria. La proyección externa abre a pantalla completa en Windows. Pulsa F11 en la ventana del operador para alternar.",
+    contrastRelease: "Ajusta el contraste del texto en PREVIEW y EN VIVO con Original, Auto o Invertir.",
+    guideRelease: "La guía del operador está disponible sin conexión en Configuración → Acerca de.",
+    lyricView: "Vista de navegación de la canción",
+    thumbnails: "Miniaturas",
+    simpleLyrics: "Letra simple",
+    transparentCountdown: "Transparente / Usar el fondo actual",
+    transparentCountdownHint: "Muestra el texto de la cuenta regresiva sobre la imagen actual.",
+    resetTimerPosition: "Restablecer al centro",
+    previewContrast: "Contraste de texto en PREVIEW",
+    liveContrast: "Contraste de texto en LIVE",
+    textContrast: { original: "Original", auto: "Auto", invert: "Invertir" },
+    guide: "Guía de ALIVE Presenter",
+    guideDescription: "Consulta la guía del operador en la aplicación, también sin internet.",
+    openGuide: "Abrir guía",
+    foundation: "Basado en Himnova Live v2.16.0",
+    lyricsTour: "Usa Letra simple en la vista previa o en vivo para ver una lista compacta de versos, estribillos y otras secciones.",
+    lyricsNavigationRelease: "En Letra simple, haz doble clic en una fila de la vista previa para enviarla en vivo. Un clic en la vista previa selecciona la letra y un clic en vivo cambia la letra proyectada.",
+    safetyRelease: "Tapá desde cualquier lado: B y L funcionan también con un diálogo o editor abierto (excepto al escribir en un campo). ¿Mandaste algo equivocado en vivo? «Volver atrás», en el encabezado de EN VIVO, regresa a lo que estaba en el proyector.",
+    helpRelease: "El botón ? de la barra superior abre la ayuda con una lista buscable de atajos de teclado, cuando quieras.",
+    layoutRelease: "Arrastrá los bordes de las columnas para ajustar PREVIEW y EN VIVO a tu gusto (se recuerda), achicá la tira de sonido a solo silencio y nivel, y usá el foco en vivo para ocultar las pestañas de recursos durante el culto. «Vaciar» siempre pregunta primero.",
+    keyboardRelease: "Las listas funcionan con el teclado: Tab, flechas e Enter. Y un botón desactivado ahora dice por qué lo está.",
+    searchRelease: "Si una búsqueda en la Biblia o un guardado falla, ahora dice el motivo y ofrece «Reintentar» hasta que funcione.",
+  },
   songs: {
     import: "Importar",
     importHint: "Importar canciones a la biblioteca: OpenLyrics, SongSelect, ChordPro, OpenLP (songs.sqlite) o EasyWorship (Songs.db).",
@@ -695,6 +787,7 @@ const es = {
     searchMode: "Modo de búsqueda",
     modeReference: "Referencia",
     modeText: "Texto",
+    searchFailed: "La búsqueda falló",
     noResults: "Sin resultados",
     empty: "Buscá un versículo",
     emptyHint: "Seleccioná libro y capítulo",
@@ -767,6 +860,9 @@ const es = {
     cancel: "Cancelar",
   },
   media: {
+    loopVideo: "Repetir video",
+    loopOn: "Repetición activada",
+    loopOff: "Repetición desactivada",
     takeDown: "Ocultar",
     play: "Reproducir",
     pause: "Pausar",
@@ -790,6 +886,8 @@ const es = {
   audio: {
     liveStrip: "Sonido de EN VIVO",
     previewStrip: "Sonido de PREVIEW",
+    collapseStrip: "Achicar la tira de sonido",
+    expandStrip: "Expandir la tira de sonido",
     liveVolume: "Volumen general de EN VIVO",
     previewVolume: "Volumen de PREVIEW",
     liveOutput: "Salida de EN VIVO",
@@ -820,6 +918,9 @@ const es = {
   },
   live: {
     takeOffAir: "Sacar del aire",
+    backToPrevious: "Volver atrás",
+    clickHint: "Clic: manda esto al proyector",
+    keyboardHints: "Enter: enviar · ←/→: en vivo · ↑/↓: preview · B/L: tapar",
     title: "EN VIVO",
     disconnected: "Sin pantalla",
     screenLost: "Pantalla desconectada",
@@ -833,7 +934,7 @@ const es = {
   /** The top bar's live buttons, in their tooltips beside their keys. */
   footerHints: { goLive: "Mandar PREVIEW al proyector", logo: "Mostrar el logo", black: "Pantalla en negro", live: "Volver a mostrar el contenido" },
   /** A keycap's name where the locale has its own (Italian says «Invio»). */
-  keys: { enter: "Enter" },
+  keys: { enter: "Enter", space: "Espacio", delete: "Supr" },
   projector: {
     closedUnexpectedly: "Se cerró la ventana de proyección",
     recovered: "La ventana de proyección se cayó y se volvió a abrir sola",
@@ -1012,11 +1113,14 @@ const es = {
     groups: {
       logo: "Logo",
       liveContent: "Contenido en vivo",
+      output: "Salida",
+      content: "Contenido",
+      app: "Aplicación",
       projector: "Proyector",
       transition: "Transición",
       versions: "Agregar una versión",
       versionsInstalled: "Versiones instaladas",
-      versionsBundled: "Incluidas con Himnova Live",
+      versionsBundled: "Incluidas con ALIVE Presenter",
       slidesCache: "Caché de diapositivas",
       slidesText: "Texto",
       slidesTransitions: "Paso entre diapositivas",
@@ -1122,7 +1226,7 @@ const es = {
       deleteDone: "Se eliminó «{name}»",
       deleteFailed: "No se pudo eliminar la versión",
       deleteBodyBundled:
-        "Se borran sus libros y sus versículos de esta computadora. Podés volver a instalarla cuando quieras desde «Incluidas con Himnova Live».",
+        "Se borran sus libros y sus versículos de esta computadora. Podés volver a instalarla cuando quieras desde «Incluidas con ALIVE Presenter».",
       bundledDesc: "De dominio público o con licencia libre. Se instalan sin internet.",
       bundledLabel: "Versiones incluidas",
       install: "Instalar",
@@ -1131,6 +1235,9 @@ const es = {
       installDone: "Se instaló {name}",
       installFailed: "No se pudo instalar la versión",
       languageLabel: "Idioma de {name}",
+      customLanguageOption: "Idioma personalizado…",
+      customLanguageTitle: "Idioma personalizado de la Biblia",
+      customLanguageLabel: "Nombre del idioma",
       languageFailed: "No se pudo cambiar el idioma",
     },
     /** Settings ▸ Streaming ▸ «Salida NDI®» (`ndi-output-group.tsx`). */
@@ -1141,14 +1248,14 @@ const es = {
       enabledHelp:
         "El sonido de la app viaja con la imagen (se puede apagar abajo, si OBS lo toma de la consola). Hace falta el runtime gratuito de NDI instalado en esta computadora (ndi.video). El video pide una red rápida: conectá esta computadora y la que recibe por cable de red gigabit (1 Gbps); por Wi-Fi o con un cable de 100 Mbps, usá 720p. Una VPN (ZeroTier, Tailscale) en las dos computadoras puede llevarse la imagen por ella: apagala mientras uses NDI.",
       firewall: "La primera vez, el Firewall de Windows pregunta por «Himnova Live media engine»: tocá «Permitir acceso» («Permitir» en Windows 11) o los demás equipos no reciben la imagen.",
-      localNetwork: "La primera vez, macOS pregunta si Himnova Live puede usar la red local: tocá «Permitir» o los demás equipos no reciben la imagen.",
+      localNetwork: "La primera vez, macOS pregunta si ALIVE Presenter puede usar la red local: tocá «Permitir» o los demás equipos no reciben la imagen.",
       status: "Estado",
       states: {
         off: "Apagada",
         starting: "Arrancando…",
         sending:
           "{count, plural, =0 {Enviando · ninguna app la está recibiendo} one {Enviando · # app la recibe} other {Enviando · # apps la reciben}}",
-        runtimeMissing: "Falta instalar NDI, que es gratis. Instalalo y cerrá y volvé a abrir Himnova Live.",
+        runtimeMissing: "Falta instalar NDI, que es gratis. Instalalo y cerrá y volvé a abrir ALIVE Presenter.",
       },
       errors: {
         "ndi-send": "NDI no pudo crear la fuente.",
@@ -1166,7 +1273,7 @@ const es = {
       audio: "Sonido",
       audioDescWin: "El sonido de la app (videos, música, himnos), sin el resto de la computadora.",
       audioDescMac:
-        "El sonido de la app (videos, música, himnos). Pide macOS 14.2 o posterior, y la primera vez macOS pregunta si Himnova Live puede grabar el audio del sistema: tocá «Permitir».",
+        "El sonido de la app (videos, música, himnos). Pide macOS 14.2 o posterior, y la primera vez macOS pregunta si ALIVE Presenter puede grabar el audio del sistema: tocá «Permitir».",
       audioDescLinux: "Lo que suena por la salida de EN VIVO, también otras apps que usen esa salida: cerralos.",
       audioDelay: "Sincronía del sonido",
       audioDelayDesc: "Si en la app que recibe el sonido llega antes que la imagen, subilo; si llega después, bajalo.",
@@ -1183,9 +1290,6 @@ const es = {
     version: "Versión",
     aboutTagline: "Proyección para iglesias",
     versionDesc: "La que hay que mencionar al reportar un problema.",
-    onlineGuide: "Guía en línea",
-    onlineGuideDesc: "Cada función explicada paso a paso, en el sitio de Himnova Live. Necesita internet.",
-    onlineGuideOpen: "Abrir en el navegador",
     whatsNew: "Novedades",
     whatsNewDesc: "Lo nuevo de la {version}, la pantalla que aparece una vez después de actualizar.",
     whatsNewOpen: "Ver novedades",
@@ -1230,8 +1334,8 @@ const es = {
     backupsFolderOpen: "Abrir la carpeta",
     backupsFolderError: "No se pudo abrir la carpeta",
     license: "Licencia",
-    licenseDesc: "Software libre: se puede usar, estudiar, cambiar y compartir.",
-    sourceCode: "Código fuente",
+    licenseDesc: "Basado en Himnova Live de Nicolas Amorosi. Licencia GPL versión 3 o posterior.",
+    sourceCode: "Código fuente original",
     trademarks: "Marcas registradas",
     logsError: "No se pudo abrir la carpeta de registros",
     updates: "Actualizaciones",
@@ -1250,23 +1354,23 @@ const es = {
     updatesAutoCheck: "Buscar al abrir la app",
     updatesAutoCheckDesc: "Una vez por inicio, en silencio. Nunca descarga nada sin que lo pidas.",
     updatesState: {
-      unsupported: "Esta versión se actualiza desde la página de Himnova Live.",
+      unsupported: "Instalá manualmente las actualizaciones de ALIVE Presenter.",
       idle: "Compara esta versión con la última publicada en GitHub.",
       checking: "Buscando…",
       upToDate: "Tenés la última versión (buscada a las {time}).",
-      available: "Himnova Live {version} está disponible.",
-      downloading: "Descargando Himnova Live {version}…",
+      available: "ALIVE Presenter {version} está disponible.",
+      downloading: "Descargando ALIVE Presenter {version}…",
       ready:
-        "Himnova Live {version} está lista. Al instalarla, la app se cierra y vuelve a abrirse; si la computadora pide permiso, aceptalo.",
-      readyOnQuit: "Himnova Live {version} se instala al cerrar la app. Si la computadora pide permiso, aceptalo.",
+        "ALIVE Presenter {version} está lista. Al instalarla, la app se cierra y vuelve a abrirse; si la computadora pide permiso, aceptalo.",
+      readyOnQuit: "ALIVE Presenter {version} se instala al cerrar la app. Si la computadora pide permiso, aceptalo.",
       readyDmg:
-        "Himnova Live {version} está lista. Al abrir el instalador, la app se cierra: arrastrá Himnova Live a Aplicaciones y elegí «Reemplazar».",
+        "ALIVE Presenter {version} está lista. Al abrir el instalador, la app se cierra: arrastrá ALIVE Presenter a Aplicaciones y elegí «Reemplazar».",
       readyDmgOnQuit:
-        "El instalador de Himnova Live {version} se abre al cerrar la app: arrastrá Himnova Live a Aplicaciones y elegí «Reemplazar».",
+        "El instalador de ALIVE Presenter {version} se abre al cerrar la app: arrastrá ALIVE Presenter a Aplicaciones y elegí «Reemplazar».",
     },
     updatesErrors: {
       offline: "No hay conexión a internet. Probá de nuevo cuando vuelva.",
-      notPublished: "La versión publicada todavía no se puede bajar desde la app. Está en la página de Himnova Live.",
+      notPublished: "La versión publicada todavía no se puede bajar desde la app. Está en la página de ALIVE Presenter.",
       checksum: "La descarga llegó dañada. Probá de nuevo.",
       install: "No se pudo abrir el instalador.",
       unknown: "Algo falló al actualizar. El detalle quedó en los registros.",
@@ -1323,7 +1427,7 @@ const es = {
     liveVideoMotionHelp: "El monitor EN VIVO muestra la miniatura del video en lugar de reproducir una segunda copia.",
     gpu: "Placa de video",
     gpuDesc: "La que usa la app para dibujar y decodificar video.",
-    gpuHelp: "En una notebook con dos placas, la dedicada se elige para Himnova Live en la configuración de gráficos de Windows. Todo el video sigue esa elección.",
+    gpuHelp: "En una notebook con dos placas, la dedicada se elige para ALIVE Presenter en la configuración de gráficos de Windows. Todo el video sigue esa elección.",
     gpuUnknown: "No se pudo leer",
     gpuInactive: "{name} (sin usar)",
     videoDecode: "Decodificación de video por hardware",
@@ -1397,7 +1501,7 @@ const es = {
       done: "Listo",
     },
     hello: {
-      title: "Te damos la bienvenida a Himnova Live",
+      title: "Te damos la bienvenida a ALIVE Presenter",
       subtitle: "Dejemos todo listo para tu primer culto. Son unos minutos y todo se puede cambiar después.",
       language: "Idioma",
       theme: "Apariencia",
@@ -1476,7 +1580,7 @@ const es = {
       no: "Por ahora no",
       noDesc: "Se activa cuando quieras",
       howTitle: "Para verlo en OBS",
-      how1: "En esta computadora: si «Estado» pide NDI, tocá «Descargar NDI», instalalo y cerrá y volvé a abrir Himnova Live.",
+      how1: "En esta computadora: si «Estado» pide NDI, tocá «Descargar NDI», instalalo y cerrá y volvé a abrir ALIVE Presenter.",
       how2: "En la computadora de OBS: instalá NDI y el complemento DistroAV.",
       how3: "En OBS: + en Fuentes ▸ NDI Source ▸ elegí «{name}».",
     },
@@ -1534,7 +1638,7 @@ const es = {
     steps: { stage: "Escenario", sound: "Sonido", preview: "PREVIEW", done: "Resumen" },
     stage: {
       title: "Una pantalla para el escenario",
-      subtitle: "Si tienen una pantalla que mira a la plataforma, Himnova Live le muestra al pastor cuánto tiempo le queda y a los músicos lo que viene. Lo manejás desde el panel Escenario, abajo a la izquierda.",
+      subtitle: "Si tienen una pantalla que mira a la plataforma, ALIVE Presenter le muestra al pastor cuánto tiempo le queda y a los músicos lo que viene. Lo manejás desde el panel Escenario, abajo a la izquierda.",
       countdown: { title: "Cuenta regresiva", body: "Le ponés los minutos y el pastor la ve bien grande. Se pone ámbar y después roja cuando se termina el tiempo." },
       message: { title: "Mensajes", body: "Escribís algo como «Último coro», o elegís una frase lista, y aparece en una banda abajo. La congregación no lo ve." },
       views: { title: "Pastor y Músicos", body: "Pastor: la cuenta grande, la hora y lo que se proyecta. Músicos: lo que está en vivo y lo que sigue, con los acordes de la canción." },

@@ -8,8 +8,8 @@ type TitleProps = HTMLAttributes<HTMLHeadingElement> & { as?: "h1" | "h2" | "h3"
 // condensed face reads smaller than its size, hence the step up from the text
 // scale (h2: 15px where a text label would be 14).
 const sizes: Record<NonNullable<TitleProps["as"]>, string> = {
-  h1: "font-stretch-extra-condensed text-2xl font-extrabold tracking-tight",
-  h2: "font-stretch-extra-condensed text-[0.9375rem] font-bold uppercase tracking-wider text-muted-foreground",
+  h1: "font-stretch-[var(--wa-heading-stretch)] text-2xl font-extrabold tracking-tight",
+  h2: "font-stretch-[var(--wa-heading-stretch)] text-[0.9375rem] font-bold uppercase tracking-wider text-muted-foreground",
   h3: "text-sm font-semibold",
 };
 

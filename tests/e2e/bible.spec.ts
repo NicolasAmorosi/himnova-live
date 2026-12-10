@@ -149,6 +149,39 @@ test("an imported version is renamed and deleted, and the Bible tab falls back t
   await expect(versions.getByRole("group", { name: /RV1909|Reina/ })).toHaveCount(1);
 });
 
+test("an imported Bible keeps its verses when given a Philippine or custom language label", async ({ app }) => {
+  const settings = await openBibleSettings(app);
+  await app.answerOpenDialog(writeZefania(app.profile, "Prueba"));
+  await settings.getByRole("button", { name: "Importar", exact: true }).click();
+  await expect(toast(app, "Se importó Prueba")).toBeVisible();
+  const language = settings.getByRole("combobox", { name: "Idioma de Prueba" });
+  for (const label of ["Filipino / Tagalog", "Cebuano / Bisaya"]) {
+    await language.click();
+    await app.control.getByRole("option", { name: label }).click();
+    await expect(settings.getByRole("list", { name: label }).getByRole("group", { name: "Prueba" })).toBeVisible();
+  }
+  await language.click();
+  await app.control.getByRole("option", { name: "Idioma personalizado…" }).click();
+  const custom = app.control.getByRole("dialog", { name: "Idioma personalizado de la Biblia" });
+  const name = custom.getByRole("textbox", { name: "Nombre del idioma" });
+  await expect(custom.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  await name.fill("Hiligaynon");
+  await name.press("Enter");
+  await expect(custom).toHaveCount(0);
+  await app.quit();
+
+  const again = await relaunch(app);
+  const reopened = await openBibleSettings(again);
+  await expect(reopened.getByRole("list", { name: "Hiligaynon" }).getByRole("group", { name: "Prueba" })).toBeVisible();
+  await reopened.getByRole("button", { name: "Volver" }).click();
+  await again.openResources("Biblia");
+  const tab = again.control.getByRole("tabpanel", { name: "Biblia" });
+  await tab.getByRole("combobox", { name: "Versión" }).click();
+  await again.control.getByRole("option", { name: "Prueba" }).click();
+  await again.openChapter("Juan 3");
+  await expect(tab.getByRole("listitem").filter({ hasText: "Texto de prueba dieciséis." })).toBeVisible();
+});
+
 for (const [file, contents] of [
   ["notas.xml", '<?xml version="1.0"?><notas><nota>hola</nota></notas>'],
   ["config.json", '{"hola": 1}'],

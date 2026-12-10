@@ -475,7 +475,7 @@ test("with the control page down and the projector up, closing asks first: «Can
   // Before, the close waited out the 4 s grace and took the projector, the stage and the sound without a word.
   await app.electron.evaluate(({ app }) => app.quit());
   await expect.poll(async () => (await boxes(app))[1]).toEqual({
-    message: "¿Cerrar Himnova Live?",
+    message: "¿Cerrar ALIVE Presenter?",
     buttons: ["Cerrar igualmente", "Cancelar"],
   });
   const gone = await Promise.race([app.exited.then(() => true), new Promise((resolve) => setTimeout(() => resolve(false), 6000))]);

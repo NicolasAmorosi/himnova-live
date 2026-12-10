@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { ChannelStrip, Menu, Tooltip } from "@renderer/components/ui";
 import { useMuteToggle } from "@renderer/components/ui/use-mute-toggle";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
@@ -48,6 +48,28 @@ export function AudioStrip({ bus }: { bus: AudioBus }) {
   const picker = useAudioOutputPicker(bus, outputs);
   const shared = useAudioRouteStore((s) => !live && s.shared);
   const state = useAudioRouteStore((s) => s[bus].state);
+  // Folded to its mute + dB readout on a small booth screen; remembered per
+  // bus across launches, like the song grid's simple/thumbnails choice.
+  const [collapsed, setCollapsed] = useState(
+    () => {
+      try {
+        return localStorage.getItem(`alive.audioStrip.${bus}.collapsed`) === "1";
+      } catch {
+        return false;
+      }
+    },
+  );
+  const toggleCollapsed = useCallback(() => {
+    setCollapsed((current) => {
+      const next = !current;
+      try {
+        localStorage.setItem(`alive.audioStrip.${bus}.collapsed`, next ? "1" : "0");
+      } catch {
+        // Storage unavailable: the fold still applies for this session.
+      }
+      return next;
+    });
+  }, [bus]);
 
   const subscribeLevels = useCallback(
     (listener: (level: StereoLevel) => void) =>
@@ -72,7 +94,11 @@ export function AudioStrip({ bus }: { bus: AudioBus }) {
   return (
     <ChannelStrip
       alarmWhenMuted={live}
+      collapseLabel={t("audio.collapseStrip")}
+      collapsed={collapsed}
+      expandLabel={t("audio.expandStrip")}
       label={t(live ? "audio.liveStrip" : "audio.previewStrip")}
+      onToggleCollapsed={toggleCollapsed}
       muted={live ? liveMuted : previewVolume === 0}
       muteLabel={t(live ? "audio.liveMute" : "audio.previewMute")}
       onChange={live ? setMaster : setPreviewVolume}

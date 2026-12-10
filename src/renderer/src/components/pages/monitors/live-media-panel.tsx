@@ -4,7 +4,7 @@ import { MediaPanel } from "@renderer/components/ui";
 import { MediaTrackRow } from "@renderer/components/shared/media-track-row";
 import { UtilityTrackRow } from "@renderer/components/shared/utility-track-row";
 import { PlateTrackRow } from "@renderer/components/shared/plate-track-row";
-import { selectOutputMemo, selectSlideClipVolume, useProjectionStore } from "@renderer/stores/projection.store";
+import { selectOutputMemo, selectSlideClipVolume, selectVideoLoop, useProjectionStore } from "@renderer/stores/projection.store";
 import { useAudioStore } from "@renderer/stores/audio.store";
 import { useLiveHeading } from "@renderer/lib/hooks/use-live";
 import {
@@ -51,6 +51,8 @@ export function LiveMediaPanel() {
   const slideClipVolume = useProjectionStore(selectSlideClipVolume);
   const slideVideoPaused = useProjectionStore((s) => s.slideVideoPaused);
   const videoPaused = useProjectionStore((s) => s.videoPaused);
+  const loop = useProjectionStore(selectVideoLoop);
+  const toggleLoop = useProjectionStore((s) => s.toggleVideoLoop);
   const videoVolume = useProjectionStore((s) => s.videoVolume);
   // The whole record, not a per-target selector: the number of rows below is
   // dynamic (0..N audio tracks), so there is no fixed set of hooks to call
@@ -66,6 +68,7 @@ export function LiveMediaPanel() {
     s.liveDeck?.autoAdvance && s.autoplay !== "finished" ? s.autoplay !== "playing" : null,
   );
   const livePlates = useProjectionStore((s) => s.livePlates);
+  const timerOverlay = useProjectionStore((s) => s.timerOverlay);
   const heading = useLiveHeading();
 
   /** Only surface an error that still describes the url this row is about —
@@ -87,11 +90,13 @@ export function LiveMediaPanel() {
         key="video"
         kind="video"
         label={heading ?? ""}
+        looping={loop}
         offAir
         onDelete={clearBaseContent}
         onRestart={() => restartMedia({ kind: "video" })}
         onSeek={(seconds) => seekMedia({ kind: "video" }, seconds)}
         onTogglePause={toggleVideoPause}
+        onToggleLoop={toggleLoop}
         onVolumeChange={(volume) => setMediaVolume({ kind: "video" }, volume)}
         paused={videoPaused}
         volume={videoVolume}
@@ -154,6 +159,20 @@ export function LiveMediaPanel() {
   // not: a plate under BLACK is still up, and still has to be takeable down.
   for (const plate of livePlates) {
     rows.push(<PlateTrackRow key={`plate-${plate.id}`} offAir onDelete={() => hidePlate(plate.id)} plate={plate} />);
+  }
+  if (timerOverlay) {
+    const { scene, visible } = timerOverlay;
+    const show = (visible: boolean) => useProjectionStore.getState().setTimerOverlayVisibility(scene.id, visible);
+    rows.push(
+      <UtilityTrackRow
+        key="countdown-overlay"
+        offAir
+        onDelete={() => useProjectionStore.getState().setTimerOverlay(null)}
+        {...(visible ? { onTakeDown: () => show(false) } : { onGoLive: () => show(true) })}
+        scene={scene}
+        transport="liveOverlay"
+      />,
+    );
   }
 
   for (const track of audioTracks) {

@@ -59,6 +59,9 @@ export type Theme = (typeof THEMES)[number];
 export const LOCALES = ["es", "en", "it", "pt"] as const;
 export type Locale = (typeof LOCALES)[number];
 
+export const TEXT_CONTRAST_MODES = ["original", "auto", "invert"] as const;
+export type TextContrastMode = (typeof TEXT_CONTRAST_MODES)[number];
+
 /** What LOGO shows: the logo image, or the church's name over a background
  *  (owner, 2026-11-05: «Imagen | Nombre sobre fondo»). */
 export const LOGO_MODES = ["image", "name"] as const;
@@ -141,6 +144,10 @@ export type SettingsMap = {
   "stage.phrases": string[] | null;
   "ui.theme": Theme;
   "ui.locale": Locale;
+  /** Quick operator text treatment for native app overlays (never slides,
+   *  PDFs, embedded slide text or video pixels). */
+  "text.contrast": TextContrastMode;
+  "text.previewContrast": TextContrastMode;
   /** The last «Novedades» this profile was shown (`shared/whats-new.ts`), `null` for none yet. A new profile is
    *  stamped with the latest at its first launch (it gets the welcome instead); closing «Novedades» or the welcome
    *  stamps it too. */
@@ -336,6 +343,8 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   "stage.phrases": null,
   "ui.theme": "dark",
   "ui.locale": "es",
+  "text.contrast": "original",
+  "text.previewContrast": "original",
   "ui.whatsNewSeen": null,
   // Full. Anything sent live is meant to be heard, and a level the operator
   // never set is a level nobody can explain from the booth — halfway up just
@@ -381,7 +390,7 @@ export const DEFAULT_SETTINGS: SettingsMap = {
   "programs.openId": null,
   "programs.liveRow": null,
   "ndi.output.enabled": false,
-  "ndi.output.name": "Himnova Live",
+  "ndi.output.name": "ALIVE Presenter",
   "ndi.output.resolution": "1080p",
   "ndi.output.fps": 30,
   "ndi.output.audio": true,
@@ -507,6 +516,8 @@ export const SETTINGS_VALIDATORS: Record<keyof SettingsMap, (value: unknown) => 
   ),
   "ui.theme": isOneOf(THEMES),
   "ui.locale": isOneOf(LOCALES),
+  "text.contrast": isOneOf(TEXT_CONTRAST_MODES),
+  "text.previewContrast": isOneOf(TEXT_CONTRAST_MODES),
   "ui.whatsNewSeen": isNullOr(isWhatsNewKey),
   "media.volume": isNumberIn(0, 1),
   "audio.strips": isBoolean,

@@ -2,6 +2,7 @@ import {
   memo,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -34,7 +35,7 @@ import {
 } from "@renderer/lib/transition";
 import { loadSlideModel } from "@renderer/lib/slide-models";
 import { api } from "@renderer/lib/api";
-import { isEngineUrl, liveEngineFrameKey, previewEngineFrameKey } from "@shared/urls";
+import { isEngineUrl, liveEngineFrameKey, previewEngineFrameKey, previewSongFrameKey } from "@shared/urls";
 import { ModelSlide } from "./slide-view/ModelSlide";
 import { BibleScene } from "./bible-scene";
 import { LogoScene } from "./logo-scene";
@@ -42,6 +43,7 @@ import { TimerScene } from "./timer-scene";
 import { SongScene } from "./song-scene";
 import { PlateLayer } from "./plate-layer";
 import { StageImage } from "./stage-image";
+import { useAdaptiveContrast } from "./use-adaptive-contrast";
 import { FramePacer } from "@renderer/lib/frame-pacer";
 import { followProjector } from "@renderer/lib/follow-projector";
 import { releaseMedia } from "@renderer/lib/release-media";
@@ -397,6 +399,7 @@ function LiveVideo({
   return (
     <video
       autoPlay={shouldPlay}
+      data-contrast-video=""
       // Its sound is measured off a copy (`lib/level-tap.ts`), and a cross-origin element cannot be captured. On
       // every media element of every view, so none depends on how Chromium shares a url's data across them.
       crossOrigin="anonymous"
@@ -468,6 +471,7 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
     };
     let raf = 0;
     let off: () => void;
+    let releasePacingBuffers: (() => void) | undefined;
     if (!paced) {
       off = window.worship.onVideoFrame(frameKey, (frame) => present(frame, frame.displayWidth, frame.displayHeight));
     } else {
@@ -475,6 +479,9 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
       // put up at an animation frame. Three copies: two waiting at most, the oldest dropped past that.
       const free = [0, 1, 2].map(() => new OffscreenCanvas(1, 1));
       const queue: OffscreenCanvas[] = [];
+      releasePacingBuffers = () => {
+        for (const buffer of [...free, ...queue]) buffer.width = buffer.height = 1;
+      };
       const pacer = new FramePacer();
       off = window.worship.onVideoFrame(frameKey, (frame) => {
         if (!raf) raf = requestAnimationFrame(loop);
@@ -506,6 +513,9 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
     return () => {
       off();
       cancelAnimationFrame(raf);
+      releasePacingBuffers?.();
+      // The layout cleanup already copied the outgoing frame if needed.
+      canvas.width = canvas.height = 0;
     };
     // Keyed by `frameKey` at the call site: one canvas, one stream of frames.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -522,7 +532,7 @@ function EngineVideo({ className, frameKey, onFirstFrame, onFreezeFrame, paced, 
   }, []);
 
   return (
-    <canvas className={className} data-frame-key={frameKey} height={0} ref={canvasRef} style={style} width={0} />
+    <canvas className={className} data-contrast-video="" data-frame-key={frameKey} height={0} ref={canvasRef} style={style} width={0} />
   );
 }
 
@@ -658,11 +668,13 @@ function SlideVideoLayer({
  */
 function SongVideoLayer({
   covered,
+  frameKey,
   onError,
   paced,
   songVideo,
 }: {
   covered: boolean;
+  frameKey: string;
   onError: (code: number | null) => void;
   paced: boolean;
   songVideo: SongVideo;
@@ -690,7 +702,7 @@ function SongVideoLayer({
       {isEngineUrl(songVideo.url) ? (
         <EngineVideo
           className="absolute inset-0 size-full"
-          frameKey={liveEngineFrameKey("songVideo", songVideo.epoch)}
+          frameKey={frameKey}
           paced={paced}
           style={fit}
         />
@@ -769,7 +781,7 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
           broken video, and the notice on this stage already says why it is
           still. */}
       {output.kind === "video" && !frozenFrame && posterUrl ? (
-        <StageImage className="size-full object-contain" src={posterUrl} />
+        <StageImage className="size-full object-contain" crossOrigin="anonymous" data-contrast-backdrop="" src={posterUrl} />
       ) : null}
 
       {output.kind === "logo" && !output.url ? <LogoScene onImageError={onImageError} output={output} /> : null}
@@ -777,6 +789,8 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
       {(output.kind === "logo" && output.url) || output.kind === "image" ? (
         <StageImage
           className="size-full object-contain"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           onError={() => {
             if (output.url) onImageError?.(output.url);
           }}
@@ -793,6 +807,8 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
       {output.kind === "slide" && !output.modelUrl ? (
         <StageImage
           className="size-full object-contain"
+          crossOrigin="anonymous"
+          data-contrast-backdrop=""
           decoding={mode === "live" ? "sync" : "async"}
           holdLastGood
           onError={() => onImageError?.(output.url)}
@@ -886,12 +902,17 @@ const SceneLayer = memo(function SceneLayer({
   return (
     <div
       className={cn("absolute inset-0 flex items-center justify-center", opaque && !bars && "bg-black")}
+      data-contrast-scene=""
       onAnimationEnd={(e) => {
         if (e.target === e.currentTarget && role === "leaving") onLeaveComplete?.(seq);
       }}
       style={transitionStyle(role, transition, 1, held, incomingCovers)}
     >
-      {bars && output.kind === "slide" && output.enter ? (
+      {bars && output.kind === "slide" && output.enter && output.modelUrl ? (
+        <ModelRandomBars durationMs={transition.durationMs} seed={output.enter.seq} vertical={transition.style === "random-bars-vertical"}>
+          {scene(onImageError)}
+        </ModelRandomBars>
+      ) : bars && output.kind === "slide" && output.enter ? (
         <RandomBars
           durationMs={transition.durationMs}
           seed={output.enter.seq}
@@ -905,6 +926,34 @@ const SceneLayer = memo(function SceneLayer({
     </div>
   );
 });
+
+/** Reveal one model through the bars. Duplicating its SVG, images and text 60
+ * times makes a heavy deck expensive to paint on the external display. */
+function ModelRandomBars({ children, durationMs, seed, vertical }: { children: ReactNode; durationMs: number; seed: number; vertical: boolean }) {
+  const clipId = useId();
+  const share = 1 / RANDOM_BAR_COUNT;
+  return (
+    <>
+      <svg aria-hidden="true" className="absolute size-0">
+        <defs>
+          <clipPath id={clipId} clipPathUnits="objectBoundingBox">
+            {randomBarDelays(seed, durationMs).map((delay, bar) => (
+              <rect
+                key={bar}
+                x={vertical ? bar * share : 0}
+                y={vertical ? 0 : bar * share}
+                width={vertical ? share : 1}
+                height={vertical ? 1 : share}
+                style={{ animation: `wa-reveal-slide-bar 1ms step-end ${delay}ms both` }}
+              />
+            ))}
+          </clipPath>
+        </defs>
+      </svg>
+      <div className="absolute inset-0 bg-black" style={{ clipPath: `url(#${clipId})` }}>{children}</div>
+    </>
+  );
+}
 
 /**
  * The slide entering by random bars: `RANDOM_BAR_COUNT` strips across the
@@ -1060,6 +1109,8 @@ type OutputViewProps = {
    *  the projector (`EngineVideo`), not as they land. Drawn on arrival, a 30 fps video alternated 17 and 50 ms there
    *  (2026-11-15 audit, A32). Always so in `mode === "live"`. */
   pacedVideo?: boolean | undefined;
+  /** Selects the engine frames for a Preview or theme editor song background. */
+  previewSongSurface?: import("@shared/types/projection").PreviewSongSurface;
   /** Urls the *projector* reported as failed. What makes the LIVE monitor's
    *  notice describe the projector rather than its own second, independently
    *  decoding copy of the same file — the monitor may well be able to play
@@ -1204,12 +1255,15 @@ export function OutputView({
   onMediaError,
   output,
   pacedVideo = false,
+  previewSongSurface,
   reportedErrorUrls,
   slideVideoRef,
   slideVideoStatus,
   videoRef,
   videoStill,
 }: OutputViewProps) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  useAdaptiveContrast(stageRef, output.textContrast, output.kind);
   const paced = mode === "live" || pacedVideo;
   // Warm the neighbouring slides so a change never waits on a decode. Plain
   // Image objects rather than hidden DOM nodes: no layout, no paint, and
@@ -1240,7 +1294,7 @@ export function OutputView({
     }
 
     for (const url of wanted) {
-      if (warmed.has(url)) continue;
+      if (warmed.has(url) || url === wanted[0]) continue;
       // A slide model is warmed by loading it (fonts and pictures included);
       // it is small, so there is nothing worth aborting.
       if (url.endsWith("/model")) {
@@ -1627,9 +1681,9 @@ export function OutputView({
       : liveEngineFrameKey("video", output.videoUnderlay.epoch)
     : "";
 
-  /** The song's video background plays here — not in PREVIEW, which never
-   *  starts a video on its own, nor where the still stands in, nor once it
-   *  failed: then each song layer paints its still instead. A song leaving
+  /** The song's video background plays on the projector and in its own
+   *  previews. Still-only surfaces and failed sources use the poster.
+   *  A song leaving
    *  for anything else keeps it, paused, under its fade until its layer goes:
    *  the push's output has none, and dropping it there turned the leaving song
    *  black with its still before it faded (2026-11-15 audit, A13). Borrowed,
@@ -1638,9 +1692,9 @@ export function OutputView({
   const borrowed = !output.songVideo;
   const songVideo = output.songVideo ?? layers[0]?.output.songVideo ?? null;
   const songVideoMounted =
-    songVideo !== null && videoMounted && mode !== "preview" && !hasFailed(songVideo.url);
+    songVideo !== null && videoMounted && (mode !== "preview" || previewSongSurface !== undefined) && !hasFailed(songVideo.url);
   const videoBehind = (layer: Layer) =>
-    songVideoMounted && layer.output.kind === "song" && (!borrowed || layer === layers[0]);
+    songVideoMounted && layer.output.kind === "song" && layer.output.songVideo?.epoch === songVideo.epoch;
 
   const incoming = layers[1];
   // A song over its video is see-through: what it replaces fades out instead
@@ -1656,12 +1710,16 @@ export function OutputView({
         "@container relative size-full overflow-hidden bg-black text-white",
         className,
       )}
+      ref={stageRef}
     >
       {/* First of all: under every scene layer. Keyed by its epoch, so a new
           song's video is a new element and the same song's slides are not. */}
       {songVideo && songVideoMounted ? (
         <SongVideoLayer
           covered={output.kind !== "song" || borrowed}
+          frameKey={previewSongSurface
+            ? previewSongFrameKey(previewSongSurface, songVideo.epoch)
+            : liveEngineFrameKey("songVideo", songVideo.epoch)}
           key={songVideo.epoch}
           onError={handleSongVideoError}
           paced={paced}
@@ -1749,7 +1807,16 @@ export function OutputView({
 
       {/* Above every scene layer and both videos, outside all of them — see
           `PlateLayer`. */}
-      <PlateLayer onImageError={handlePlateImageError} plates={output.plates} />
+      <PlateLayer onImageError={handlePlateImageError} plates={output.plates} textContrast={output.textContrast} />
+      {output.countdownOverlay ? (
+        <div className="pointer-events-none absolute inset-0 z-30" data-countdown-overlay="">
+          <TimerScene
+            key={output.countdownOverlay.sceneId}
+            output={{ ...output.countdownOverlay.timer, textContrast: output.textContrast }}
+            transparent
+          />
+        </div>
+      ) : null}
 
       {/* Last of all, above every layer and the video: the operator has to be
           able to read it whatever is (or isn't) painting underneath. */}

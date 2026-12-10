@@ -1,3 +1,5 @@
+import type { PreviewSongSurface } from "./types/projection";
+
 /**
  * URLs are capability tokens, never filesystem paths: `worship://asset/42`
  * resolves through the DB in the main process, so nothing here can
@@ -52,6 +54,10 @@ export function liveEngineFrameKey(target: "video" | "slideVideo" | "songVideo",
 /** The PREVIEW monitor's: by url, for the same reason — its epoch never moves. */
 export function previewEngineFrameKey(url: string): string {
   return `preview:${url}`;
+}
+
+export function previewSongFrameKey(surface: PreviewSongSurface, epoch: number): string {
+  return `preview-song:${surface}:${epoch}`;
 }
 
 /**

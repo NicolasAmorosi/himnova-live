@@ -5,6 +5,7 @@ import type {
   AudioTrackPush,
   MediaCommand,
   PreviewEngineVideo,
+  PreviewSongSurface,
   ProjectionMediaError,
   ProjectionOutput,
   StageOutput,
@@ -48,6 +49,8 @@ export const api = {
   },
   preview: {
     setVideo: (video: PreviewEngineVideo | null) => invoke("preview:setVideo", video),
+    setSongVideo: (surface: PreviewSongSurface, video: { url: string; epoch: number } | null) =>
+      invoke("preview:setSongVideo", { surface, video }),
     seekVideo: (seconds: number) => invoke("preview:seekVideo", { seconds }),
   },
   audioRoute: {
@@ -204,7 +207,6 @@ export const api = {
     probeEnd: (src: string) => invoke("system:probeEnd", { src }),
     openLogsFolder: () => invoke("system:openLogsFolder", undefined),
     openSourceCode: () => invoke("system:openSourceCode", undefined),
-    openGuide: () => invoke("system:openGuide", undefined),
   },
   ndi: {
     getStatus: () => invoke("ndi:getStatus", undefined),

@@ -72,6 +72,16 @@ const EXPECTED: Record<string, { verses: number; genesis: string; john: string }
     genesis: "No princípio criou Deus os céus e a terra.",
     john: "Porque Deus amou ao mundo de tal maneira, que deu o seu Filho unigênito; para que todo aquele que nele crê não pereça, mas tenha a vida eterna.",
   },
+  adb1905: {
+    verses: 31102,
+    genesis: "Nang pasimula ay nilikha ng Dios ang langit at ang lupa.",
+    john: "Sapagka't gayon na lamang ang pagsinta ng Dios sa sanglibutan, na ibinigay niya ang kaniyang bugtong na Anak, upang ang sinomang sa kaniya'y sumampalataya ay huwag mapahamak, kundi magkaroon ng buhay na walang hanggan.",
+  },
+  cebb1917: {
+    verses: 31102,
+    genesis: "Sa sinugdan gibuhat sa Dios ang mga langit ug ang yuta.",
+    john: "Kay gihigugma sa Dios ang kalibutan, sa pagkaagi nga gihatag niya ang iyang Anak nga ugtong, aron ang tanan nga motoo kaniya dili mawala, kondili may kinabuhi nga walay katapusan.",
+  },
 };
 
 describe("every bundled file, read by the app's own parser", () => {
@@ -120,5 +130,13 @@ describe("every bundled file, read by the app's own parser", () => {
     expect(names("diodati1885.xml")[45]).toBe("1 Corinti");
     expect(names("almeida1911.xml")[0]).toBe("Génesis");
     expect(names("biblialivre.xml")[0]).toBe("Gênesis");
+    expect(names("adb1905.xml")[42]).toBe("Juan");
+    expect(names("cebb1917.xml")[65]).toBe("Gipadayag");
+  });
+
+  test.each(["adb1905.xml", "cebb1917.xml"])("%s contains every numbered verse of its versification", (file) => {
+    const addresses = (bible: ParsedBible) =>
+      bible.books.map((book) => book.verses.map(({ chapter, verse }) => `${chapter}:${verse}`));
+    expect(addresses(parse(file))).toEqual(addresses(parse("kjv.xml")));
   });
 });

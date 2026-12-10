@@ -34,7 +34,7 @@ const h = vi.hoisted(() => {
 });
 
 vi.mock("electron", () => ({
-  app: { isPackaged: false, getAppPath: () => process.cwd(), getPath: () => process.cwd() },
+  app: { commandLine: { hasSwitch: () => true }, isPackaged: false, getAppPath: () => process.cwd(), getPath: () => process.cwd() },
   screen: {},
   BrowserWindow: class {},
   ipcMain: { handle: () => undefined, on: () => undefined },

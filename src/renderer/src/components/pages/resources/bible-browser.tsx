@@ -10,6 +10,7 @@ import {
   IconButton,
   Input,
   ListRow,
+  LoadingState,
   Menu,
   Select,
   Segmented,
@@ -33,6 +34,7 @@ import { previewVerse } from "@renderer/lib/actions/preview";
 import { goLive } from "@renderer/lib/actions/playback";
 import { setBibleVerseDrag } from "@renderer/lib/dnd";
 import { useDebouncedCallback } from "@renderer/lib/hooks/use-debounced-callback";
+import { useRovingList } from "@renderer/lib/hooks/use-roving-list";
 import { matchReference, type ReferenceMatch } from "@renderer/lib/bible-reference";
 import { toast } from "@renderer/lib/toast";
 import { bibleVersionOptions } from "@renderer/lib/utils";
@@ -82,6 +84,14 @@ export function BibleBrowser() {
   ).map(({ label, value }) => ({ label, value }));
   // Only the id of its own kind, never the whole PREVIEW target (2026-11-15 audit, R28; as Songs, agent7-03).
   const previewIndex = usePreviewStore((s) => (s.target?.kind === "verse" ? s.target.verseIndex : null));
+  // The chapter list is a keyboard list too: one tab stop, arrows walk the
+  // verses (previewing as they go), Enter sends the focused verse live.
+  const roving = useRovingList({
+    count: verses.length,
+    onActivate: () => void goLive(),
+    onSelect: previewVerse,
+    selectedIndex: previewIndex,
+  });
   // The interface's language first, under a heading per language (owner, 2026-11-09).
   const versionOptions = useMemo(() => bibleVersionOptions(versions, locale), [versions, locale]);
   const [pendingBook, setPendingBook] = useState("");
@@ -109,6 +119,10 @@ export function BibleBrowser() {
   const [showBookmarks, setShowBookmarks] = useState(false);
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<BibleSearchHit[]>([]);
+  // Why the last text search failed, when it did: a failure published as an
+  // empty result set read as «that verse is not in this version» mid-service,
+  // and the operator gave up on a verse that was actually there.
+  const [searchFailed, setSearchFailed] = useState<string | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const itemRefs = useRef<(HTMLLIElement | null)[]>([]);
 
@@ -167,16 +181,21 @@ export function BibleBrowser() {
   const runTextSearch = useDebouncedCallback((value: string) => {
     if (versionId === null || value.trim().length < MIN_TEXT_QUERY_LENGTH) {
       setSearchResults([]);
+      setSearchFailed(null);
       return;
     }
     const seq = (searchSeqRef.current += 1);
     void api.bible
       .search(versionId, value)
       .then((hits) => {
-        if (seq === searchSeqRef.current) setSearchResults(hits);
+        if (seq !== searchSeqRef.current) return;
+        setSearchResults(hits);
+        setSearchFailed(null);
       })
-      .catch(() => {
-        if (seq === searchSeqRef.current) setSearchResults([]);
+      .catch((error: unknown) => {
+        if (seq !== searchSeqRef.current) return;
+        setSearchResults([]);
+        setSearchFailed(error instanceof Error && error.message ? error.message : t("bible.searchFailed"));
       });
   }, TEXT_SEARCH_DEBOUNCE_MS);
 
@@ -189,6 +208,7 @@ export function BibleBrowser() {
   }, [versionId]);
 
   function handleTextSearch(value: string) {
+    setSearchFailed(null);
     // Cleared synchronously so the list can never show hits for a query the
     // input no longer holds while the debounce is pending.
     if (value.trim().length < MIN_TEXT_QUERY_LENGTH) {
@@ -202,12 +222,14 @@ export function BibleBrowser() {
     setSearchMode((mode) => (mode === "reference" ? "text" : "reference"));
     setQuery("");
     setSearchResults([]);
+    setSearchFailed(null);
   }
 
   function toggleBookmarks() {
     setShowBookmarks((shown) => !shown);
     setQuery("");
     setSearchResults([]);
+    setSearchFailed(null);
   }
 
   /** Opens in the version being browsed: a bookmark names the book by its
@@ -405,7 +427,22 @@ export function BibleBrowser() {
         {searching ? (
           searchMode === "text" ? (
             searchResults.length === 0 ? (
-              <EmptyState icon="search" title={t("bible.noResults")} />
+              searchFailed ? (
+                <LoadingState
+                  action={
+                    <Button onClick={() => runTextSearch(query)} size="sm" variant="outline">
+                      {t("common.retry")}
+                    </Button>
+                  }
+                  hint={searchFailed}
+                  icon="alert"
+                  surface="panel"
+                  title={t("bible.searchFailed")}
+                  tone="failed"
+                />
+              ) : (
+                <EmptyState icon="search" title={t("bible.noResults")} />
+              )
             ) : (
               <ul className="flex flex-col gap-0.5">
                 {searchResults.map((hit, index) => (
@@ -462,10 +499,16 @@ export function BibleBrowser() {
         ) : verses.length === 0 ? (
           <EmptyState description={t("bible.emptyHint")} icon="bible" title={t("bible.empty")} />
         ) : (
-          <ul className="flex flex-col gap-0.5">
+          /* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions --
+             The tab stop is the focused row (`useRovingList`); the arrows and
+             Enter bubble from it to this container by design, as in
+             `VirtualGrid`/`Tabs` — see
+             `.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md`. */
+          <ul aria-label={t("bible.title")} className="flex flex-col gap-0.5" onKeyDown={roving.onKeyDown}>
             {verses.map((verse, index) => (
               <ListRow
                 active={currentVerseIndex === index}
+                data-roving-index={index}
                 draggable
                 index={verse.verse}
                 key={verse.id}
@@ -479,6 +522,8 @@ export function BibleBrowser() {
                   if (payload) setBibleVerseDrag(e, payload);
                 }}
                 selected={previewIndex === index}
+                tabIndex={roving.tabIndexFor(index)}
+                twoLine
               >
                 {verse.text}
               </ListRow>

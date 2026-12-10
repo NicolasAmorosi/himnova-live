@@ -58,7 +58,10 @@ export function FunctionsTabs() {
 
   const tabs: TabItem<FunctionTab>[] = TAB_ORDER.map((value) => ({
     icon: ICON[value],
-    label: t(LABEL_KEY[value]),
+    // A placeholder tab says so on its face, not only inside its panel: under
+    // time pressure nobody clicks a tab expecting an announcement — they
+    // expect the camera it names.
+    label: value in TITLE_KEY ? `${t(LABEL_KEY[value])} · ${t("functions.soon")}` : t(LABEL_KEY[value]),
     value,
   }));
 
