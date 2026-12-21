@@ -348,7 +348,7 @@ Two automations sustain this (`.claude/settings.json` → `.claude/hooks/`):
 | `.claude/settings.json` | versioned: allowlist of verification/read-only commands, `deny` of `rm -rf`, and the cycle's two hooks |
 | `.claude/settings.local.json` | personal preferences, not versioned |
 | `.claude/hooks/` | the scripts the hooks run (testable by hand: `echo '{}' \| ./.claude/hooks/<script>.sh`) |
-| `.claude/skills/` | `/add-ipc`, `/audit-page`, `/commit`, `/learn` |
+| `.claude/skills/` | `/add-ipc`, `/audit-page`, `/commit`, `/learn`, `/verify` (the pre-commit checks) |
 | `.claude/knowledge/` | atomic findings + `INDEX.md` |
 
 Destructive or outward-facing commands (`git commit`, `git push`, `npm install`,
