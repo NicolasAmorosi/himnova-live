@@ -53,10 +53,7 @@ export default function globalSetup(): void {
   // The silent case: opens in Chromium and plays sound over a black picture.
   run(...picture("640x360", 6), ...tone(6), "-shortest", "-c:v", "mpeg4", "-c:a", "aac", out("sound-over-black.mp4"));
   // One picture held from 2 s to 8 s while the sound goes on, as a screen recording does.
-  run(
-    ...picture("640x360", 10), "-f", "lavfi", "-i", "aevalsrc='0.3*sin(2*PI*440*t)*(0.6+0.4*sin(2*PI*0.7*t))':s=48000:d=10",
-    "-vf", "select='not(between(t,2,8))'", "-c:v", "mpeg4", "-c:a", "aac", out("held-picture.mp4"),
-  );
+  run(...picture("640x360", 14), ...tone(14), "-vf", "select='not(between(t,2,8))'", "-c:v", "mpeg4", "-c:a", "aac", out("held-picture.mp4"));
   run(...tone(8), "-c:a", "libmp3lame", out("song.mp3"));
   // The first of two background songs in a row (`projection.audioEnd`).
   run(...tone(4), "-c:a", "libmp3lame", out("intro.mp3"));

@@ -15,7 +15,7 @@ import { engineAssetUrl } from "@shared/urls";
 import { ENGINE_STALL_MS } from "../../src/main/media/live-engine-state";
 
 type Status = { time: number; duration: number; paused: boolean; ended: boolean };
-const h = vi.hoisted(() => ({ file: "", said: null as ((status: Status) => void) | null, seeks: [] as number[], broadcast: vi.fn() }));
+const h = vi.hoisted(() => ({ file: "", said: null as ((status: Status) => void) | null, seeks: [] as number[], paused: [] as boolean[], broadcast: vi.fn() }));
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "engine-stands-still-"));
 h.file = path.join(dir, "background.avi");
 
@@ -23,7 +23,7 @@ vi.mock("../../src/main/media/media-engine", () => ({
   takeEngine: () => ({
     load: (_opts: unknown, _key: string, events: { status?: (status: Status) => void }) => (h.said = events.status ?? null),
     seek: (at: number) => h.seeks.push(at),
-    setPaused: () => undefined,
+    setPaused: (paused: boolean) => h.paused.push(paused),
     showOnly: () => undefined,
     quit: () => undefined,
   }),
@@ -45,8 +45,9 @@ const song = (epoch: number) =>
   ({ kind: "song", videoUnderlay: null, slideVideo: null, songVideo: { url, epoch }, plates: [], transition: INSTANT_TRANSITION }) as unknown as ProjectionOutput;
 
 /** The session plays up to `at` and stands there for as long as a stall takes to be believed. */
-function standsStillAt(at: number) {
-  const status = { time: at, duration: 10, paused: false, ended: false };
+function standsStillAt(at: number, paused = false) {
+  const status = { time: at, duration: 10, paused, ended: false };
+  expect(h.said).not.toBeNull();
   h.said?.({ ...status, time: at + 1 });
   h.said?.(status);
   vi.setSystemTime(Date.now() + ENGINE_STALL_MS);
@@ -59,7 +60,9 @@ let epoch = 0;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   fs.writeFileSync(h.file, "x");
+  h.said = null;
   h.seeks.length = 0;
+  h.paused.length = 0;
   h.broadcast.mockClear();
   projectionState.setWindow(projector);
   projectionState.send(song(++epoch));
@@ -83,11 +86,15 @@ test("one that stands still with its file there is left alone: a picture held fo
   expect(h.broadcast).not.toHaveBeenCalled();
 });
 
-test("a live video that holds one picture is not sought back", () => {
+test("a live video that holds one picture is not sought back, and one the engine left paused is resumed", () => {
   projectionState.send({ ...song(++epoch), kind: "video", songVideo: null, videoUnderlay: { url, epoch, paused: false, startAtSeconds: 0, volume: 1, loop: false } } as unknown as ProjectionOutput);
   syncLiveEngine();
   standsStillAt(4);
   // Fails if it is: a screen recording went 3 s back, its sound too, at every still stretch.
+  expect(h.seeks).toEqual([]);
+  expect(h.paused).toEqual([]);
+  standsStillAt(6, true);
+  expect(h.paused).toEqual([false]);
   expect(h.seeks).toEqual([]);
 });
 
