@@ -247,10 +247,12 @@ test("an engine that dies is reported and left to the operator", async ({ app })
   await expect.poll(() => moving(projector, "video:")).toBe(true);
 });
 
-/** The media engines main is running now: the spare, and one per session. */
+/** The media engines main is running now (macOS): the spare, and one per session. Not the one that looks at a file just
+ *  imported (`--inspect`), which may still be there when a test takes its baseline. */
 function engineCount(app: WorshipApp): number {
   try {
-    return execFileSync("pgrep", ["-P", String(app.mainPid), "-f", "media-engine"], { encoding: "utf8" }).trim().split("\n").length;
+    const engines = execFileSync("pgrep", ["-fl", "-P", String(app.mainPid), "media-engine"], { encoding: "utf8" });
+    return engines.trim().split("\n").filter((line) => !line.includes("--inspect")).length;
   } catch {
     return 0;
   }
