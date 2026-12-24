@@ -549,16 +549,23 @@ races the clock. A schedule's «Deshacer» («Quitar», «Vaciar») lives only w
 schedule: the next edit takes its toast down (`offerScheduleUndo`; owner, 2026-11-06), since its undo would land in
 another list. What must outlast a toast says so somewhere that stays: the LIVE header keeps «Sin pantalla» with
 «Abrir pantalla» while there is no projector. A message wraps anywhere (`overflow-wrap: anywhere`): a file name or a
-path has no space to break at, but in **three lines at most** (2026-12-23, the owner saw them grow: a long one made a box of up to nine),
-so a toast is 46, 66 or 86 px tall and four never leave the window. A name between quotes takes one line, cut with «…»,
-so it never pushes out what happened. The pointer on the text, or the keyboard's focus, shows it whole **until it goes**
-(cut again when the pointer left, the toasts above dropped from under it), and the DOM always has all of it. The box
-grows upwards, so «Deshacer» and the ✕ sit on the last line, the only one that stays put under the pointer. The pile is
-a third of the window wide, its column's width: 24 rem at most, 20 at least, which only counts in a zoomed-in window
-(there it reaches into PREVIEW's column). What only a toast says has to fit its three lines (~115 characters,
-`tests/main/i18n.test.ts`); a deck's reason may be cut, since its panel says it whole, so it **starts with what to
-do**, which has to fit after a long name (same test). An info toast carries the `info` icon, never «!», and its action
-sits on a line of the message, never on its own.
+path has no space to break at, but only once it is opened: a toast is **one line** (owner, 2026-12-24, over the three
+of the day before, whose buttons sat on the last one), cut with «…», with the ✕ in its corner. Under it goes what there
+is to press: the action (an outline `Button`) and «Leer todo», there **only when the line is cut**, which opens the whole
+text and turns into «Leer menos». So a toast is 46 px tall, or 82 with that row, and four never leave the window
+(opened, they can: a long one is 200 px or more).
+**Nothing opens by itself**, neither under the pointer nor on the keyboard's focus: the box grows upwards, and a text
+that opened on the way to a button took it, or the toasts above, from under the click. The DOM always has all of it.
+
+A message that quotes a name gives its line to what happened first: its first sentence keeps its place, the name takes
+what is left, 3.5 rem at least, and what follows takes the rest (`pieces` in `toast.tsx`). So «name of 80 letters» no se
+puede proyectar reads whole beside a name cut short, in the four languages and the smallest window; the texts seen most
+are held to about that by `tests/main/i18n.test.ts`. What to do about it is behind «Leer todo», and in the deck's own
+panel. The focus holds the count only when the keyboard brought it (`isPointerFocused`, never `:focus-visible`, which
+⌘-Tab turns on): a click leaves «Leer todo» focused, and the toast would never go. Pressing it gives the toast its whole
+time again (`restart`), or a text opened late went as soon as the pointer left. The pile is a third of the window wide,
+its column's width: 24 rem at most, 20 at least, which only counts in a zoomed-in window (there it reaches into
+PREVIEW's column). An info toast carries the `info` icon, never «!».
 
 ### Two-stage flow (strict)
 

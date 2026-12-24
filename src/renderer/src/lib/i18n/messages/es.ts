@@ -1605,6 +1605,8 @@ const es = {
     duplicate: "Duplicar",
     close: "Cerrar",
     dismiss: "Cerrar aviso",
+    readAll: "Leer todo",
+    readLess: "Leer menos",
     retry: "Reintentar",
     undo: "Deshacer",
     search: "Buscar…",

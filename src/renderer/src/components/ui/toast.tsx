@@ -1,13 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { cn, UNDO_SHORTCUT } from "@renderer/lib/utils";
 import { isTextEntry } from "@renderer/lib/hooks/use-global-shortcuts";
+import { isPointerFocused } from "@renderer/lib/focus-modality";
 import { toast } from "@renderer/lib/toast";
 import { useToastStore, type ToastItem, type ToastTone } from "@renderer/stores/toast.store";
 import { Button } from "./button";
 import { Icon } from "./icon";
 import { IconButton } from "./icon-button";
+import { watchLabelFit } from "./label-fit";
 
 const toneClassName: Record<ToastTone, string> = {
   info: "border-border-light bg-card text-foreground",
@@ -37,19 +39,46 @@ const toneIconClassName: Record<ToastTone, string> = {
 };
 
 /** The names a message quotes: «…» in Spanish and Italian, “…” in English and Portuguese. A name may quote something
- *  itself, and the mark after it stays with it: a full stop alone began the next line. */
+ *  itself, and the mark after it stays with it. */
 const QUOTED = /((?:«(?:[^«»]|«[^«»]*»)+»|“(?:[^“”]|“[^“”]*”)+”)[.,:;]?)/;
+
+/** A message on one line, in pieces: what comes before the name it quotes, the name, the end of its first sentence, and
+ *  the rest. The first sentence keeps its place; the name takes what is left of the line, 3.5 rem at least, and the rest
+ *  what is left after it. So a long name never pushes out what happened, and a short one is cut only when that sentence
+ *  needs its room. With no room for even that, its end goes first (every message measured, in the four languages). */
+function pieces(message: string): { text: string; className?: string }[] {
+  const [before = "", name = ""] = message.split(QUOTED);
+  if (!name) return [{ text: message }];
+  const after = before.length + name.length;
+  const stop = message.slice(after - 1).search(/[.:;] /);
+  const end = stop < 0 ? message.length : after + stop;
+  return [
+    { text: before },
+    { text: name, className: "max-w-max shrink-0 grow-[1000000] basis-14" },
+    { text: message.slice(after, end), className: "shrink-[1000000]" },
+    { text: message.slice(end), className: "flex-1" },
+  ].filter((piece) => piece.text);
+}
+
+/** To the hundredth: `scrollWidth` rounds, and missed a line cut by less than half a pixel. */
+function isCut(el: Element): boolean {
+  const whole = document.createRange();
+  whole.selectNodeContents(el);
+  return whole.getBoundingClientRect().width > el.getBoundingClientRect().width + 0.01;
+}
 
 function Toast({
   item,
   onDismiss,
   onPause,
   onResume,
+  onRestart,
 }: {
   item: ToastItem;
   onDismiss: () => void;
   onPause: () => void;
   onResume: () => void;
+  onRestart: () => void;
 }) {
   const t = useT();
   // The pointer and the focus each hold the count; it runs again only when
@@ -63,15 +92,21 @@ function Toast({
     if (is && !was) onPause();
     else if (!is && was) onResume();
   };
-  // Cut at three lines until it is read, whole from then on: cutting it again
-  // when the pointer left dropped the toasts above from under it.
   const [whole, setWhole] = useState(false);
+  const [cut, setCut] = useState(false);
+  const text = useRef<HTMLParagraphElement>(null);
+  // Whole, it says nothing about the line: `cut` stays as it was, and «Leer menos» with it.
+  useLayoutEffect(() => {
+    const p = text.current;
+    if (!p || whole) return;
+    return watchLabelFit(p, () => setCut([...p.children].some(isCut)));
+  }, [whole]);
   return (
     // The pointer or the focus on it holds the count (and its bar): reading it,
     // or reaching for «Deshacer», never races the clock.
     <div
       className={cn(
-        "relative flex items-start gap-2 overflow-hidden rounded-md border p-3 text-sm shadow-overlay",
+        "relative flex flex-wrap items-start gap-2 overflow-hidden rounded-md border p-3 text-sm shadow-overlay",
         toneClassName[item.tone],
         // A dismissed toast keeps its box while it fades, but stops taking
         // clicks: its action button is on its way out and pressing it would
@@ -82,8 +117,8 @@ function Toast({
         if (!e.currentTarget.contains(e.relatedTarget)) hold("focus", false);
       }}
       onFocus={(e) => {
-        hold("focus", true);
-        if (e.target.matches(":focus-visible")) setWhole(true);
+        // Not a click's: it leaves «Leer todo» focused, and the toast would never go.
+        if (!isPointerFocused(e.target)) hold("focus", true);
       }}
       onMouseEnter={() => hold("pointer", true)}
       onMouseLeave={() => hold("pointer", false)}
@@ -94,45 +129,54 @@ function Toast({
           messages carry a name or a count the operator needs to repeat over
           the phone. `anywhere`: a file name or a path has no space to break
           at, and it ran out of the box (owner, 2026-11-05).
-          Three lines at most (2026-12-23, the owner saw them grow: a long text
-          made a box of up to nine), a quoted name on one of them so it never pushes out what
-          happened. The pointer on the text or the keyboard's focus show it
-          whole; the full text is always in the DOM. */}
+          ONE line until «Leer todo» (owner, 2026-12-24), so every toast has one
+          of two heights; the full text is always in the DOM. */}
       <p
-        className={cn("min-w-0 flex-1 select-text [overflow-wrap:anywhere]", !whole && "line-clamp-3")}
-        // Not on entering: a toast born under a still pointer, usual after deleting in Resources, would open by itself.
-        onMouseMove={() => setWhole(true)}
+        className={cn("min-w-0 flex-1 select-text [overflow-wrap:anywhere]", !whole && "flex")}
+        ref={text}
       >
-        {item.message.split(QUOTED).map((part, i) =>
-          i % 2 === 0 ? (
-            part
-          ) : (
-            // Still a block of its own when whole: run into the text, the box
-            // could end up shorter than it was cut, away from the pointer.
-            <span className={cn("inline-block max-w-full align-bottom", !whole && "truncate")} key={i}>
-              {part}
-            </span>
-          ),
-        )}
+        {whole
+          ? item.message
+          : pieces(item.message).map((piece, i) => (
+              // Not `truncate`: it eats the space at a piece's edge, «Se guardó«Noche»».
+              <span className={cn("overflow-hidden text-ellipsis whitespace-pre", piece.className)} key={i}>
+                {piece.text}
+              </span>
+            ))}
       </p>
-      {/* On the message's line, before the ✕: «Deshacer» on a line of its own
-          made a two-line toast of a one-line message (2026-11-05 review).
-          Both on the LAST line: the box grows upwards when the text is read
-          whole, and only its bottom edge stays put under the pointer. */}
-      {item.action ? (
-        <Button
-          className="shrink-0 self-end"
-          onClick={() => {
-            item.action!.onClick();
-            onDismiss();
-          }}
-          title={item.action.undo && UNDO_SHORTCUT}
-          variant="link"
-        >
-          {item.action.label}
-        </Button>
+      {/* Under the text, and nothing opens but by a press: the box grows upwards, so a text that opened under the
+          pointer took the buttons, or the toasts above, away from a click on its way (2026-12-24). */}
+      {item.action || cut ? (
+        <div className="order-last flex min-h-7 basis-full items-center gap-4 pl-6">
+          {item.action ? (
+            <Button
+              onClick={() => {
+                item.action!.onClick();
+                onDismiss();
+              }}
+              size="xs"
+              title={item.action.undo && UNDO_SHORTCUT}
+              variant="outline"
+            >
+              {item.action.label}
+            </Button>
+          ) : null}
+          {cut ? (
+            <Button
+              aria-expanded={whole}
+              className="h-7"
+              onClick={() => {
+                setWhole(!whole);
+                onRestart();
+              }}
+              variant="link"
+            >
+              {t(whole ? "common.readLess" : "common.readAll")}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
-      <IconButton aria-label={t("common.dismiss")} className="-my-0.5 self-end" onClick={onDismiss} size="xs" variant="ghost">
+      <IconButton aria-label={t("common.dismiss")} className="-my-0.5" onClick={onDismiss} size="xs" variant="ghost">
         <Icon name="close" />
       </IconButton>
       {/* Every toast goes after its time (owner, 2026-11-05), and this says
@@ -140,6 +184,7 @@ function Toast({
           the toast's colour, held while the count is. */}
       <span
         aria-hidden
+        key={String(whole)}
         className={cn("wa-toast-countdown absolute inset-x-0 bottom-0 h-0.5 origin-left opacity-80", toneBarClassName[item.tone])}
         style={{ animationDuration: `${item.durationMs}ms`, animationPlayState: item.paused ? "paused" : "running" }}
       />
@@ -171,6 +216,7 @@ export function ToastHost() {
   const dismiss = useToastStore((s) => s.dismiss);
   const pause = useToastStore((s) => s.pause);
   const resume = useToastStore((s) => s.resume);
+  const restart = useToastStore((s) => s.restart);
 
   // ⌘Z / Ctrl+Z is the «Deshacer» on screen (owner, 2026-12-22); in a text field it still undoes the typing.
   useEffect(() => {
@@ -195,6 +241,7 @@ export function ToastHost() {
           onDismiss={() => dismiss(item.id)}
           onPause={() => pause(item.id)}
           onResume={() => resume(item.id)}
+          onRestart={() => restart(item.id)}
         />
       ))}
     </div>,

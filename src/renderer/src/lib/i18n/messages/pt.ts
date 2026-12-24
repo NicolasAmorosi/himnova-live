@@ -1586,6 +1586,8 @@ const pt: Messages = {
     duplicate: "Duplicar",
     close: "Fechar",
     dismiss: "Fechar aviso",
+    readAll: "Ler tudo",
+    readLess: "Ler menos",
     retry: "Tentar de novo",
     undo: "Desfazer",
     search: "Buscar…",

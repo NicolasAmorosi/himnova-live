@@ -73,7 +73,7 @@ const es = {
     sourceGone: "El archivo ya no está disponible: {path}",
     noSlides: "La presentación no produjo ninguna diapositiva.",
     deckUnreadable: "No se pudo leer la presentación recién preparada.",
-    // Why a deck won't open starts with what to do: its toast shows three lines, and the name takes the first.
+    // Why a deck won't open starts with what to do: its panel says it under «No se pudo abrir la presentación».
     rasterCrashed: "Tocá «Reintentar»: la preparación del PDF se interrumpió.",
     rasterHung: "Tocá «Reintentar»: el PDF tardó demasiado en prepararse.",
     pdfPassword: "Quitale la contraseña al PDF: protegido no se puede abrir.",

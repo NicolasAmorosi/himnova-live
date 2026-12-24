@@ -1583,6 +1583,8 @@ const en: Messages = {
     duplicate: "Duplicate",
     close: "Close",
     dismiss: "Dismiss",
+    readAll: "Read all",
+    readLess: "Read less",
     retry: "Retry",
     undo: "Undo",
     search: "Search…",

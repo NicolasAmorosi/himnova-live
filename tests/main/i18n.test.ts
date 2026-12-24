@@ -90,63 +90,17 @@ describe("dictionaries", () => {
   );
 });
 
-/** What only a toast says: it shows three lines of ~40 characters (2026-12-23), and what does not fit would be
- *  nowhere else on screen. A deck's reason may be cut, its panel says it whole, but never what to do (below). */
-const ONLY_IN_A_TOAST = {
-  renderer: [
-    "projector.screenLost",
-    "app.controlRecovered",
-    "library.relocatedMore",
-    "media.unreadableToast",
-    "songs.fileUntied",
-    "bible.parallelMismatch",
-    "audio.toastStripsOffKept",
-    "audio.toastStripsOn",
-    "audio.toastStripsOffKeptLive",
-    "audio.toastStripsOnLive",
-  ],
-  main: ["bible.unknownFormat", "songs.ewNotFound", "songs.ewOld", "songs.fileChanged", "songs.fileTooLong", "songs.fileUnwritable"],
-};
-const TOAST_DATA = { name: "clip", file: "gracia.xml", count: 12, version: "RV1909", chapter: "1 Samuel 24", level: "70" };
-
+// A toast is one line until «Leer todo» (owner, 2026-12-24). Of what the operator sees most with a file's name in it,
+// what happened has to fit beside the name cut to its shortest: about 28 characters (172 px in the smallest window,
+// where «ya no está en esta pestaña.» is 3 px over).
 test.each([
-  ["es", es, mainEs],
-  ["en", en, mainEn],
-  ["it", it, mainIt],
-  ["pt", pt, mainPt],
-] as const)("what only a toast says fits its three lines (%s)", (locale, renderer, main) => {
-  const said = [
-    ...ONLY_IN_A_TOAST.renderer.map((key) => [key, resolveKey(renderer!, key)] as const),
-    ...ONLY_IN_A_TOAST.main.map((key) => [key, resolveKey(main, key)] as const),
-  ];
-  // A key gone from the dictionary comes back as itself, and would always fit.
-  expect(said.filter(([key, text]) => text === key)).toEqual([]);
-  expect(said.map(([, text]) => interpolate(text, TOAST_DATA, locale)).filter((text) => text.length > 115)).toEqual([]);
-});
-
-const DECK_REASONS = [
-  "rasterCrashed",
-  "rasterHung",
-  "pdfPassword",
-  "deckPassword",
-  "deckOldFormat",
-  "deckAllHidden",
-  "notAPresentation",
-  "deckTooSlow",
-  "sourceNotResponding",
-  "pdfUnreadable",
-  "pdfNotRecorded",
-];
-
-// A long name takes the toast's first line: what to do, a reason's first clause, has the other two (64 characters in
-// the smallest window, measured in the four languages).
-test.each([
-  ["es", es, mainEs],
-  ["en", en, mainEn],
-  ["it", it, mainIt],
-  ["pt", pt, mainPt],
-] as const)("a deck that can't go live says what to do before its toast is cut (%s)", (_locale, renderer, main) => {
-  const [, afterName] = resolveKey(renderer!, "deck.liveFailed").replace("{reason}", "").split(/[»”]/);
-  const said = DECK_REASONS.map((key) => afterName + resolveKey(main, `slides.${key}`).split(/[:.](?= |$)/)[0]! + ".");
-  expect(said.filter((text) => text.length > 64)).toEqual([]);
+  ["es", es],
+  ["en", en],
+  ["it", it],
+  ["pt", pt],
+] as const)("a toast's one line says what happened to the file it names (%s)", (_locale, dictionary) => {
+  const said = ["deck.liveFailed", "library.removeUndo", "resources.folderRemoved"].map(
+    (key) => resolveKey(dictionary!, key).replace(/[«“].*?[»”]/, "").split(/(?<=\.) /)[0]!,
+  );
+  expect(said.filter((text) => text.length > 28)).toEqual([]);
 });
