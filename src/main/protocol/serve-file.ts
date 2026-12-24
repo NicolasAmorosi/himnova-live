@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { Readable } from "node:stream";
+import { broadcast } from "../services/broadcast";
 
 /* How `worship://` (`worship-protocol.ts`) answers with a local file, Range included. Nothing here imports
  * `electron`, so the contract is tested in `tests/main/serve-file.test.ts`. */
@@ -107,14 +108,35 @@ function isExpectedCancellation(error: unknown): boolean {
  *  bounded — `fs` never allocates past a range's `end` (see `serveFile`). */
 const READ_CHUNK_BYTES = 1024 * 1024;
 
-function streamFile(filePath: string, range?: { start: number; end: number }): ReadableStream {
+/** The files opened in this run. One that fails before its first read was never being read, and its element says so at
+ *  once (`projection:reportMediaError`). */
+const opened = new Set<string>();
+/** When each url's failed read was last said. Chromium asks again up to 60 times a second: one a second is enough. */
+const lastSaid = new Map<string, number>();
+
+/**
+ * A read of a file that was being read failed: a USB stick pulled out, a network folder down. Chromium says nothing for
+ * almost four minutes (it retries) while the picture stands still once its buffer runs out, so main says it now. Which
+ * file, never whether it is live: the control window knows (`effects/unreadable-file.ts`). Said again while it goes on
+ * failing, because the file may go live later; the control window takes that for one cut.
+ */
+function readFailed(url: string, filePath: string): void {
+  const now = Date.now();
+  if (!opened.has(filePath) || now - (lastSaid.get(url) ?? -Infinity) < 1000) return;
+  lastSaid.set(url, now);
+  broadcast("media-read-failed", { url });
+}
+
+function streamFile(url: string, filePath: string, range?: { start: number; end: number }): ReadableStream {
   const stream = range
     ? fs.createReadStream(filePath, { start: range.start, end: range.end, highWaterMark: READ_CHUNK_BYTES })
     : fs.createReadStream(filePath, { highWaterMark: READ_CHUNK_BYTES });
+  stream.once("open", () => opened.add(filePath));
 
-  // `Readable.toWeb` forwards the error to the web stream, which is what makes
-  // the element fire `onerror` — but it writes nothing anywhere, and the log is
-  // the only record left once the on-screen notice expires.
+  // `Readable.toWeb` forwards the error to the web stream, which makes the
+  // element fire `onerror` only once Chromium gives up retrying (`readFailed`),
+  // and it writes nothing anywhere: the log is the only record left once the
+  // on-screen notice expires.
   //
   // Everything EXCEPT a cancellation, which is not a failure: cancelling the
   // web stream destroys the Node stream with an `AbortError`, and Chromium
@@ -125,6 +147,7 @@ function streamFile(filePath: string, range?: { start: number; end: number }): R
   stream.on("error", (error) => {
     if (isExpectedCancellation(error)) return;
     console.error(`[worship] read failed: ${filePath}`, error);
+    readFailed(url, filePath);
   });
 
   return Readable.toWeb(stream) as ReadableStream;
@@ -156,6 +179,7 @@ export async function serveFile(
     if (!stat.isFile()) return new Response("Gone", { status: 410 });
     size = stat.size;
   } catch {
+    readFailed(request.url, filePath);
     return new Response("Gone", { status: 410 });
   }
 
@@ -181,7 +205,7 @@ export async function serveFile(
     const length = range.end - range.start + 1;
     headers.set("Content-Range", `bytes ${range.start}-${range.end}/${size}`);
     headers.set("Content-Length", String(length));
-    return new Response(wantsBody ? streamFile(filePath, range) : null, {
+    return new Response(wantsBody ? streamFile(request.url, filePath, range) : null, {
       status: 206,
       headers,
     });
@@ -192,7 +216,7 @@ export async function serveFile(
   // allocates a full `READ_CHUNK_BYTES` buffer per turn, which for a 40 KB
   // slide thumbnail is 1 MB of garbage per request.
   const whole = size > 0 ? { start: 0, end: size - 1 } : undefined;
-  return new Response(wantsBody ? streamFile(filePath, whole) : null, {
+  return new Response(wantsBody ? streamFile(request.url, filePath, whole) : null, {
     status: 200,
     headers,
   });

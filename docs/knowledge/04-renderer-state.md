@@ -224,6 +224,26 @@ current epoch (`base.epoch` for the video, `soundtrackEpoch` for the deck), an `
 a previous video or deck could clear the one playing now. Any new consumer of `mediaStatus`
 that looks at `ended` has to do the same comparison.
 
+### A live file that can no longer be read
+
+A USB stick pulled out with its video on air is said in a toast, once per cut (`effects/unreadable-file.ts`,
+2026-12-24). The projector, `mediaErrors` and «Al terminar» are left as they were: the sticky error is for a file that
+will not play, and a network folder that blinks comes back by itself. Main says what it saw and never whether it is
+live; the control window compares the url with what it has live (the video, the audio tracks, a deck's linked music, a
+song's video background).
+
+- **Chromium's files**: `media-read-failed` from `serveFile`, repeated once a second while the retries fail (almost four
+  minutes, then the element's own `media-error`). Failures less than a minute apart are one cut.
+- **The engine's**: libmpv takes the cut for the end of the file. In `media-status`, an `ended` two seconds or more
+  before the duration, or a position that went back (a loop starting over), is only a suspicion: a `HEAD` of the file
+  decides (a `stat` in main, 410 when it is gone), so a wrong duration, a jump or a trimmed video never says anything.
+  A file renamed or moved on air is gone too, yet macOS lets the engine play on from the one it has open: a jump back is
+  said only if a second later the position has not moved on.
+  It is judged **before** `setMediaStatus`, which runs «Al terminar» in the same call and takes the file off the air.
+
+Not covered: a song's video background on the engine (it reports no status), a deck's `.wma` music, and a disk that
+still answers a `stat` under an engine video.
+
 ## Cross-window synchronization
 
 The control is the single source of truth; the projection window has no state of its own (see

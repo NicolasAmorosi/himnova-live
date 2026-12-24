@@ -544,6 +544,9 @@ semantics** (206 + `Content-Range`, `Accept-Ranges: bytes`, 416, streaming with
 forwarding the headers, which left all video/audio **without seek** and broke playback with
 `PIPELINE_ERROR_DECODE (-12909)` from misaligned data — see
 [`.claude/knowledge/worship-protocol-range-and-video-lifecycle.md`](../../.claude/knowledge/worship-protocol-range-and-video-lifecycle.md).
+A file it had opened and can no longer read (the `stat` of a later range, or an error halfway through a stream; never a
+cancelled one) goes to the control window as `media-read-failed`: see «A live file that can no longer be read» in
+`04-renderer-state.md`.
 
 ### The copy of the deck on air
 

@@ -512,6 +512,10 @@ export type IpcEvents = {
   "stage-screen": { shown: boolean; byScreens: boolean; closed: boolean };
   "media-status": MediaStatus;
   "media-error": ProjectionMediaError;
+  /** Main could not go on reading a file it was serving (`protocol/serve-file.ts`), said again every second while
+   *  the retries go on failing, whatever window asked. The control window says it once, and only of what is live
+   *  (`effects/unreadable-file.ts`): Chromium's own `media-error` comes almost four minutes later. */
+  "media-read-failed": { url: string };
   /** The PREVIEW monitor's engine (`preview:setVideo`), ~4/s. */
   "preview-video-status": PreviewVideoStatus;
   "preview-video-error": { url: string };

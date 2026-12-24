@@ -729,6 +729,7 @@ const es = {
     loadErrorRow: "No se pudo reproducir",
     loadErrorToast: "No se pudo reproducir «{name}» en el proyector",
     loadErrorToastGeneric: "No se pudo reproducir un archivo en el proyector",
+    unreadableToast: "Se dejó de leer «{name}»: ¿se desconectó el disco?",
     engineFallbackToast: "El motor de medios falló: el video sigue con el reproductor de respaldo",
     volumeFor: "Volumen de {name}",
     scrubberLabel: "Posición de {name}",

@@ -336,3 +336,30 @@ test("«Achicar si no entra» turned off with a verse live keeps the verse at it
   const after = await measure();
   expect(after.fontPx).toBeCloseTo(expected(after), 0);
 });
+
+for (const gone of [true, false]) {
+  test(`a video the media engine reads to a cut ${gone ? "with its file gone is said" : "with its file there says nothing"}`, async ({ app }) => {
+    test.skip(process.platform === "win32", "cuts and renames a file the engine has open, never tried on Windows");
+    // The cut a pulled USB stick leaves, without one: the file loses its tail under the engine, which takes that for
+    // the end (2026-12-22 review, RB-08). Chromium's half needs a real read error: `tests/main/serve-file.test.ts`.
+    const file = copyIn(app, "long-xvid.avi");
+    const size = fs.statSync(file).size;
+    await addToSchedule(app, file, fixture("photo.png"));
+    await scheduleRows(app).first().click();
+    // Until the engine has the file: sent live before, it opens it already cut, and a file that plays whole is no cut.
+    await app.control.waitForTimeout(4000);
+    await app.goLive();
+    const position = app.liveColumn().getByRole("slider", { name: "Posición de long-xvid" });
+    await expect(position).toBeVisible();
+    fs.truncateSync(file, Math.round(size / 5));
+    if (gone) fs.renameSync(file, `${file}.gone`);
+    // ~6 s of its 30: off the air as at any end, which the notice changes in nothing.
+    await expect(position).toBeHidden();
+    const notice = app.control.getByRole("status").filter({ hasText: "Se dejó de leer «long-xvid»" });
+    if (gone) await expect(notice).toHaveCount(1);
+    else {
+      await app.control.waitForTimeout(1500);
+      await expect(notice).toHaveCount(0);
+    }
+  });
+}

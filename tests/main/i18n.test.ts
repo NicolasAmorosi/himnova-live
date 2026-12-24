@@ -97,6 +97,7 @@ const ONLY_IN_A_TOAST = {
     "projector.screenLost",
     "app.controlRecovered",
     "library.relocatedMore",
+    "media.unreadableToast",
     "songs.fileUntied",
     "bible.parallelMismatch",
     "audio.toastStripsOffKept",
