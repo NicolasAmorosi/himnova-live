@@ -250,6 +250,27 @@ test("a verse sent leaves PREVIEW, so ↓ and Enter do nothing; the LIVE transpo
   await expect(live.getByText("16/36", { exact: true })).toBeVisible();
 });
 
+test("another passage looked up while a verse is live: ← and →, the LIVE grid and its transport stay on the live chapter (owner, 2026-12-22)", async ({
+  app,
+}) => {
+  const projector = await verseLive(app);
+  const live = app.liveColumn();
+  await app.openChapter("Salmos 23");
+  await bibleTab(app).getByRole("listitem").filter({ hasText: "JEHOVA es mi pastor" }).click();
+  await expect(live.getByText("16/36", { exact: true })).toBeVisible();
+
+  await app.control.keyboard.press("ArrowRight");
+  await expect(projector.getByText(JUAN_3_17, { exact: false })).toBeVisible();
+  await expect(live.getByText("17/36", { exact: true })).toBeVisible();
+  await live.getByRole("list", { name: "Biblia" }).getByRole("button", { name: / 16$/ }).click();
+  await expect(projector.getByText(JUAN_3_16, { exact: false })).toBeVisible();
+  // The psalm looked up is still what waits in PREVIEW, and Enter sends it: from then on it is the one walked.
+  await expect(app.previewColumn().getByText("Salmos 23:1", { exact: true }).first()).toBeVisible();
+  await app.control.keyboard.press("Enter");
+  await expect(projector.getByText("JEHOVA es mi pastor", { exact: false })).toBeVisible();
+  await expect(live.getByText("1/6", { exact: true })).toBeVisible();
+});
+
 test("a verse put in the order of service is projected from the saved program", async ({ app }) => {
   const { control } = app;
   await app.openChapter("Juan 3");

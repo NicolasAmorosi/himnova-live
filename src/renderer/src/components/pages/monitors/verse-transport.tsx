@@ -10,18 +10,16 @@ import { clearBaseContent } from "@renderer/lib/actions/playback";
  * Transport for the verse currently being projected — the Bible counterpart
  * of `DeckTransport`, styled as the same kind of row so a verse in flight
  * reads as one more media player under the LIVE monitor instead of a
- * one-off. Previous/next only move the projector while the live verse
- * belongs to the chapter loaded in the Bible browser (`advanceVerse`) — a
- * program row's verse hands its chapter there as it goes live
- * (`handLiveItemToTab`) —; until then, or with the tab browsed elsewhere, both
- * arrows stay disabled instead of the whole row disappearing.
+ * one-off. Previous/next walk the live verse's own chapter (`advanceVerse`),
+ * wherever the Bible tab is browsing; with none — a program row's is still
+ * being read (`openLiveItemChapter`), or its version is gone — both arrows
+ * stay disabled instead of the whole row disappearing.
  */
 export function VerseTransport() {
   const t = useT();
   const base = useProjectionStore((s) => s.base);
   const heading = useLiveHeading();
-  const currentVerseIndex = useBibleStore((s) => s.currentVerseIndex);
-  const verses = useBibleStore((s) => s.verses);
+  const chapter = useBibleStore((s) => s.live);
 
   if (base?.kind !== "bible") return null;
 
@@ -34,7 +32,7 @@ export function VerseTransport() {
 
         <IconButton
           aria-label={t("bible.previous")}
-          disabled={currentVerseIndex === null || currentVerseIndex <= 0}
+          disabled={!chapter || chapter.index <= 0}
           onClick={() => advanceVerse(-1)}
           size="sm"
           variant="ghost"
@@ -44,7 +42,7 @@ export function VerseTransport() {
 
         <IconButton
           aria-label={t("bible.next")}
-          disabled={currentVerseIndex === null || currentVerseIndex >= verses.length - 1}
+          disabled={!chapter || chapter.index >= chapter.verses.length - 1}
           onClick={() => advanceVerse(1)}
           size="sm"
           variant="ghost"
@@ -52,9 +50,9 @@ export function VerseTransport() {
           <Icon name="next" />
         </IconButton>
 
-        {currentVerseIndex !== null && verses.length > 0 ? (
+        {chapter ? (
           <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-subtle">
-            {t("bible.counter", { current: currentVerseIndex + 1, total: verses.length })}
+            {t("bible.counter", { current: chapter.index + 1, total: chapter.verses.length })}
           </span>
         ) : null}
 

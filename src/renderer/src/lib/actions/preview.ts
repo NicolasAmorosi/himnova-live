@@ -196,6 +196,5 @@ export function followChain(ended: ProgramItemDTO | undefined, sent: ProgramItem
 export function clearPreview(): void {
   useProgramStore.getState().select(null);
   useLibraryStore.getState().select(null);
-  useBibleStore.getState().setCurrentVerseIndex(null);
   usePreviewStore.getState().clear();
 }

@@ -8,7 +8,7 @@ import { bibleVersionLabel, useBibleStore } from "@renderer/stores/bible.store";
 import { useAudioStore, nextAssetTrack, type LiveAudioTrack } from "@renderer/stores/audio.store";
 import { findScene, useUtilityStore } from "@renderer/stores/utility.store";
 import { notifyManualNavigation, restartDeck } from "@renderer/effects/deck-autoplay";
-import { handLiveItemToTab, projectVerse, recordLiveVerse, scheduleItemParallel } from "@renderer/lib/actions/bible";
+import { openLiveItemChapter, projectVerse, recordLiveVerse, scheduleItemParallel } from "@renderer/lib/actions/bible";
 import { previewReachedEnd, stopPreviewPlayback } from "@renderer/lib/actions/preview-playback";
 import {
   dropSentPreview,
@@ -300,7 +300,6 @@ function goLiveWithUtilityScene(sceneId: number, scheduleIndex: number | null): 
 
   useProgramStore.getState().setActive(scheduleIndex);
   useAudioStore.getState().setDeckTrack(null);
-  useBibleStore.getState().setCurrentVerseIndex(null);
 
   const store = useProjectionStore.getState();
   store.beginScene();
@@ -321,7 +320,6 @@ async function goLiveWithSong(songId: number, startSlideIndex: number, intent: n
   const prepared = await prepareSong(songId);
   if (!prepared || prepared.resolved.slides.length === 0 || !isCurrentLiveIntent(intent)) return false;
   useAudioStore.getState().setDeckTrack(null);
-  useBibleStore.getState().setCurrentVerseIndex(null);
   const store = useProjectionStore.getState();
   store.beginScene();
   store.setBase({
@@ -460,11 +458,8 @@ async function goLiveWithScheduleItem(
       if (!isCurrentLiveIntent(intent)) return "failed";
       settleRail();
       useAudioStore.getState().setDeckTrack(null);
-      // Not driven by projectVerse() — this reference doesn't necessarily
-      // belong to the chapter currently loaded in the Bible browser, so any
-      // stale live-verse cursor from earlier browsing must not linger until
-      // `handLiveItemToTab` (below) loads the row's own chapter there.
-      useBibleStore.getState().setCurrentVerseIndex(null);
+      // The last verse's chapter must not be walked until this row's own is read (`openLiveItemChapter`, below).
+      useBibleStore.getState().setLive(null);
       useProjectionStore.getState().beginScene();
       useProjectionStore.getState().setBase({
         kind: "bible",
@@ -482,7 +477,7 @@ async function goLiveWithScheduleItem(
       if (bibleBookId !== null && chapter !== null && verseFrom !== null) {
         useBibleStore.getState().recordRecent(bibleBookId, chapter, verseFrom, verseTo ?? verseFrom);
       }
-      void handLiveItemToTab(item);
+      void openLiveItemChapter(item);
       return "base";
     }
     case "utility": {
@@ -757,7 +752,6 @@ export function clearLive(): void {
   store.setBase(null);
   store.setLiveDeck(null);
   useProgramStore.getState().setActive(null);
-  useBibleStore.getState().setCurrentVerseIndex(null);
   useAudioStore.getState().clear();
 }
 
@@ -842,10 +836,6 @@ export function clearBaseContentUnder(cover: "logo" | "black"): void {
   if (wasLive) store.setOverlay(cover);
   useAudioStore.getState().setDeckTrack(null);
   useProgramStore.getState().setActive(null);
-  // Otherwise the Bible browser would keep showing the deleted verse as
-  // on-air (bible-browser.tsx reads this independently of `base`) — the same
-  // reason clearLive() resets it.
-  useBibleStore.getState().setCurrentVerseIndex(null);
 }
 
 /** Toggles BLACK/LOGO — shared by the status-bar buttons and the B/L

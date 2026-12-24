@@ -18,6 +18,7 @@ import {
 } from "@renderer/components/ui";
 import { ModalBoundary } from "@renderer/components/shared/modal-boundary";
 import { PanelBody, PanelFooter } from "@renderer/components/shared/panel";
+import { useLiveVerseInTab } from "@renderer/lib/hooks/use-live";
 import { bibleVersionLabel, bookmarkCovers, parallelVersionFor, useBibleStore } from "@renderer/stores/bible.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
@@ -60,7 +61,7 @@ export function BibleBrowser() {
   // re-rendered this panel (and its list of up to 500 verse rows) on every
   // write, including ones it never reads.
   const books = useBibleStore((s) => s.books);
-  const currentVerseIndex = useBibleStore((s) => s.currentVerseIndex);
+  const liveVerseIndex = useLiveVerseInTab();
   const verses = useBibleStore((s) => s.verses);
   const versionId = useBibleStore((s) => s.versionId);
   const versions = useBibleStore((s) => s.versions);
@@ -465,7 +466,7 @@ export function BibleBrowser() {
           <ul className="flex flex-col gap-0.5">
             {verses.map((verse, index) => (
               <ListRow
-                active={currentVerseIndex === index}
+                active={liveVerseIndex === index}
                 draggable
                 index={verse.verse}
                 key={verse.id}

@@ -1,5 +1,6 @@
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { selectOutputMemo, useProjectionStore } from "@renderer/stores/projection.store";
+import { useBibleStore } from "@renderer/stores/bible.store";
 import { useDisplayStore } from "@renderer/stores/display.store";
 import { survivingAssetId, useProgramStore } from "@renderer/stores/program.store";
 import { useMediaAsset } from "@renderer/lib/hooks/use-media-asset";
@@ -72,4 +73,13 @@ export function useLiveStatus(): string {
   if (outputKind === "black") return t("status.black");
   if (outputKind === "logo") return t("status.logo");
   return "";
+}
+
+/** Where the verse on air is in the chapter the Bible tab shows, or `null`: none is, or the tab is on another one. */
+export function useLiveVerseInTab(): number | null {
+  const bibleLive = useProjectionStore((s) => s.base?.kind === "bible");
+  const index = useBibleStore(({ bookId, chapter, live }) =>
+    live && live.bookId === bookId && live.chapter === chapter ? live.index : null,
+  );
+  return bibleLive ? index : null;
 }

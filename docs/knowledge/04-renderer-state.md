@@ -8,7 +8,7 @@ their place, **Zustand** in per-domain slices (`src/renderer/src/stores/`):
 | `program.store.ts` | current program (`items`, name, notes, date), `selectedIndex` (highlight), `activeIndex` (live), `dirty` |
 | `preview.store.ts` | **what is being looked at** (`target`: program item \| verse \| library asset) + `slideIndex`, the preview cursor, independent of the projection one |
 | `projection.store.ts` | `base` (what was chosen to project) + `overlay` ('none'\|'black'\|'logo') + `logoUrl` + `logoScene` (LOGO's two modes, `logo.mode` «image» \| «name» — unset: the image when there is one —, resolved by `logoLook` in `shared/types/settings.ts` for `App.tsx` and the Settings preview alike: the image's url, or `logo.name` over `logo.background` carried dressed in the `logo` output and drawn by `LogoScene`) + `presentationOpen` |
-| `bible.store.ts` | active version/book/chapter, loaded verses, current verse index, and the parallel version's same chapter aligned to them (`parallelVerses`) |
+| `bible.store.ts` | the tab's version/book/chapter with its verses and the parallel version's same chapter aligned to them (`parallelVerses`); and, apart from it, `live`: the same for the verse on air, with its index there |
 | `library.store.ts` | media library by type, active tab, selection |
 | `settings.store.ts` | in-memory mirror of the `settings` table, applies `data-theme` to `<html>`; writes grouped every 300 ms, flushed before a quit and on `pagehide` |
 | `display.store.ts` | available screens, which one is chosen (persisted in `settings['projection.displayId']`), `open()/close()` of the projection window |
@@ -139,8 +139,8 @@ the media engine takes afterwards only reaches the deck store (`deck-updated`).
 `src/renderer/src/effects/stage-sync.ts` builds the stage screen (`stageOutputFor`,
 `lib/stage-output.ts`) while one is chosen: what the projector shows (BLACK and LOGO as themselves, never named;
 the LOGO or black with nothing live; owner, 2026-11-13), without plates and with hidden lyrics lifted without a
-word (the band still needs them), and the slide or verse → would bring, uncovered (`stepSong` for a song, the Bible
-tab's cursor for a verse: a program's verse hands its chapter to the tab as it goes live, `handLiveItemToTab`). As «Proyector» `current` is exactly `selectOutput`: plates, both versions of a verse, the
+word (the band still needs them), and the slide or verse → would bring, uncovered (`stepSong` for a song,
+`bible.store`'s `live` for a verse). As «Proyector» `current` is exactly `selectOutput`: plates, both versions of a verse, the
 projector's transition. It rebuilds only when an input changes by reference (`selectOutputMemo` itself is one), and
 keeps what it sent in `stage.store`'s `output`, which the stage panel's monitor draws: never a second build.
 
@@ -153,7 +153,7 @@ new one always arrives plain, and urgent, blinking until taken off, is set on th
 field's draft. Without a countdown of its own the stage counts a Functions countdown or stopwatch that is live
 (`stageOutputFor`, owner 2026-11-14). It travels in the `StageOutput` as state, never as a
 command. The view is a setting (`stage.layout`): «auto» is resolved before it leaves (`resolveStageLayout`:
-the pastor's, unless a song, a presentation or a verse whose chapter the Bible tab holds is live, its last slide
+the pastor's, unless a song, a presentation or a verse whose chapter is known is live, its last slide
 included; owner, 2026-11-13), and Settings' copy of the projector (`stage.mirror`) makes it «projector» whatever
 was chosen. The countdown's colour is
 `countdownTone`, by what the stage SHOWS, so the colour and the digits change on the same frame; its thresholds
@@ -306,6 +306,12 @@ window and carried in `base` like `versionLabel`. `BibleScene` then draws two eq
 block with every text at the same size, never a column on its own. `parallel: null` renders exactly the one column it
 always did.
 
+- **The live verse has a chapter of its own** (`live`; owner, 2026-12-22). `projectVerse` keeps the chapter it sent
+  from, a program's verse reads its own as it goes live (`openLiveItemChapter`, which also takes the tab there unless a
+  verse waits in PREVIEW), and ←/→, the LIVE grid and transport and the stage's «next» walk that one. Looking up the
+  next passage used to replace it, and the arrows went dead on the psalm being read. It means something only while
+  `base` is a verse: nothing clears it when something else goes live. Another version chosen with the tab still on the
+  live chapter takes it along; with the tab elsewhere, only the tab changes.
 - **The tab never waits.** `bible.store` loads the parallel version's same chapter WITH the browsed one
   (`setVersion`, `setBookAndChapter`, `refreshParallel` when the choice or the installed versions change), its book
   found by what it is (`sameBook`) and aligned by verse NUMBER (`alignByNumber`): `projectVerse` and ←/→ read it

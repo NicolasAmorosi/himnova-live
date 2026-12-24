@@ -7,8 +7,8 @@ import type { ResolvedSong } from "@shared/types/song";
 import type { SettingsMap } from "@shared/types/settings";
 import type { CountdownClock, StageClockFormat, StageMessage, StageTextSize } from "@shared/types/stage";
 
-/** The Bible tab's cursor: a verse projected from it can tell what follows. */
-export type StageBibleCursor = { verses: readonly BibleVerseDTO[]; currentVerseIndex: number | null };
+/** The live verse's chapter and its place there: what tells what follows it. `null` when its chapter is not known. */
+export type StageBibleCursor = { verses: readonly BibleVerseDTO[]; index: number } | null;
 
 /** What the stage panel set (the stage store) and how Settings ▸ Screens dresses it. */
 export type StageControls = {
@@ -128,11 +128,7 @@ function nextOutput(state: ProjectionStoreState, bible: StageBibleCursor): Proje
       return position ? uncovered({ ...state, base: { ...base, ...position, lyricsHidden: false } }) : null;
     }
     case "bible": {
-      // The Bible tab's cursor: a verse projected from it (`projectVerse`), or a
-      // program's verse once its chapter reached the tab (`handLiveItemToTab`);
-      // the tab browsed elsewhere since has none.
-      const index = bible.currentVerseIndex;
-      const verse = index === null ? undefined : bible.verses[index + 1];
+      const verse = bible?.verses[bible.index + 1];
       if (!verse) return null;
       const reference = passageReference(verse.bookName, verse.chapter, verse.verse, verse.verse);
       return uncovered({ ...state, base: { ...base, text: verse.text, reference } });
@@ -166,12 +162,12 @@ export function stageOutputFor(
       ? { clock: live.clock, ...thresholds(live.scene.tool === "countdown" ? live.scene.config.durationMs : Infinity) }
       : null;
   const clockFormat = settings["stage.clockFormat"];
-  // Followed: a song, a presentation, or a verse whose chapter the Bible tab holds (a next is known).
+  // Followed: a song, a presentation, or a verse whose chapter is known (and so is its next).
   const layout = settings["stage.mirror"]
     ? "projector"
     : resolveStageLayout(
         settings["stage.layout"],
-        base?.kind === "deck" || base?.kind === "song" || (base?.kind === "bible" && bible.currentVerseIndex !== null),
+        base?.kind === "deck" || base?.kind === "song" || (base?.kind === "bible" && bible !== null),
       );
   // Hidden lyrics are the one cover the band does not get, and without a word (owner, 2026-11-13).
   const shown = base?.kind === "song" && base.lyricsHidden ? { ...state, base: { ...base, lyricsHidden: false } } : state;

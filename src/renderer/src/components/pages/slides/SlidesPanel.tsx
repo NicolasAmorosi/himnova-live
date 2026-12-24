@@ -22,6 +22,7 @@ import { useBibleStore } from "@renderer/stores/bible.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
+import { useLiveVerseInTab } from "@renderer/lib/hooks/use-live";
 import { type PreviewContent, usePreviewContent } from "@renderer/lib/hooks/use-preview";
 import { clearPreview, previewVerse, setPreviewSlide } from "@renderer/lib/actions/preview";
 import { goLive, gotoSongSlide } from "@renderer/lib/actions/playback";
@@ -48,7 +49,7 @@ export function SlidesPanel() {
   const t = useT();
   const content = usePreviewContent();
   const verses = useBibleStore((s) => s.verses);
-  const liveVerseIndex = useBibleStore((s) => s.currentVerseIndex);
+  const liveVerseIndex = useLiveVerseInTab();
   const target = usePreviewStore((s) => s.target);
   const scheduleItem = useProgramStore((s) =>
     target?.kind === "scheduleItem" && s.selectedIndex !== null ? s.items[s.selectedIndex] : undefined,
@@ -89,7 +90,7 @@ export function SlidesPanel() {
           renderItem={(verse, index, { tabIndex }) => (
             <ThumbTile
               index={verse.verse}
-              live={liveVerseIndex === index && base?.kind === "bible"}
+              live={liveVerseIndex === index}
               onClick={() => previewVerse(index, row)}
               onDoubleClick={() => {
                 previewVerse(index, row);
@@ -252,15 +253,6 @@ export function SlidesPanel() {
   );
 }
 
-/**
- * A Bible row of the schedule previews its whole chapter, its own verses
- * selected (owner, 2026-11-06: «que se vea todo el capítulo»). Read here, not
- * through the Bible tab's store: loading it there would move what the tab —
- * and ←/→ on a verse already live — is walking just because a row was
- * selected. Picking another verse (`previewItemVerse`), or the row going live
- * (`handLiveItemToTab`), is what hands the chapter to the tab, and from there
- * it is the Bible tab's own flow.
- */
 /** The PREVIEW header's title. No fallback: a new kind of content does not compile without one (audit X15). */
 function previewHeading(content: PreviewContent): string {
   switch (content.kind) {
@@ -279,6 +271,14 @@ function previewHeading(content: PreviewContent): string {
   }
 }
 
+/**
+ * A Bible row of the schedule previews its whole chapter, its own verses
+ * selected (owner, 2026-11-06: «que se vea todo el capítulo»). Read here, not
+ * through the Bible tab's store: loading it there would move the tab just
+ * because a row was selected. Picking another verse (`previewItemVerse`), or
+ * the row going live (`openLiveItemChapter`), is what takes the tab there, and
+ * from then on it is the Bible tab's own flow.
+ */
 function ScheduleChapterGrid({ fallback, item }: { fallback: ReactNode; item: BibleScheduleItem }) {
   const t = useT();
   const { bibleBookId, chapter } = item;

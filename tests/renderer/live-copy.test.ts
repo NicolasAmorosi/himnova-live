@@ -97,7 +97,7 @@ test("a copy taken, cloned as IPC clones it and put back into a fresh page gives
 
   expect(roomSees()).toEqual(before);
   expect(useProjectionStore.getState().presentationOpen).toBe(true);
-  expect(useBibleStore.getState()).toMatchObject({ chapter: 3, currentVerseIndex: 0 });
+  expect(useBibleStore.getState()).toMatchObject({ chapter: 3, live: { chapter: 3, index: 0 } });
   expect(useBibleStore.getState().verses).toHaveLength(3);
   expect(useProgramStore.getState()).toMatchObject({ activeIndex: 0, items: [{ id: -1 }] });
   expect(useStageStore.getState().message).toMatchObject({ text: "Último coro" });

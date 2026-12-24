@@ -110,7 +110,7 @@ async function parallelChapter(
 function parallelState(
   parallel: ParallelChapter,
   verses: readonly BibleVerseDTO[],
-): Pick<BibleStoreState, "parallelVersionId" | "parallelVerses" | "parallelMismatch"> {
+): Pick<LoadedChapter, "parallelVersionId" | "parallelVerses" | "parallelMismatch"> {
   const aligned = parallel !== null && sameVersification(verses, parallel.verses);
   return {
     parallelVersionId: parallel?.versionId ?? null,
@@ -119,15 +119,14 @@ function parallelState(
   };
 }
 
-type BibleStoreState = {
-  versions: BibleVersionDTO[];
+/** A chapter with everything a verse of it goes out with: the one the tab shows, or the one on air (`live`). */
+export type LoadedChapter = {
   books: BibleBookDTO[];
   versionId: number | null;
   bookId: number | null;
   chapter: number | null;
   verses: BibleVerseDTO[];
-  currentVerseIndex: number | null;
-  /** The parallel version that applies to the browsed one, and its same
+  /** The parallel version that applies to this one, and its same
    *  chapter aligned to `verses` by number — loaded WITH the chapter, so
    *  `projectVerse` and ←/→ never wait for it. A `null` entry is a verse that
    *  version lacks: it goes out alone. */
@@ -135,13 +134,46 @@ type BibleStoreState = {
   parallelVerses: (BibleVerseDTO | null)[];
   /** The parallel version numbers this chapter otherwise (`sameVersification`): it goes out alone. */
   parallelMismatch: boolean;
+};
+
+/** A version with no chapter open. */
+const noChapter = (versionId: number | null, books: BibleBookDTO[]): LoadedChapter => ({
+  versionId,
+  books,
+  bookId: null,
+  chapter: null,
+  verses: [],
+  ...parallelState(null, []),
+});
+
+/** Reads a chapter and its parallel, for the tab or for what is on air. */
+export async function loadChapter(
+  versionId: number | null,
+  books: BibleBookDTO[],
+  bookId: number,
+  chapter: number,
+): Promise<LoadedChapter> {
+  const { versions } = useBibleStore.getState();
+  const [verses, parallel] = await Promise.all([
+    api.bible.chapter(bookId, chapter),
+    versionId === null ? null : parallelChapter(versions, versionId, books, bookId, chapter),
+  ]);
+  return { versionId, books, bookId, chapter, verses, ...parallelState(parallel, verses) };
+}
+
+type BibleStoreState = LoadedChapter & {
+  versions: BibleVersionDTO[];
+  /** The verse on air and its chapter, kept apart from the tab's: looking up the next passage must not take ←/→, the
+   *  LIVE grid and the stage's «next» away from the one being read (owner, 2026-12-22). Of a verse, so read only while
+   *  `base` is one: what replaces it on the projector does not clear this. `null` while a schedule row's loads. */
+  live: (LoadedChapter & { index: number }) | null;
   favorites: BibleBookmark[];
   recents: BibleBookmark[];
 
   loadVersions: () => Promise<void>;
-  /** «En paralelo»: saved, and the browsed chapter's twin loaded. */
+  /** «En paralelo»: saved, and the twins of the browsed chapter and of the one on air loaded. */
   setParallelVersion: (versionId: number | null) => Promise<void>;
-  /** Reloads the parallel chapter for what is browsed now. */
+  /** Reloads the parallel chapter for what is browsed now, and for what is on air. */
   refreshParallel: () => Promise<void>;
   loadBookmarks: () => Promise<void>;
   /** Stars or unstars the verse at `index` of the loaded chapter. */
@@ -151,20 +183,13 @@ type BibleStoreState = {
   reorderVersions: (ids: number[]) => Promise<void>;
   setVersion: (versionId: number) => Promise<void>;
   setBookAndChapter: (bookId: number, chapter: number) => Promise<void>;
-  setCurrentVerseIndex: (index: number | null) => void;
+  setLive: (live: BibleStoreState["live"]) => void;
 };
 
 export const useBibleStore = create<BibleStoreState>((set, get) => ({
+  ...noChapter(null, []),
   versions: [],
-  books: [],
-  versionId: null,
-  bookId: null,
-  chapter: null,
-  verses: [],
-  currentVerseIndex: null,
-  parallelVersionId: null,
-  parallelVerses: [],
-  parallelMismatch: false,
+  live: null,
   favorites: [],
   recents: [],
 
@@ -203,15 +228,7 @@ export const useBibleStore = create<BibleStoreState>((set, get) => ({
     }
     // Every version was deleted: the browser has to empty out rather than keep
     // showing the chapter of a bible that is gone.
-    set({
-      versionId: null,
-      books: [],
-      bookId: null,
-      chapter: null,
-      verses: [],
-      currentVerseIndex: null,
-      ...parallelState(null, []),
-    });
+    set(noChapter(null, []));
   },
 
   /**
@@ -245,10 +262,10 @@ export const useBibleStore = create<BibleStoreState>((set, get) => ({
   /**
    * Another version, on the same passage when it has it (owner, 2026-11-06):
    * the book found by what it is, not by its row (`sameBook`), the chapter,
-   * and the verses in PREVIEW and live followed by number — a verse of the
-   * tab that is live keeps its ←/→, now through this version's text (what is
+   * and the verse in PREVIEW followed by number. So is the live one while the
+   * tab is on its chapter: its ←/→ go on through this version's text (what is
    * on the projector only changes with the next verse). A passage the version
-   * lacks leaves the tab with no chapter, as before.
+   * lacks leaves the tab with no chapter, as before, and the live one alone.
    */
   setVersion: async (versionId) => {
     const books = await api.bible.books(versionId);
@@ -261,52 +278,31 @@ export const useBibleStore = create<BibleStoreState>((set, get) => ({
         : undefined;
     if (!book || chapter === null) {
       dropVersePreview();
-      set({
-        versionId,
-        books,
-        bookId: null,
-        chapter: null,
-        verses: [],
-        currentVerseIndex: null,
-        ...parallelState(null, []),
-      });
+      set(noChapter(versionId, books));
       return;
     }
-    const [verses, parallel] = await Promise.all([
-      api.bible.chapter(book.id, chapter),
-      parallelChapter(before.versions, versionId, books, book.id, chapter),
-    ]);
-    const follow = (index: number | null) => {
-      const number = index === null ? undefined : before.verses[index]?.verse;
-      const next = number === undefined ? -1 : verses.findIndex((verse) => verse.verse === number);
-      return next >= 0 ? next : null;
+    const loaded = await loadChapter(versionId, books, book.id, chapter);
+    const follow = (index: number) => {
+      const number = before.verses[index]?.verse;
+      return number === undefined ? -1 : loaded.verses.findIndex((verse) => verse.verse === number);
     };
     const target = usePreviewStore.getState().target;
     if (target?.kind === "verse") {
       const index = follow(target.verseIndex);
-      if (index === null) usePreviewStore.getState().clear();
+      if (index < 0) usePreviewStore.getState().clear();
       else usePreviewStore.getState().setTarget({ ...target, verseIndex: index });
     }
-    set({
-      versionId,
-      books,
-      bookId: book.id,
-      chapter,
-      verses,
-      currentVerseIndex: follow(before.currentVerseIndex),
-      ...parallelState(parallel, verses),
-    });
+    const { live } = get();
+    const onAir = live?.bookId === before.bookId && live?.chapter === chapter ? follow(live.index) : -1;
+    set({ ...loaded, ...(onAir >= 0 ? { live: { ...loaded, index: onAir } } : {}) });
   },
 
   setBookAndChapter: async (bookId, chapter) => {
-    const { books, versionId, versions } = get();
-    const [verses, parallel] = await Promise.all([
-      api.bible.chapter(bookId, chapter),
-      versionId === null ? null : parallelChapter(versions, versionId, books, bookId, chapter),
-    ]);
+    const { books, versionId } = get();
+    const loaded = await loadChapter(versionId, books, bookId, chapter);
     const { bookId: currentBook, chapter: currentChapter } = get();
     if (bookId !== currentBook || chapter !== currentChapter) dropVersePreview();
-    set({ bookId, chapter, verses, currentVerseIndex: null, ...parallelState(parallel, verses) });
+    set(loaded);
   },
 
   setParallelVersion: async (versionId) => {
@@ -318,16 +314,22 @@ export const useBibleStore = create<BibleStoreState>((set, get) => ({
   },
 
   refreshParallel: async () => {
-    const { bookId, books, chapter, verses, versionId, versions } = get();
-    const parallel =
-      versionId === null || bookId === null || chapter === null
-        ? null
-        : await parallelChapter(versions, versionId, books, bookId, chapter);
+    const before = get();
+    const reload = async ({ bookId, books, chapter, verses, versionId }: LoadedChapter) =>
+      parallelState(
+        versionId === null || bookId === null || chapter === null
+          ? null
+          : await parallelChapter(before.versions, versionId, books, bookId, chapter),
+        verses,
+      );
+    const [tab, onAir] = await Promise.all([reload(before), before.live && reload(before.live)]);
     // A chapter loaded meanwhile brought its own.
-    if (get().verses === verses) set(parallelState(parallel, verses));
+    if (get().verses === before.verses) set(tab);
+    const { live } = get();
+    if (live && onAir && live.verses === before.live?.verses) set({ live: { ...live, ...onAir } });
   },
 
-  setCurrentVerseIndex: (currentVerseIndex) => set({ currentVerseIndex }),
+  setLive: (live) => set({ live }),
 
   loadBookmarks: async () => {
     const [favorites, recents] = await Promise.all([api.bible.favorites(), api.bible.recents()]);
@@ -388,7 +390,7 @@ export function bibleVersionLabel(
 /** The verse at `index` of the loaded chapter in the parallel version, as it
  *  goes out beside it — or `null`: none applies, or that version lacks it. */
 export function parallelAt(
-  state: Pick<BibleStoreState, "parallelVersionId" | "parallelVerses" | "versions">,
+  state: Pick<LoadedChapter, "parallelVersionId" | "parallelVerses"> & Pick<BibleStoreState, "versions">,
   index: number,
 ): BibleParallel | null {
   const twin = state.parallelVerses[index];

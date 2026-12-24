@@ -9,6 +9,7 @@ import { resolveSong } from "@renderer/stores/song.store";
 import { stageOutputFor, type StageBibleCursor, type StageControls } from "@renderer/lib/stage-output";
 import { DEFAULT_SETTINGS } from "@shared/types/settings";
 import { parseLyrics } from "@shared/song-text";
+import { DEFAULT_PLATE_STYLE } from "@shared/types/overlay";
 import { DEFAULT_SONG_THEME } from "@shared/types/song";
 import { STAGE_BIBLE_STYLE, STAGE_LYRICS, STAGE_SONG_THEME, stageLyricRows } from "@shared/stage";
 import { DEFAULT_SCENE_STYLE } from "@shared/types/scene-style";
@@ -18,7 +19,7 @@ import { slideUrl } from "@shared/urls";
 import type { BibleVerseDTO } from "@shared/types/bible";
 
 const initialState = useProjectionStore.getState();
-const NO_CURSOR: StageBibleCursor = { verses: [], currentVerseIndex: null };
+const NO_CURSOR: StageBibleCursor = null;
 
 const NO_CONTROLS: StageControls = { countdown: null, message: null, settings: DEFAULT_SETTINGS };
 
@@ -152,10 +153,19 @@ describe("the stage display", () => {
 
   test("a verse from the Bible tab: the next verse of its chapter", () => {
     useProjectionStore.getState().setBase({ kind: "bible", text: "dieciséis", reference: "Juan 3:16", versionLabel: null });
-    const cursor = { verses: [verse(16, "dieciséis"), verse(17, "diecisiete")], currentVerseIndex: 0 };
+    const cursor = { verses: [verse(16, "dieciséis"), verse(17, "diecisiete")], index: 0 };
     expect(stage(cursor).next).toMatchObject({ kind: "bible", text: "diecisiete", reference: "Juan 3:17" });
     // A program's verse has no cursor: nothing follows it.
     expect(stage(NO_CURSOR).next).toBeNull();
+  });
+
+  test("no plate and no second column on the stage: they are the projector's (2026-12-22)", () => {
+    const store = useProjectionStore.getState();
+    const parallel = { text: "sixteen", versionLabel: "KJV", reference: "John 3:16" };
+    store.setBase({ kind: "bible", text: "dieciséis", reference: "Juan 3:16", versionLabel: null, parallel });
+    store.showPlate({ id: 1, name: "Pastor", kind: "lower-third", position: "bottom-left", title: "Juan Pérez", subtitle: null, imageAssetId: null, style: DEFAULT_PLATE_STYLE });
+    expect(selectOutput(useProjectionStore.getState())).toMatchObject({ kind: "bible", parallel, plates: [{ id: 1 }] });
+    expect(stage().current).toMatchObject({ kind: "bible", parallel: null, plates: [] });
   });
 
   test("a video is shown as its poster", () => {
@@ -197,7 +207,7 @@ describe("the stage display", () => {
 
   test("a verse reads as words with its reference in the strip; a deck stays a picture, with its slide in the strip", () => {
     useProjectionStore.getState().setBase({ kind: "bible", text: "dieciséis", reference: "Juan 3:16", versionLabel: null });
-    const cursor = { verses: [verse(16, "dieciséis"), verse(17, "diecisiete")], currentVerseIndex: 0 };
+    const cursor = { verses: [verse(16, "dieciséis"), verse(17, "diecisiete")], index: 0 };
     const verses = stage(cursor);
     expect(verses).toMatchObject({ current: { kind: "bible", style: STAGE_BIBLE_STYLE }, next: { style: STAGE_BIBLE_STYLE } });
     expect(verses.position).toBe("Juan 3:16");
@@ -241,7 +251,7 @@ describe("the stage panel's controls", () => {
     expect(stage().next).toBeNull();
     expect(stage().layout).toBe("musicians");
     useProjectionStore.getState().setBase({ kind: "bible", text: "dieciséis", reference: "Juan 3:16", versionLabel: null });
-    expect(stage({ verses: [verse(16, "dieciséis")], currentVerseIndex: 0 }).layout).toBe("musicians");
+    expect(stage({ verses: [verse(16, "dieciséis")], index: 0 }).layout).toBe("musicians");
     // A program's verse whose chapter is not in the tab: nothing known to follow.
     expect(stage(NO_CURSOR).layout).toBe("preacher");
     const musicians = { ...NO_CONTROLS, settings: { ...DEFAULT_SETTINGS, "stage.layout": "musicians" as const } };
