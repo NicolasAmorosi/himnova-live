@@ -241,8 +241,10 @@ song's video background).
   said only if a second later the position has not moved on.
   It is judged **before** `setMediaStatus`, which runs «Al terminar» in the same call and takes the file off the air.
 
-Not covered: a song's video background on the engine (it reports no status), a deck's `.wma` music, and a disk that
-still answers a `stat` under an engine video.
+- **A song's video background on the engine**: its position goes to no one, so main looks at the file itself once the
+  background stands still for `ENGINE_STALL_MS` (`sayIfGone` in `engine-sessions.ts`) and sends `media-read-failed`.
+
+Not covered: a deck's `.wma` music, and a disk that still answers a `stat` under an engine video.
 
 ## Cross-window synchronization
 

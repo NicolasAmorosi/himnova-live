@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   EngineGate,
   jsonLineReader,
@@ -29,6 +29,28 @@ test("an event split across stdout chunks arrives once, whole; a line that is no
     { ev: "status", time: 8, duration: 8, paused: true, ended: true },
     { ev: "frame", slot: 2 },
   ]);
+});
+
+test("a status repeated without a pause is read once, and the 250 ms one always", () => {
+  vi.useFakeTimers({ now: 1000 });
+  try {
+    const events: unknown[] = [];
+    const read = jsonLineReader((event) => events.push(event));
+    const at = (time: number) => `{"ev":"status","time":${time},"duration":6,"paused":false,"ended":false}\n`;
+    // Fails if main reads (and tells the control window) each of the ~55,000 a second of a loop whose stick was pulled.
+    read(at(5) + at(0).repeat(1000));
+    read(at(0).repeat(1000));
+    expect(events).toHaveLength(2);
+    // Another event in between is never held back, and one that says something else neither.
+    read('{"ev":"level","peak":[0,0]}\n'.repeat(2) + at(1));
+    expect(events).toHaveLength(5);
+    // Standing still, the engine's own pace gets through: `watchStall` counts on hearing the same position again.
+    vi.advanceTimersByTime(250);
+    read(at(1));
+    expect(events).toHaveLength(6);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("an engine says its protocol first; one that starts with anything else is engine-7", () => {

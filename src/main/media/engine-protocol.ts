@@ -47,16 +47,28 @@ export function mpvVolume(volume: number): number {
   return Math.round(Math.cbrt(Math.min(1, Math.max(0, volume))) * 100);
 }
 
+/** A status said again within this of the last one is not read: the engine says one every 250 ms when nothing changes. */
+const SAME_STATUS_MS = 100;
+
 /** The engine's stdout, one JSON event per line: a line split across chunks is held until its end
- *  arrives, and one that is not JSON is skipped. */
+ *  arrives, and one that is not JSON is skipped. A status repeated without a pause is skipped too: a looping video
+ *  whose USB stick was pulled out starts over and ends without end, and says so ~55,000 times a second. */
 export function jsonLineReader<T>(onEvent: (event: T) => void): (chunk: string) => void {
   let buffer = "";
+  let status = "";
+  let statusAt = 0;
   return (chunk) => {
+    const now = Date.now();
     buffer += chunk;
     const lines = buffer.split("\n");
     buffer = lines.pop() ?? "";
     for (const line of lines) {
       if (!line.trim()) continue;
+      if (line.startsWith('{"ev":"status"')) {
+        if (line === status && now - statusAt < SAME_STATUS_MS) continue;
+        status = line;
+        statusAt = now;
+      }
       let event: T;
       try {
         event = JSON.parse(line) as T;

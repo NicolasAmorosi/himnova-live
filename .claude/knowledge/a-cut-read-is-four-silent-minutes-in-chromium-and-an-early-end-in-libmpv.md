@@ -11,4 +11,7 @@
 - The disk back does not bring the video back: plugged in again after 5 s, Chromium still gave its error at 15 s and the video stayed paused (one run, macOS).
 - `media-status` runs «Al terminar» synchronously inside `setMediaStatus`, so whatever asks «was this live?» of an end has to ask before that call.
 
+- **That loop spins:** libmpv starts over and ends ~55,000 times a second, one `status` line each. The control window got ~1,800 `media-status` a second; `jsonLineReader` skips a status repeated within 100 ms. The engine still spends one to two cores until the operator takes the video off the air.
+- A disk image ejected by force (`hdiutil detach -force`) is a pulled stick for a test: every read fails. A file cut short is not: the loop goes on over what is left.
+
 **Last updated:** 2026-12-24
