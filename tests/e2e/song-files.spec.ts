@@ -169,7 +169,7 @@ test("a linked song's file deleted or changed outside while it is open: saving s
   fs.utimesSync(changed, later, later);
   await field(app, "Título").fill("Cambiada en Himnova");
   await editor(app).getByRole("button", { name: "Guardar", exact: true }).click();
-  await expect(toast(app, "El archivo de esta canción cambió fuera de Himnova").first()).toBeVisible();
+  await expect(toast(app, /cambió fuera de Himnova/).first()).toBeVisible();
   expect(fs.readFileSync(changed, "utf8")).toContain("{title: Oh qué amigo}");
   await save(app, "Cambiada en Himnova");
   await expect.poll(() => fs.readFileSync(changed, "utf8")).toContain("{title: Cambiada en Himnova}");

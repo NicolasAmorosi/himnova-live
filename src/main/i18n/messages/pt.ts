@@ -144,10 +144,9 @@ const pt: MainMessages = {
     importPickTitle: "Escolha as músicas para importar",
     importFilter: "Músicas (OpenLyrics, SongSelect, ChordPro, OpenLP, EasyWorship)",
     fileMissing: "O arquivo desta música não foi encontrado: foi movido ou apagado.",
-    fileChanged: "O arquivo desta música mudou fora do Himnova. Salvar de novo o substitui; fechar, não.",
+    fileChanged: "Salvar de novo troca o arquivo: ele mudou fora do Himnova.",
     fileTooLong: "Esta música é longa demais para editar aqui: o arquivo não foi alterado. Edite-a no programa dele.",
-    fileUnwritable:
-      "Não foi possível gravar o arquivo: aberto em outro app ou sem permissão? Feche-o lá e salve; a edição fica.",
+    fileUnwritable: "O arquivo não foi salvo; a edição fica. Está aberto em outro app ou sem permissão?",
     openLpUnreadable: "Esse arquivo não é um banco de músicas do OpenLP (songs.sqlite) ou não foi possível abri-lo.",
     usageSaveTitle: "Salvar o relatório CCLI",
     usageFileName: "Relatório CCLI",

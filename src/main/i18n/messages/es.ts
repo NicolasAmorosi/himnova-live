@@ -147,11 +147,10 @@ const es = {
     importPickTitle: "Elegí las canciones para importar",
     importFilter: "Canciones (OpenLyrics, SongSelect, ChordPro, OpenLP, EasyWorship)",
     fileMissing: "No se encuentra el archivo de esta canción: se movió o se borró.",
-    fileChanged:
-      "El archivo de esta canción cambió fuera de Himnova. Guardar de nuevo lo reemplaza; cerrar, no.",
+    fileChanged: "Guardar de nuevo reemplaza el archivo: cambió fuera de Himnova.",
     fileTooLong:
       "Esta canción es demasiado larga para editarla acá: su archivo no se tocó. Editala en la app del archivo.",
-    fileUnwritable: "No se pudo escribir el archivo: ¿abierto en otra app o sin permiso? Cerralo ahí y guardá: lo editado sigue.",
+    fileUnwritable: "No se guardó el archivo; lo editado sigue. ¿Está abierto en otra app o sin permiso?",
     openLpUnreadable: "Ese archivo no es una base de canciones de OpenLP (songs.sqlite) o no se pudo abrir.",
     usageSaveTitle: "Guardar el informe CCLI",
     usageFileName: "Informe CCLI",

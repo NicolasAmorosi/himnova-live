@@ -673,7 +673,7 @@ const es = {
     parallelNone: "Ninguna",
     parallelHint: "Proyectar cada versículo también en otra versión, lado a lado",
     parallelOn: "En paralelo con {name}",
-    parallelMismatch: "«{version}» numera {chapter} de otra forma: los versículos salen sin la columna en paralelo.",
+    parallelMismatch: "Sin columna en paralelo: «{version}» numera {chapter} de otra forma.",
   },
   deck: {
     title: "Presentación",
@@ -889,7 +889,7 @@ const es = {
       identifyDesc: "Cada pantalla muestra su número unos segundos.",
       roles: { projector: "Proyector", stage: "Escenario", mirror: "Copia del proyector", none: "Sin uso", control: "Solo control" },
       thisComputer: "Esta pantalla tiene la ventana de control",
-      stageTakenByProjector: "{name} pasó a ser el proyector: el escenario quedó sin pantalla.",
+      stageTakenByProjector: "El escenario quedó sin pantalla: {name} pasó a ser el proyector.",
       projectorMoved: "El proyector pasó a {name}.",
       status: "Ahora",
       projectorOpen: "Proyector abierto en {number}",

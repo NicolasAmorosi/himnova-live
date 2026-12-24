@@ -670,7 +670,7 @@ const it: Messages = {
     parallelNone: "Nessuna",
     parallelHint: "Proietta ogni versetto anche in un'altra versione, affiancata",
     parallelOn: "In parallelo con {name}",
-    parallelMismatch: "«{version}» numera {chapter} in un altro modo: i versetti escono senza la colonna in parallelo.",
+    parallelMismatch: "Niente colonna in parallelo: «{version}» numera {chapter} in un altro modo.",
   },
   deck: {
     title: "Presentazione",
@@ -883,7 +883,7 @@ const it: Messages = {
       identifyDesc: "Ogni schermo mostra il suo numero per qualche secondo.",
       roles: { projector: "Proiettore", stage: "Palco", mirror: "Copia del proiettore", none: "Non usato", control: "Solo controllo" },
       thisComputer: "Questo schermo ha la finestra di controllo",
-      stageTakenByProjector: "{name} ora è il proiettore: il palco è rimasto senza schermo.",
+      stageTakenByProjector: "Il palco è rimasto senza schermo: {name} ora è il proiettore.",
       projectorMoved: "Il proiettore è passato a {name}.",
       status: "Ora",
       projectorOpen: "Proiettore aperto su {number}",

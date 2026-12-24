@@ -668,7 +668,7 @@ const en: Messages = {
     parallelNone: "None",
     parallelHint: "Also project every verse in another version, side by side",
     parallelOn: "Parallel with {name}",
-    parallelMismatch: "“{version}” numbers {chapter} differently: the verses go out without the parallel column.",
+    parallelMismatch: "No parallel column: “{version}” numbers {chapter} differently.",
   },
   deck: {
     title: "Presentation",
@@ -879,7 +879,7 @@ const en: Messages = {
       identifyDesc: "Each screen shows its number for a few seconds.",
       roles: { projector: "Projector", stage: "Stage", mirror: "Projector copy", none: "Not used", control: "Control only" },
       thisComputer: "This screen has the control window",
-      stageTakenByProjector: "{name} is now the projector: the stage has no screen.",
+      stageTakenByProjector: "The stage has no screen: {name} is now the projector.",
       projectorMoved: "The projector moved to {name}.",
       status: "Now",
       projectorOpen: "Projector open on {number}",

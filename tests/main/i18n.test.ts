@@ -104,3 +104,14 @@ test.each([
   );
   expect(said.filter((text) => text.length > 28)).toEqual([]);
 });
+
+// The one a second press of «Guardar» makes true, and only its toast says it: what is lost goes first, inside the
+// line's 34 characters (214 px in the smallest window).
+test.each([
+  ["es", mainEs],
+  ["en", mainEn],
+  ["it", mainIt],
+  ["pt", mainPt],
+] as const)("a song's file about to be replaced is said in the toast's one line (%s)", (_locale, main) => {
+  expect(resolveKey(main, "songs.fileChanged").slice(0, 34)).toMatch(/reemplaza|replaces|sostituisci|troca/);
+});
