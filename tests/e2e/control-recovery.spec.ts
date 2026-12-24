@@ -487,6 +487,45 @@ test("with the control page down and the projector up, closing asks first: «Can
   await app.exited;
 });
 
+test("a quit asked with the control window minimized brings its question back, and a page reloaded under it asks again", async ({
+  app,
+}) => {
+  const control = () =>
+    app.electron.evaluate(({ BrowserWindow }) => {
+      const w = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith("/index.html"))!;
+      return { minimized: w.isMinimized(), visible: w.isVisible() };
+    });
+  const minimize = () =>
+    app.electron.evaluate(({ BrowserWindow }) =>
+      BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().endsWith("/index.html"))!.minimize(),
+    );
+  const quit = () => app.electron.evaluate(({ app }) => app.quit());
+  const question = app.control.getByRole("dialog", { name: "¿Cerrar la app?" });
+  await app.control.locator("body").press("b");
+  await app.projector();
+  // The page says «close» until it knows its projector is open.
+  await app.control.waitForTimeout(1500);
+
+  // Asked for the first time, then again with the question already up. Before, it stayed in the minimized window and
+  // the app seemed not to close (2026-12-23).
+  for (let i = 0; i < 2; i++) {
+    await minimize();
+    await expect.poll(async () => (await control()).minimized).toBe(true);
+    await quit();
+    await expect.poll(control).toEqual({ minimized: false, visible: true });
+    await expect(question).toBeVisible();
+  }
+
+  // Before, main went on waiting for the question the reload took, and nothing closed the app any more.
+  await reloadControl(app);
+  await expect(question).toBeHidden();
+  await quit();
+  await expect(question).toBeVisible();
+  expect(app.hasProjector()).toBe(true);
+  await question.getByRole("button", { name: "Cerrar igualmente" }).click();
+  await app.exited;
+});
+
 test("with the control page down and nothing up, closing asks nothing and does not wait", async ({ app }) => {
   app.crashLogExpected = true;
   await answerMessageBoxes(app, 1);

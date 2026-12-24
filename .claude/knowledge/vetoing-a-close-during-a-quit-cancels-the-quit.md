@@ -48,15 +48,60 @@
   a question whose answer was "don't". `shutdownSlides()` in `before-quit` had also already run,
   aborting the conversion in flight and the prewarm batch.
 - **Fix:** `holdQuitUntilAnswered(event)` (`windows/close-guard.ts`), called first in `before-quit`.
-  It `preventDefault()`s the quit itself while the control window is not cleared, then calls
-  `win.close()` to start the existing guard. No window closes and no shutdown chore runs until the
+  It `preventDefault()`s the quit itself while the control window is not cleared, then asks through the
+  existing guard (with `win.close()` until 2026-12-23, see below). No window closes and no shutdown chore runs until the
   answer. "close" resumes with `app.quit()`; the second `before-quit` finds the window cleared and
   proceeds.
 - **The renderer asks for two reasons now:** unsaved work, or something on air (an open projector
   with content, plates, BLACK or LOGO).
-- **Known gap, left open on purpose:** once the renderer answers `hold`, the grace timer is gone.
-  If the renderer dies while its dialog is up, main waits forever and only a force quit ends it.
-  The 2026-10-14 driver produced it by `pkill`ing the renderer helpers. A real crash at that exact
-  moment is rare.
+- **The gap this left (a page that dies with its question up) is closed since 2026-12-23**, see the last section.
 
-**Last updated:** 2026-10-14
+### On the Mac the answer can land INSIDE `win.close()`, and that quit is lost (added and fixed 2026-12-23)
+
+- **Believed:** `holdQuitUntilAnswered` returns first and the control window answers later. **Not always:** on macOS
+  `win.close()` runs the event loop before it returns, so «close» can arrive there and call `app.quit()` inside the first
+  `before-quit`. The first quit then returns «prevented» and overwrites the second one's state: every window closes,
+  `window-all-closed` fires instead of `will-quit`, and the app lives on with no window.
+- **Measured:** 5 of 459 quits on a loaded M3, on 2.16.0 too. The trace of a lost one: `> app.quit`, `> win.close`,
+  `> app.quit`, `< app.quit`, `< win.close`, `before-quit prevented=true`.
+- **Fix:** `holdQuitUntilAnswered` asks the gate itself (`gate.onClose(true)`) and never calls `win.close()`, whose only
+  use there was to reach the guard's own `close` listener. The global `quitRequested` went with it: a second quit with
+  the question up left it set, so after a «Cancel» the next X quit the app. `setImmediate(() => win.close())` also
+  passed, but it kept the flag, alive for one more tick.
+- **Tested on the Mac only:** with a dead page, `close()` took ~100 ms before it returned, and that quit is that much
+  shorter now. Answer forced at the first possible moment: 5 of 5 quits lost before, 0 of 10 after. 100 plain quits, none lost. The
+  permanent test is `tests/main/close-guard.test.ts`. Windows and Linux: not run yet.
+- **How to reproduce it every time:** answer «close» (the `window:closeDecision` handler) right after the first real
+  `BrowserWindow.prototype.close`, before it returns to its caller. Counting plain quits proves nothing at one loss in 90.
+- **Same symptom, another cause, fixed the same day:** X on the Mac (the question comes up), then ⌘Q, then «Close
+  anyway» left the app with no window every time (31 of 31). The pending close kept the X's `wasQuit: false`; a quit asked
+  over it now marks it (`CloseGate.onClose`), and «Cancel» forgets both. 10 of 10 end now; test in `close-gate.test.ts`.
+- **How to tell it apart:** a process that takes over 10 s to die on a loaded Mac did fire `will-quit`; this one did not.
+
+### The question belongs to a page and to a window: either can go, or be out of sight (added and fixed 2026-12-23)
+
+- **The page dies or reloads with the question up:** `hold` had stopped the grace and the pending close swallowed every
+  later one, so ⌘Q and the X did nothing for good. Accepted on 2026-10-14, when a dead page stayed dead; since A30 it
+  comes back by itself and the app goes on in use. Dead after the request and before the answer, the grace closed
+  everything in ~4.3 s, projector included. **Fix:** `render-process-gone` and `did-navigate` (Electron emits it for
+  `reload()` too, not for in-page navigations) count as «cancel» for what that page was asked (`pageGone`).
+- **Cancelling alone opens another hole:** the operator presses ⌘Q again while the page comes back, `close-requested`
+  goes to nobody and the grace closes everything (measured: ⌘Q 150 ms after a crash, gone in 4.3 s, on air). So the guard
+  knows which page listens (`pageListens`, from its first `window:keepLiveCopy`, sent once its effects are on;
+  `did-finish-load` does not wait for them), and with the projector or the stage up and nobody listening main asks in its own box.
+- **`isCrashed()` is true before `render-process-gone` arrives.** A quit in between raised main's box, then the event
+  cancelled the pending quit under it, and «Close anyway» left the Mac app with no window. Asking in main's box forgets
+  the page first.
+- **The control window minimized or hidden:** the question opened inside it and the app seemed not to close. The gate now
+  shows its window (`act.show`, `bringBack` in `windows/sheet.ts`) on «hold» and on every request while the question is
+  up, never before: a quit with nothing to ask must not flash a window.
+- **Only `restore()`/`show()`, on purpose.** Measured on macOS with another app in front: the restored or shown window came
+  above that app's, under the full-screen projector; adding `focus()` or `moveTop()` did not raise a window that was
+  merely covered, and a restored one ended up behind again. A control window covered by another app's stays
+  covered. `isVisible()` says true for it, and `app.hide()` does nothing while the projector is in full screen.
+- **Still by design:** a page that hangs (alive, not answering) with something on air is closed by the grace, unasked.
+- **Tests:** `close-gate.test.ts`, `close-guard.test.ts`, and `control-recovery.spec.ts` «a quit asked with the control
+  window minimized…». Run on macOS only. Linux over XWayland restored a
+  minimized window through this same path (2026-11-18, the error box note); Windows and native Wayland are unverified.
+
+**Last updated:** 2026-12-23

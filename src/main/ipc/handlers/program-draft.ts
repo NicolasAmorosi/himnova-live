@@ -4,7 +4,7 @@ import { getDraftRepo, getSettingsRepo } from "../../services/repos";
 import { controlWindows } from "../../services/broadcast";
 import { projectionState } from "../../services/projection-state";
 import { stopPreviewEngine } from "../../media/engine-sessions";
-import { resolveClose } from "../../windows/close-guard";
+import { pageListens, resolveClose } from "../../windows/close-guard";
 
 /** The control window's copy of what is live (`window:keepLiveCopy`), for a page of it that starts again. */
 let liveCopy: unknown = null;
@@ -34,7 +34,9 @@ export const programDraftHandlers: Pick<
   "program:saveDraft" | "program:loadDraft" | "window:closeDecision" | "window:keepLiveCopy" | "window:liveCopy"
 > = {
   "window:keepLiveCopy": (copy, ev) => {
-    if (controlWindows().some((win) => win.webContents === ev.sender)) liveCopy = copy;
+    if (!controlWindows().some((win) => win.webContents === ev.sender)) return;
+    liveCopy = copy;
+    pageListens(ev.sender);
   },
   "window:liveCopy": () => {
     stopPreviewEngine();

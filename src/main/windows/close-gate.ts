@@ -23,9 +23,7 @@ export class CloseGate {
    * merely delay it — it CANCELS the whole quit, and `will-quit` never runs. So the answer "yes, close"
    * has to resume the quit with `app.quit()` rather than just `win.close()`, or the app lives on with no
    * window: on macOS that looks like a clean exit while the process is still there, and every `will-quit`
-   * chore (closing the database, which is what checkpoints the WAL) is silently skipped. The intent is
-   * captured HERE, on the pending close, because the global flag gets cleared while the operator is still
-   * reading the dialog.
+   * chore (closing the database, which is what checkpoints the WAL) is silently skipped.
    */
   private pending: { timer: NodeJS.Timeout | null; wasQuit: boolean } | null = null;
 
@@ -33,6 +31,8 @@ export class CloseGate {
     private readonly act: {
       /** Tells the control window the operator wants out. */
       ask(): void;
+      /** Puts the question that is up where the operator sees it. */
+      show(): void;
       close(): void;
       quit(): void;
       /** False once the window is destroyed: the grace timer then does nothing. */
@@ -40,12 +40,18 @@ export class CloseGate {
     },
   ) {}
 
-  /** The window's `close`: true lets it through, false vetoes it until `resolve` (or the grace) says. */
+  /** The window's `close`, or a quit (`holdQuitUntilAnswered`): true lets it through, false vetoes it until `resolve`
+   *  (or the grace) says. */
   onClose(duringQuit: boolean): boolean {
     if (this.cleared) return true;
     // Already asked and still waiting: swallow the repeat rather than restarting the grace period on
-    // every impatient Cmd+Q.
-    if (this.pending) return false;
+    // every impatient Cmd+Q. A quit asked over a pending X still counts: its «close» must end the app.
+    // With the question up (no grace left), asking again shows it: its window may be minimized.
+    if (this.pending) {
+      this.pending.wasQuit ||= duringQuit;
+      if (!this.pending.timer) this.act.show();
+      return false;
+    }
     this.pending = {
       wasQuit: duringQuit,
       timer: setTimeout(() => {
@@ -63,8 +69,8 @@ export class CloseGate {
    * - `"close"`: go ahead (the operator confirmed, or there was nothing to lose).
    * - `"hold"`: a dialog is on screen — drop the grace timer so the window is never closed out from under
    *   a question the operator is still reading, but keep the pending close so the answer still knows it
-   *   came from a quit.
-   * - `"cancel"`: the operator said no. Forget everything, so the next close asks again instead of finding
+   *   came from a quit. Its window is shown only now: a quit with nothing to ask brings nothing back.
+   * - `"cancel"`: the operator said no, or the page that was asked is gone. Forget everything, so the next close asks again instead of finding
    *   a stale pending record and staying silent.
    */
   resolve(decision: CloseDecision): void {
@@ -74,6 +80,7 @@ export class CloseGate {
         clearTimeout(entry.timer);
         entry.timer = null;
       }
+      if (entry) this.act.show();
       return;
     }
 
