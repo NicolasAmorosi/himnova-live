@@ -78,6 +78,8 @@ const en: MainMessages = {
       "The presentation has a password to open it. Open it in PowerPoint, remove the password (File ▸ Info ▸ Protect Presentation) and save it again.",
     deckOldFormat:
       "This presentation is from PowerPoint 95 or earlier, a format Himnova Live doesn't read. Open it in a newer PowerPoint and save it as .pptx.",
+    deckAllHidden:
+      "Unhide its slides in PowerPoint. They are all hidden: right click ▸ Hide Slide, and save it again.",
     notAPresentation:
       "The file couldn't be opened as a presentation: it may be damaged, or not be a presentation. Try opening it in PowerPoint and saving it again as .pptx.",
     deckTooSlow:

@@ -432,6 +432,7 @@ export async function readOpenLyricsFiles(files: readonly string[]): Promise<Son
   return { songs, problems, unsupported };
 }
 
-/** An OpenLyrics document: its root element is `<song>`. */
+/** An OpenLyrics document: its root element is `<song>`. A comment ends at its first `-->` and nowhere else: free to run
+ *  over the next one, 26 of them above another root took 5 s, and twice as long with each more (2026-12-22, RB-02). */
 export const isOpenLyrics = (text: string): boolean =>
-  /^\s*(?:(?:<\?[\s\S]*?\?>|<!--[\s\S]*?-->|<!DOCTYPE[^>]*>)\s*)*<(?:\w+:)?song[\s>]/.test(text);
+  /^\s*(?:(?:<\?(?:(?!\?>)[\s\S])*\?>|<!--(?:(?!-->)[\s\S])*-->|<!DOCTYPE[^>]*>)\s*)*<(?:\w+:)?song[\s>]/.test(text);

@@ -2,10 +2,11 @@ import { app, BrowserWindow, dialog, session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { registerWorshipScheme, registerWorshipProtocolHandler } from "./protocol/worship-protocol";
-import { dailyBackupDue, journalNewest, openForLaunch } from "./db/migrate";
+import { dailyBackupDue, journalNewest, openForLaunch, type BackupResult } from "./db/migrate";
 import {
   applyPendingRestore,
   dailyBackupDir,
+  emptiedDatabase,
   isDamagedDatabase,
   newestDailyCopy,
   stageRestore,
@@ -118,7 +119,7 @@ function initDatabase(): boolean {
   // the migrations below then bring an older one up to date.
   applyPendingRestore(dbPath, dbBackupDir);
   const hadDatabase = fs.existsSync(dbPath);
-  const { sqlite, db } = openForLaunch(dbPath, dbBackupDir, migrationsDir, (error, backup) => {
+  const onFailure = (error: unknown, backup: BackupResult) => {
     // A migration is spoken of only when one was pending (a skipped backup is nothing pending).
     const message =
       backup.status === "skipped"
@@ -132,7 +133,13 @@ function initDatabase(): boolean {
     }
     // Explained already: `reportCrash` still logs it, without a second dialog.
     crashDialogShown = true;
-  });
+  };
+  const emptied = emptiedDatabase(dbPath, dbBackupDir);
+  if (emptied) {
+    onFailure(emptied, { status: "skipped" });
+    throw emptied;
+  }
+  const { sqlite, db } = openForLaunch(dbPath, dbBackupDir, migrationsDir, onFailure);
 
   initRepos(db, sqlite);
   // A new install starts in the OS's language; every other one keeps its own,

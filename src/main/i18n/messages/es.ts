@@ -80,6 +80,8 @@ const es = {
       "La presentación tiene contraseña para abrirla. Abrila en PowerPoint, quitale la contraseña (Archivo ▸ Información ▸ Proteger presentación) y guardala de nuevo.",
     deckOldFormat:
       "La presentación es de PowerPoint 95 o anterior, un formato que Himnova Live no lee. Abrila en un PowerPoint más nuevo y guardala como .pptx.",
+    deckAllHidden:
+      "Mostrá sus diapositivas: están todas ocultas. En PowerPoint, clic derecho ▸ Ocultar diapositiva, y guardala de nuevo.",
     notAPresentation:
       "No se pudo abrir el archivo como presentación: puede estar dañado o no ser una presentación. Probá abrirlo en PowerPoint y guardarlo de nuevo como .pptx.",
     deckTooSlow:

@@ -699,7 +699,8 @@ open and «Restaurar…» within reach. When the launch itself fails on damage (
 copy that reads (`newestDailyCopy`) and offers «Restaurar la copia del <fecha>»: staged like «Restaurar…», then the
 app starts again (`relaunchOnQuit`) and the launch above swaps it in. Seen on the Mac with `settings` overwritten
 (the box, then the app open on the copy, the damaged file in `before-restore/`); a native box at launch is out of
-Playwright's reach.
+Playwright's reach. A database emptied to 0 bytes is offered the same (`emptiedDatabase`, 2026-12-22): SQLite opens it
+as a new one, with no error, and the daily copies of the empty one rotated the good ones out.
 
 ## Defensive Bible parsing (the JSON path)
 

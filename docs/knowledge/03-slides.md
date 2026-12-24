@@ -260,7 +260,7 @@ narrower than it looks — see
 
 ## A deck that won't open
 
-When every reader declines a file (the worker threw on it or died reading it, or all its slides are hidden),
+When every reader declines a file (the worker threw on it or died reading it, or it read no slide at all),
 `sniffUnreadableDeck` (`ppt-binary.ts`, pure, tested in `tests/main/container-kind.test.ts`) looks
 at its bytes to say what the operator can do, and the deck fails with that `SlideError` code and a
 localized reason (main's `mt()`):
@@ -270,6 +270,7 @@ localized reason (main's `mt()`):
 | `DECK_PASSWORD` | an OLE file with `EncryptionInfo`/`EncryptedPackage` (an encrypted `.pptx`), or a PowerPoint 97 deck with an `EncryptedSummary` stream or the encrypted `CurrentUserAtom.headerToken` | remove the password in PowerPoint and save again |
 | `DECK_OLD_FORMAT` | a `PP40` stream and no `PowerPoint Document` (PowerPoint 4), or a `Current User` too short to be the 97 atom (PowerPoint 95) | open it in a newer PowerPoint and save it as `.pptx` |
 | `NOT_A_PRESENTATION` | anything else | it may be damaged or not a presentation; try saving it again from PowerPoint |
+| `DECK_ALL_HIDDEN` | not asked of the bytes: it was read well and every slide in it is hidden (2026-12-22) | unhide them in PowerPoint and save it again |
 
 The answer is remembered by path and `(size, mtime)` (`unreadableStamp`), so a bad file isn't read
 again on every open and an edited one is. `DECK_TOO_SLOW` is remembered the same way (owner, 2026-11-17): «Retry» reads

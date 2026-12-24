@@ -426,6 +426,17 @@ describe("a linked folder of song files (owner, 2026-11-05)", () => {
     expect(titles).toEqual(["Roca eterna", "Roca eterna"]);
   });
 
+  test("a file its network share fails to read for a moment keeps its song (2026-12-22)", async () => {
+    const folder = fs.mkdtempSync(path.join(tmpDir, "linked-"));
+    fs.writeFileSync(path.join(folder, "uno.cho"), "{title: Roca eterna}\n{start_of_verse}\nRoca de la eternidad\n{end_of_verse}\n");
+    const [roca] = await listSongFolder(folder);
+    vi.spyOn(console, "warn").mockImplementationOnce(() => undefined);
+    const stat = vi.spyOn(fs.promises, "stat").mockRejectedValueOnce(new Error("EIO: i/o error"));
+    expect(await listSongFolder(folder)).toEqual([]);
+    stat.mockRestore();
+    expect((await listSongFolder(folder)).map((song) => song.id)).toEqual([roca!.id]);
+  });
+
   test("a song of a file is saved into its file, and a file changed since is not overwritten", async () => {
     const { listSongFolder, writeSongFile } = await import("../../src/main/services/song-files");
     const folder = fs.mkdtempSync(path.join(tmpDir, "linked-"));

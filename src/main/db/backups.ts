@@ -177,6 +177,17 @@ export function newestDailyCopy(backupDir: string): BackupEntry | null {
   return backupEntries(backupDir).find((entry) => entry.kind === "daily" && entry.programs !== null) ?? null;
 }
 
+/**
+ * The error of a database file emptied to 0 bytes (a full disk, an antivirus, a sync) while a daily copy is there to
+ * put back; `null` for anything else. SQLite opens such a file as a new database, with no error: the church's programs
+ * and songs were gone without a word, and each day's copy of the empty one rotated a good one out (2026-12-22, RB-05).
+ */
+export function emptiedDatabase(dbFilePath: string, backupDir: string): Error | null {
+  const size = fs.statSync(dbFilePath, { throwIfNoEntry: false })?.size;
+  if (size !== 0 || !newestDailyCopy(backupDir)) return null;
+  return Object.assign(new Error(`${path.basename(dbFilePath)} is empty (0 bytes)`), { code: "SQLITE_NOTADB" });
+}
+
 /** Whether a launch failed because the database file is damaged, which a copy can mend; not a migration that
  *  failed on sound data, which a day-old copy would only fail again. */
 export function isDamagedDatabase(error: unknown): boolean {

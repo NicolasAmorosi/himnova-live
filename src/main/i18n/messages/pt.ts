@@ -78,6 +78,8 @@ const pt: MainMessages = {
       "A apresentação tem senha para abrir. Abra-a no PowerPoint, remova a senha (Arquivo ▸ Informações ▸ Proteger Apresentação) e salve de novo.",
     deckOldFormat:
       "A apresentação é do PowerPoint 95 ou anterior, um formato que o Himnova Live não lê. Abra-a em um PowerPoint mais novo e salve como .pptx.",
+    deckAllHidden:
+      "Exiba os slides no PowerPoint. Estão todos ocultos: clique direito ▸ Ocultar slide, e salve de novo.",
     notAPresentation:
       "Não foi possível abrir o arquivo como apresentação: ele pode estar corrompido ou não ser uma apresentação. Tente abri-lo no PowerPoint e salvá-lo de novo como .pptx.",
     deckTooSlow:

@@ -78,6 +78,8 @@ const it: MainMessages = {
       "La presentazione ha una password di apertura. Aprila in PowerPoint, rimuovi la password (File ▸ Informazioni ▸ Proteggi presentazione) e salvala di nuovo.",
     deckOldFormat:
       "La presentazione è di PowerPoint 95 o precedente, un formato che Himnova Live non legge. Aprila in un PowerPoint più recente e salvala come .pptx.",
+    deckAllHidden:
+      "Mostra le diapositive in PowerPoint. Sono tutte nascoste: clic destro ▸ Nascondi diapositiva, e salvala di nuovo.",
     notAPresentation:
       "Impossibile aprire il file come presentazione: potrebbe essere danneggiato o non essere una presentazione. Prova ad aprirlo in PowerPoint e a salvarlo di nuovo come .pptx.",
     deckTooSlow:

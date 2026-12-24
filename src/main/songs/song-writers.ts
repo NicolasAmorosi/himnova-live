@@ -1,5 +1,5 @@
 import { CHORD_PATTERN, isSectionLabel, sectionLabel, writtenLines } from "@shared/song-text";
-import type { Locale } from "@shared/types/settings";
+import { LOCALES, type Locale } from "@shared/types/settings";
 import type { SongChord, SongSection, SongSectionType, SongUpsert } from "@shared/types/song";
 import { readOpenLyrics } from "./openlp";
 import {
@@ -368,7 +368,13 @@ function chordProBody(song: WrittenSong): string[] {
       `{start_of_${env}: ${label(section)}}`,
       ...section.slides.flatMap((slide, at) => [
         ...(at > 0 ? [""] : []),
-        ...slide.lines.map((line, index) => chordProLine(line, slide.chords?.[index])),
+        ...slide.lines.map((line, index) => {
+          const written = chordProLine(line, slide.chords?.[index]);
+          // «Coro:» as a section's first line would be read as its name: an empty annotation, which every reader drops,
+          // keeps it words (2026-12-22, RB-06).
+          const named = at === 0 && index === 0 && written.endsWith(":") && LOCALES.some((locale) => isSectionLabel(written, locale));
+          return named ? `${written}[*]` : written;
+        }),
       ]),
       `{end_of_${env}}`,
     );

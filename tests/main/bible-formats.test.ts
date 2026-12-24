@@ -399,6 +399,16 @@ describe("a file its reader cannot finish", () => {
     expect(causeOf(sqlite)).toBe(mt("bible.sqliteUnreadable"));
   });
 
+  test.each([
+    ["zefania", `<XMLBIBLE><BIBLEBOOK bnumber="1"><CHAPTER cnumber="1"><VERS vnumber="1">En el principio</VERS>\n`, "</CHAPTER></BIBLEBOOK></XMLBIBLE>"],
+    ["usfx", `<usfx><book id="GEN"><c id="1"/><v id="1"/>En el principio<ve/>\n`, "</book></usfx>"],
+    ["osis", `<osis><osisText><div type="book" osisID="Gen"><chapter osisID="Gen.1"><verse osisID="Gen.1.1">En el principio</verse>\n`, "</chapter></div></osisText></osis>"],
+  ])("a %s cut between two verses is refused, not installed with what it has", (format, head, tail) => {
+    // The parser closes what the file left open, so half a download came in as a whole Bible (2026-12-22, RB-01).
+    expect(parseBibleFile(write(`${format}-whole.xml`, head + tail)).books).toHaveLength(1);
+    expect(causeOf(write(`${format}-cut.xml`, head))).toBe(mt("bible.xmlBroken", { file: `${format}-cut.xml` }));
+  });
+
   test("gone from the disk is told as a file to look for, not as a damaged one", () => {
     // `bibleFileHash` is an import's first read of the file, in the handler and on the Bible thread.
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);

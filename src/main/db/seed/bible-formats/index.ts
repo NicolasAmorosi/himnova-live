@@ -83,6 +83,15 @@ function detectTextFormat(head: string, filePath: string): BibleFormat {
   throw new BibleFormatError(mt("bible.unknownFormat", { file: path.basename(filePath) }));
 }
 
+/** The root's end tag. The XML parser asks for no closing tag, so a download cut half-way read as a whole Bible: 50 of 59
+ *  cuts of a Zefania were installed, most of them without most of their books (2026-12-22 audit, RB-01). Only this and
+ *  not a full validation: real modules carry loose XML that reads well. */
+const ROOT_END = {
+  zefania: /<\/\s*XMLBIBLE\s*>/i,
+  usfx: /<\/\s*usfx\s*>/i,
+  osis: /<\/\s*osis(Text)?\s*>/i,
+} as const;
+
 /**
  * The single text entry of a zipped module.
  *
@@ -137,6 +146,7 @@ export function parseBibleFile(filePath: string): ParsedBible {
       ? extractFromZip(filePath)
       : fs.readFileSync(filePath);
     const text = decodeText(raw);
+    if (format !== "json" && !ROOT_END[format].test(text)) throw new Error("the root element is never closed");
 
     switch (format) {
       case "json":
