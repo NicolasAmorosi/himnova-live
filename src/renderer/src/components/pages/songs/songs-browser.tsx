@@ -13,7 +13,6 @@ import {
 } from "@renderer/components/ui";
 import { PanelBody, PanelFooter } from "@renderer/components/shared/panel";
 import { FolderRefreshButton, LibraryFilterBar } from "@renderer/components/shared/library-filter-bar";
-import { ConfirmModal } from "@renderer/components/shared/modal";
 import { ModalBoundary } from "@renderer/components/shared/modal-boundary";
 import { useRecovering } from "@renderer/components/shared/editor-screen";
 import { api } from "@renderer/lib/api";
@@ -28,13 +27,13 @@ import {
   setSongSort,
   songView,
   unlinkSongFolder,
-  songDeleteTarget,
-  type SongDeleteTarget,
+  deleteSong,
 } from "@renderer/lib/actions/songs";
 import { goLive } from "@renderer/lib/actions/playback";
 import { relocateFolder } from "@renderer/lib/actions/relocate-asset";
 import { useDebouncedCallback } from "@renderer/lib/hooks/use-debounced-callback";
 import { folderName } from "@renderer/lib/media-view";
+import { inLibrary } from "@renderer/lib/named-list";
 import { findSong, sortSongs, useSongStore } from "@renderer/stores/song.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
@@ -42,7 +41,6 @@ import { useProgramStore } from "@renderer/stores/program.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { parseSnippet } from "@shared/types/bible";
 import { SONG_SORT_ORDERS, type Song, type SongSearchHit, type SongSortOrder } from "@shared/types/song";
-import { DeleteSongConfirm } from "./delete-song-confirm";
 import { SongEditorModal } from "./SongEditorModal";
 import { SongThemesModal } from "./SongThemesModal";
 
@@ -74,7 +72,8 @@ const LIBRARY = "library";
  */
 export function SongsBrowser() {
   const { locale, t } = useI18n();
-  const songs = useSongStore((s) => s.songs);
+  const allSongs = useSongStore((s) => s.songs);
+  const songs = useMemo(() => inLibrary(allSongs), [allSongs]);
   const listings = useSongStore((s) => s.folderListings);
   const sort = useSettingsStore((s) => s.settings["songs.sort"]);
   const linked = useSettingsStore((s) => s.settings["songs.linkedFolders"]);
@@ -92,8 +91,6 @@ export function SongsBrowser() {
   const [editing, setEditing] = useState<{ songId: number | null } | null>(null);
   const [themesOpen, setThemesOpen] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [confirmUnlink, setConfirmUnlink] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState<SongDeleteTarget | null>(null);
   const runImport = () => {
     setImporting(true);
     void importSongs().finally(() => setImporting(false));
@@ -109,6 +106,7 @@ export function SongsBrowser() {
     if (recoveredTheme) setThemesOpen(true);
   }, [recoveredTheme]);
 
+  // Not one taken out of the library a moment ago, which PREVIEW still holds: the footer acts on what the list shows.
   const previewed = findSong(songs, previewedId);
   // Only a library song: a folder's song is its file, and the app never
   // deletes one — even when it was previewed before switching views.
@@ -171,7 +169,7 @@ export function SongsBrowser() {
           <Tooltip content={t("resources.removeFolderHint")}>
             <IconButton
               aria-label={t("resources.removeFolder")}
-              onClick={() => setConfirmUnlink(view)}
+              onClick={() => void unlinkSongFolder(view)}
               size="sm"
               variant="ghost"
             >
@@ -287,14 +285,13 @@ export function SongsBrowser() {
             </IconButton>
           </Tooltip>
         ) : null}
-        {/* Like Media's ✕ (owner, 2026-11-05) — but a song lives only here, so
-            this deletes it, asked first. Not in a folder's view, like Media's. */}
+        {/* Media's ✕, with its «Deshacer». Not in a folder's view, like Media's. */}
         {folder === null ? (
           <Tooltip content={t("songs.removeHint")}>
             <IconButton
               aria-label={t("songs.remove")}
               disabled={!deletable}
-              onClick={() => deletable && void songDeleteTarget(deletable.id).then(setDeleting)}
+              onClick={() => deletable && void deleteSong(deletable.id)}
               size="sm"
               variant="ghost"
             >
@@ -369,26 +366,6 @@ export function SongsBrowser() {
       >
         <SongThemesModal onOpenChange={setThemesOpen} open={themesOpen} />
       </ModalBoundary>
-
-      <DeleteSongConfirm
-        onOpenChange={(open) => {
-          if (!open) setDeleting(null);
-        }}
-        target={deleting}
-      />
-
-      {/* Asked first, like Media's: the view the operator had open
-          disappearing looks like data loss even though no file is touched. */}
-      <ConfirmModal
-        confirmLabel={t("resources.removeFolder")}
-        description={t("resources.removeFolderConfirmBody", { folder: confirmUnlink ? folderName(confirmUnlink) : "" })}
-        onConfirm={() => (confirmUnlink ? unlinkSongFolder(confirmUnlink) : undefined)}
-        onOpenChange={(open) => {
-          if (!open) setConfirmUnlink(null);
-        }}
-        open={confirmUnlink !== null}
-        title={t("resources.removeFolderConfirmTitle")}
-      />
     </>
   );
 }

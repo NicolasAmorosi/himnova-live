@@ -1,35 +1,22 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { ConfirmModal } from "@renderer/components/shared/modal";
 import { EditorScreen, useEditorDraft } from "@renderer/components/shared/editor-screen";
-import { ProgramUsages } from "@renderer/components/shared/program-usages";
 import { Button, EmptyState, Icon, Inspector, ListRow, type MenuOption } from "@renderer/components/ui";
 import { useEditorLibrary } from "@renderer/lib/hooks/use-editor-library";
 import { toast } from "@renderer/lib/toast";
 import { hideDragGhost, OVERLAY_PLATE_MIME } from "@renderer/lib/dnd";
-import { copyName } from "@renderer/lib/named-list";
-import {
-  deletePlate,
-  duplicatePlate,
-  isPlateInSchedule,
-  isPlateUp,
-  plateUsages,
-  reorderPlates,
-  savePlate,
-} from "@renderer/lib/actions/overlays";
+import { copyName, inLibrary } from "@renderer/lib/named-list";
+import { deletePlate, duplicatePlate, reorderPlates, savePlate } from "@renderer/lib/actions/overlays";
 import { useOverlayStore } from "@renderer/stores/overlay.store";
 import { PLATE_NAME_MAX_LENGTH } from "@shared/overlay-validators";
-import type { Plate, PlateUsage } from "@shared/types/overlay";
+import type { Plate } from "@shared/types/overlay";
 import { emptyPlateDraft, isPlateDraftSavable, toPlateDraft, toPlateUpsert, type PlateDraft } from "./plate-draft";
 import { PlateForm } from "./plate-form";
 import { PlatePreview } from "./plate-preview";
 import { PLATE_KIND_ICON, PLATE_KIND_LABEL } from "./plate-display";
 
 type Editing = { plateId: number | null; draft: PlateDraft; baseline: PlateDraft };
-
-type Pending =
-  | { kind: "discard"; go: () => void }
-  | { kind: "delete"; plateId: number; up: boolean; usages: PlateUsage[]; inSchedule: boolean };
 
 /**
  * The plate editor — the same full-screen layout and the same EXPLICIT save as
@@ -40,9 +27,11 @@ type Pending =
  */
 export function PlatesModal({ onOpenChange, open }: { onOpenChange: (open: boolean) => void; open: boolean }) {
   const t = useT();
-  const plates = useOverlayStore((s) => s.plates);
+  const allPlates = useOverlayStore((s) => s.plates);
+  const plates = useMemo(() => inLibrary(allPlates), [allPlates]);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
+  /** Leaving with unsaved changes: what to do once the operator discards them. */
+  const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
   const [saving, setSaving] = useState(false);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
   const images = useEditorLibrary(open, "image", "plates");
@@ -56,7 +45,7 @@ export function PlatesModal({ onOpenChange, open }: { onOpenChange: (open: boole
   useEffect(() => {
     if (!open) {
       setEditing(null);
-      setPending(null);
+      setPendingDiscard(null);
       return;
     }
     // With no plate yet, the only thing to do here is make one — and the
@@ -81,7 +70,7 @@ export function PlatesModal({ onOpenChange, open }: { onOpenChange: (open: boole
   );
 
   function leaveEditing(go: () => void) {
-    if (dirty) setPending({ kind: "discard", go });
+    if (dirty) setPendingDiscard(() => go);
     else go();
   }
 
@@ -123,20 +112,8 @@ export function PlatesModal({ onOpenChange, open }: { onOpenChange: (open: boole
     toast.success(t("plates.saved", { name: copy.name }));
   }
 
-  /** The usages are read BEFORE the dialog opens, like `ScenesModal`'s: they
-   *  are what turns a plain "are you sure" into the forced delete. */
-  async function askToDelete(plateId: number) {
-    setPending({
-      kind: "delete",
-      plateId,
-      up: isPlateUp(plateId),
-      usages: await plateUsages(plateId),
-      inSchedule: isPlateInSchedule(plateId),
-    });
-  }
-
-  async function handleDelete(plateId: number, force: boolean) {
-    if (!(await deletePlate(plateId, force))) return;
+  async function handleDelete(plateId: number) {
+    if (!(await deletePlate(plateId))) return;
     const index = plates.findIndex((plate) => plate.id === plateId);
     const next = plates[index + 1] ?? plates[index - 1] ?? null;
     setEditing(next ? { plateId: next.id, draft: toPlateDraft(next), baseline: toPlateDraft(next) } : null);
@@ -240,7 +217,8 @@ export function PlatesModal({ onOpenChange, open }: { onOpenChange: (open: boole
             // Through the guard like every other exit from the form: the copy
             // is made of the SAVED plate and replaces the open form.
             if (command === "duplicate") leaveEditing(() => void handleDuplicate(plateId));
-            else void askToDelete(plateId);
+            // «Deshacer» brings the saved plate back, never what was being typed: that is asked about.
+            else leaveEditing(() => void handleDelete(plateId));
           },
           options: menuOptions,
         }}
@@ -292,45 +270,16 @@ export function PlatesModal({ onOpenChange, open }: { onOpenChange: (open: boole
       </EditorScreen>
 
       <ConfirmModal
-        confirmLabel={
-          pending?.kind !== "delete"
-            ? t("plates.discard")
-            : pending.usages.length > 0
-              ? t("plates.deleteAnyway")
-              : t("common.delete")
-        }
-        danger={pending?.kind === "delete"}
-        onSave={pending?.kind === "discard" && canSave ? handleSave : undefined}
-        description={
-          pending?.kind !== "delete" ? (
-            t("plates.discardBody")
-          ) : (
-            <div className="flex flex-col gap-3">
-              {pending.usages.length > 0 ? (
-                <ProgramUsages
-                  intro={t("plates.deleteInUseIntro")}
-                  usages={pending.usages}
-                  warning={pending.up ? t("plates.deleteInUseUpWarning") : t("plates.deleteInUseWarning")}
-                />
-              ) : (
-                <p>{pending.up ? t("plates.deleteUpBody") : t("plates.deleteBody")}</p>
-              )}
-              {/* The open order of service is no saved program: said apart. */}
-              {pending.inSchedule ? <p>{t("schedule.inOpenSchedule")}</p> : null}
-            </div>
-          )
-        }
-        onConfirm={async () => {
-          if (!pending) return;
-          // `force` only ever means "the operator read the list and said yes".
-          if (pending.kind === "delete") await handleDelete(pending.plateId, pending.usages.length > 0);
-          else pending.go();
-        }}
+        confirmLabel={t("plates.discard")}
+        danger
+        description={t("plates.discardBody")}
+        onConfirm={() => pendingDiscard?.()}
         onOpenChange={(next) => {
-          if (!next) setPending(null);
+          if (!next) setPendingDiscard(null);
         }}
-        open={pending !== null}
-        title={pending?.kind === "delete" ? t("plates.deleteTitle") : t("plates.discardTitle")}
+        onSave={canSave ? handleSave : undefined}
+        open={pendingDiscard !== null}
+        title={t("plates.discardTitle")}
       />
     </>
   );

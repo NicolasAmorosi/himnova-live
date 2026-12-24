@@ -138,9 +138,10 @@ export const programItems = sqliteTable(
     }),
 
     /** The saved time scene a `utility` row projects. `restrict` for the same
-     *  reason `media_asset_id` has it: a program that silently loses a row
-     *  when a list is tidied is worse than a delete the operator has to
-     *  confirm. Declared AFTER `utilityScenes` exists at module scope, which
+     *  reason `media_asset_id` has it: a program never loses a row because a
+     *  list was tidied. Taking something out of the library only marks it
+     *  (`removed`, `media_assets.in_library`), so nothing asks for this delete
+     *  any more; the FK is the net under that. Declared AFTER `utilityScenes` exists at module scope, which
      *  is why the reference is a thunk. */
     utilitySceneId: integer("utility_scene_id").references(() => utilityScenes.id, {
       onDelete: "restrict",
@@ -153,8 +154,7 @@ export const programItems = sqliteTable(
     }),
 
     /** The song a `song` row projects. `restrict` for the same reason as
-     *  `utility_scene_id`: deleting a song a saved program uses is the
-     *  operator's decision (`song:usages`). */
+     *  `utility_scene_id`. */
     songId: integer("song_id").references(() => songs.id, { onDelete: "restrict" }),
 
     bibleVersionId: integer("bible_version_id").references(() => bibleVersions.id, {
@@ -433,11 +433,10 @@ export const deckVideos = sqliteTable(
  * A single row (`id = 1`), rewritten wholesale: a draft has no history worth
  * keeping and exactly one reader, the next launch.
  *
- * `items` is a JSON blob rather than rows in `program_items` on purpose. A
- * draft has to be able to hold a row pointing at an asset the operator is
- * about to delete, which is precisely what that table's `onDelete: "restrict"`
- * FK exists to forbid — and a draft must never be the thing that blocks a
- * deletion. `DraftRepo.load()` drops whatever no longer resolves instead.
+ * `items` is a JSON blob rather than rows in `program_items` on purpose: a
+ * draft must never be the thing that blocks a deletion, which is what that
+ * table's `onDelete: "restrict"` FK does. What it holds is read by hand where
+ * it matters (`DraftRepo.refs`). `DraftRepo.load()` drops whatever no longer resolves instead.
  */
 export const programDraft = sqliteTable("program_draft", {
   id: integer("id").primaryKey(),
@@ -484,6 +483,9 @@ export const utilityScenes = sqliteTable(
      *  first, a new scene takes `MIN(sort_order) - 1` so it lands on top, and
      *  `reorder()` renormalizes to `0..n-1`. */
     sortOrder: integer("sort_order").notNull().default(0),
+    /** 1 = out of the library, its row kept for what still points at it: a saved program, the open schedule, what is
+     *  live (owner, 2026-12-22). Gone at the next launch once no program does (`purgeRemoved`). */
+    removed: integer("removed").notNull().default(0),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -498,8 +500,8 @@ export const utilityScenes = sqliteTable(
  * shape is a branch in `shared/overlay-validators.ts`, not a migration.
  *
  * `image_asset_id` is `set null`, not `restrict`: the program row references
- * the PLATE, not its picture, so removing the image from the library has no
- * program to protect — the bug simply loses its picture and keeps its text.
+ * the PLATE, not its picture. Taking the image out of the library leaves its
+ * row, so the bug keeps its picture (owner, 2026-12-22).
  */
 export const overlayPlates = sqliteTable(
   "overlay_plates",
@@ -515,6 +517,8 @@ export const overlayPlates = sqliteTable(
     styleJson: text("style_json").notNull(),
     /** Same scheme as `utility_scenes.sort_order`. */
     sortOrder: integer("sort_order").notNull().default(0),
+    /** See `utility_scenes.removed`. */
+    removed: integer("removed").notNull().default(0),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -580,6 +584,8 @@ export const songs = sqliteTable(
     sourceMtime: integer("source_mtime"),
     filePath: text("file_path"),
     lyricsText: text("lyrics_text").notNull(),
+    /** See `utility_scenes.removed`. */
+    removed: integer("removed").notNull().default(0),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },

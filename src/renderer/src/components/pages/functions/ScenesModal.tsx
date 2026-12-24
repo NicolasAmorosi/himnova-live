@@ -1,8 +1,7 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { ConfirmModal } from "@renderer/components/shared/modal";
 import { EditorScreen, EditorStage, useEditorDraft } from "@renderer/components/shared/editor-screen";
-import { ProgramUsages } from "@renderer/components/shared/program-usages";
 import {
   Button,
   EmptyState,
@@ -15,19 +14,12 @@ import {
 import { useEditorLibrary } from "@renderer/lib/hooks/use-editor-library";
 import { toast } from "@renderer/lib/toast";
 import { hideDragGhost, UTILITY_SCENE_MIME } from "@renderer/lib/dnd";
-import { copyName } from "@renderer/lib/named-list";
-import {
-  deleteScene,
-  duplicateScene,
-  isSceneInSchedule,
-  reorderScenes,
-  saveScene,
-  sceneUsages,
-} from "@renderer/lib/actions/utility";
+import { copyName, inLibrary } from "@renderer/lib/named-list";
+import { deleteScene, duplicateScene, reorderScenes, saveScene } from "@renderer/lib/actions/utility";
 import { useUtilityStore } from "@renderer/stores/utility.store";
 import { SCENE_NAME_MAX_LENGTH } from "@shared/scene-validators";
 import { isCountdownTool } from "@shared/types/timer";
-import type { UtilityScene, UtilitySceneUsage } from "@shared/types/utility";
+import type { UtilityScene } from "@shared/types/utility";
 import { emptySceneDraft, isDraftSavable, toDraft, toUpsert, type SceneDraft } from "./scene-draft";
 import { SceneForm } from "./scene-form";
 import { ScenePreview } from "./scene-preview";
@@ -35,15 +27,6 @@ import { TOOL_ICON, TOOL_LABEL } from "./tool-display";
 
 /** Which row the form is editing. `null` = a scene that does not exist yet. */
 type Editing = { sceneId: number | null; draft: SceneDraft; baseline: SceneDraft };
-
-/** What a confirmation is about to do once the operator says yes. A delete
- *  carries the saved programs it would break, read BEFORE the dialog opens: a
- *  list that arrives while the operator is already reading would change the
- *  question under them, and an empty one is the ordinary case rather than a
- *  loading state. */
-type Pending =
-  | { kind: "discard"; go: () => void }
-  | { kind: "delete"; sceneId: number; usages: UtilitySceneUsage[]; inSchedule: boolean };
 
 /**
  * The scene editor, full screen (`EditorScreen`): the scenes on the left, the
@@ -62,9 +45,11 @@ type Pending =
  */
 export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boolean) => void; open: boolean }) {
   const t = useT();
-  const scenes = useUtilityStore((s) => s.scenes);
+  const allScenes = useUtilityStore((s) => s.scenes);
+  const scenes = useMemo(() => inLibrary(allScenes), [allScenes]);
   const [editing, setEditing] = useState<Editing | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
+  /** Leaving with unsaved changes: what to do once the operator discards them. */
+  const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
   const [saving, setSaving] = useState(false);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
   const images = useEditorLibrary(open, "image", "scenes");
@@ -87,7 +72,7 @@ export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boole
   useEffect(() => {
     if (!open) {
       setEditing(null);
-      setPending(null);
+      setPendingDiscard(null);
       return;
     }
     // With no scene left, the only thing to do here is make one (see the same
@@ -114,7 +99,7 @@ export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boole
    *  can only ever be lost through the confirmation. */
   function leaveEditing(go: () => void) {
     if (dirty) {
-      setPending({ kind: "discard", go });
+      setPendingDiscard(() => go);
       return;
     }
     go();
@@ -157,15 +142,8 @@ export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boole
     toast.success(t("scenes.saved", { name: copy.name }));
   }
 
-  /** Opens the confirmation, having first asked which saved programs the
-   *  scene appears in — that answer is what turns a plain "are you sure" into
-   *  the forced delete, so it has to be in hand before the dialog is. */
-  async function askToDelete(sceneId: number) {
-    setPending({ kind: "delete", sceneId, usages: await sceneUsages(sceneId), inSchedule: isSceneInSchedule(sceneId) });
-  }
-
-  async function handleDelete(sceneId: number, force: boolean) {
-    if (!(await deleteScene(sceneId, force))) return;
+  async function handleDelete(sceneId: number) {
+    if (!(await deleteScene(sceneId))) return;
     // The list in the store has already been refreshed by `deleteScene`; this
     // reads the version this render closed over, which is why the next scene
     // is picked by position rather than by "whatever is first now".
@@ -281,7 +259,8 @@ export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boole
             // Through the guard like every other exit from the form: the copy
             // is made of the SAVED scene and replaces the open form.
             if (command === "duplicate") leaveEditing(() => void handleDuplicate(sceneId));
-            else void askToDelete(sceneId);
+            // «Deshacer» brings the saved scene back, never what was being typed: that is asked about.
+            else leaveEditing(() => void handleDelete(sceneId));
           },
           options: menuOptions,
         }}
@@ -350,46 +329,16 @@ export function ScenesModal({ onOpenChange, open }: { onOpenChange: (open: boole
       </EditorScreen>
 
       <ConfirmModal
-        confirmLabel={
-          pending?.kind !== "delete"
-            ? t("scenes.discard")
-            : pending.usages.length > 0
-              ? t("scenes.deleteAnyway")
-              : t("common.delete")
-        }
-        danger={pending?.kind === "delete"}
-        onSave={pending?.kind === "discard" && canSave ? handleSave : undefined}
-        description={
-          pending?.kind !== "delete" ? (
-            t("scenes.discardBody")
-          ) : (
-            <div className="flex flex-col gap-3">
-              {pending.usages.length > 0 ? (
-                <ProgramUsages
-                  intro={t("scenes.deleteInUseIntro")}
-                  usages={pending.usages}
-                  warning={t("scenes.deleteInUseWarning")}
-                />
-              ) : (
-                <p>{t("scenes.deleteBody")}</p>
-              )}
-              {/* The open order of service is no saved program: said apart. */}
-              {pending.inSchedule ? <p>{t("schedule.inOpenSchedule")}</p> : null}
-            </div>
-          )
-        }
-        onConfirm={async () => {
-          if (!pending) return;
-          // `force` is exactly "the operator has just read which programs this
-          // breaks and said yes anyway" — never a flag the UI sets on its own.
-          if (pending.kind === "delete") await handleDelete(pending.sceneId, pending.usages.length > 0);
-          else pending.go();
-        }}
+        confirmLabel={t("scenes.discard")}
+        danger
+        description={t("scenes.discardBody")}
+        onConfirm={() => pendingDiscard?.()}
         onOpenChange={(next) => {
-          if (!next) setPending(null);
+          if (!next) setPendingDiscard(null);
         }}
-        open={pending !== null}
-        title={pending?.kind === "delete" ? t("scenes.deleteTitle") : t("scenes.discardTitle")}
+        onSave={canSave ? handleSave : undefined}
+        open={pendingDiscard !== null}
+        title={t("scenes.discardTitle")}
       />
     </>
   );

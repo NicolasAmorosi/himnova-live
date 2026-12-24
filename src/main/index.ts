@@ -56,6 +56,7 @@ import { initSlidesSubsystem, shutdownSlides } from "./slides/deck-service";
 import { cancelAllPrewarmBatches } from "./services/prewarm-service";
 import { isRasterizerWindow } from "./slides/rasterizer";
 import { startLibrarySweepScheduler } from "./services/library-sweeper";
+import { purgeRemoved } from "./services/removal";
 import { pruneThumbCache } from "./media/thumbnail-service";
 import { backfillContentHashes } from "./media/content-hash";
 import { initEngineAssets, shutdownEngineAssets } from "./media/engine-assets";
@@ -189,6 +190,7 @@ function initDatabase(): boolean {
       isNewProfile,
     );
   }
+  purgeRemoved();
   return hadDatabase;
 }
 

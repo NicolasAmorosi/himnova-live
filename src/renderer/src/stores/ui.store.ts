@@ -39,13 +39,6 @@ type UiStoreState = {
   whatsNewOpen: boolean;
   openWhatsNew: () => void;
   closeWhatsNew: () => void;
-  /** The asset whose "remove anyway" confirmation is open, `null` when
-   *  none. Here for the same reason as `settingsSection`: the offer is a toast
-   *  action raised from `lib/actions/remove-asset.ts`, with no component tree
-   *  under it. Global also means the dialog can be rendered ONCE, in `App`,
-   *  rather than by every mounted `MediaBrowser` — see `F1`. */
-  removeAssetConfirmId: number | null;
-  setRemoveAssetConfirmId: (id: number | null) => void;
   /** "Close anyway?" — raised from `effects/draft-autosave.ts` when main
    *  asks whether the window may close, which again is not a component's
    *  question to ask. `null` when closed; otherwise why it is asking. */
@@ -75,8 +68,6 @@ export const useUiStore = create<UiStoreState>((set) => ({
   whatsNewOpen: false,
   openWhatsNew: () => set({ settingsSection: null, whatsNewOpen: true }),
   closeWhatsNew: () => set({ whatsNewOpen: false }),
-  removeAssetConfirmId: null,
-  setRemoveAssetConfirmId: (removeAssetConfirmId) => set({ removeAssetConfirmId }),
   closeGuard: null,
   setCloseGuard: (closeGuard) => set({ closeGuard }),
   unsavedEditors: 0,

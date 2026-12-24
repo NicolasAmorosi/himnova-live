@@ -1,5 +1,5 @@
 import path from "node:path";
-import { and, eq, gte, inArray, isNotNull, isNull, lt, max, or } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, max, or } from "drizzle-orm";
 import Database from "better-sqlite3";
 import type { Db } from "../client";
 import { songs, songThemes, songUses } from "../schema";
@@ -30,6 +30,7 @@ function toSong(row: typeof songs.$inferSelect): Song {
     file:
       row.sourceFolder !== null && row.sourceFile !== null ? path.join(row.sourceFolder, row.sourceFile) : row.filePath,
     updatedAt: row.updatedAt,
+    ...(row.removed ? { removed: true as const } : {}),
   };
 }
 
@@ -180,8 +181,13 @@ export class SongsRepo {
     return this.create({ ...rest, title });
   }
 
-  /** A song a saved program still uses is refused as `SONG_IN_USE` — the
-   *  question `song:usages` answers, same as `OverlaysRepo.delete`. */
+  /** Out of the library, or back in it: see `utility_scenes.removed`. */
+  setRemoved(id: number, removed: boolean): void {
+    this.db.update(songs).set({ removed: removed ? 1 : 0 }).where(eq(songs.id, id)).run();
+  }
+
+  /** For good, a linked folder's song its file no longer holds (`release`). One a saved program still sings is
+   *  refused as `SONG_IN_USE`. */
   delete(id: number): void {
     try {
       this.db.delete(songs).where(eq(songs.id, id)).run();
@@ -261,6 +267,7 @@ export class SongsRepo {
              snippet(songs_fts, 3, char(1), char(2), '…', 10) AS snippet
       FROM songs_fts
       JOIN songs ON songs.id = songs_fts.rowid
+       AND songs.removed = 0
        AND ${folder === null ? "songs.source_folder IS NULL" : "songs.source_folder = @folder"}
       WHERE songs_fts MATCH @query
       ORDER BY bm25(songs_fts, 10.0, 8.0, 3.0, 1.0)
@@ -281,9 +288,10 @@ export class SongsRepo {
     }
   }
 
-  /** The library's songs — what an import checks for repeats against. */
+  /** The library's songs, the ones taken out of it first: what an import checks for repeats against, where the last
+   *  of two the same is the one it finds. */
   listLibrary(): Song[] {
-    return this.db.select().from(songs).where(isNull(songs.sourceFolder)).all().map(toSong);
+    return this.db.select().from(songs).where(isNull(songs.sourceFolder)).orderBy(desc(songs.removed)).all().map(toSong);
   }
 
   /** The file a song is saved into, which song of it, and its mtime when last
@@ -319,7 +327,7 @@ export class SongsRepo {
   /** The songs the unsaved order of service sings (`program_draft`): no
    *  foreign key guards them, as one guards a saved program's. */
   private drafted(): ReadonlySet<number> {
-    return new DraftRepo(this.db).songIds();
+    return new DraftRepo(this.db).refs().songs;
   }
 
   /** A linked folder's song its file no longer holds: gone, unless a saved

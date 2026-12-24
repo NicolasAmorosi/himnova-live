@@ -22,7 +22,7 @@ import {
 import { toast } from "@renderer/lib/toast";
 import { useSettledSongFit } from "@renderer/lib/song-fit";
 import { footerAt, slideLines, slideTranslation, songOutputFor } from "@renderer/lib/song-output";
-import { duplicateSong, saveSong, songDeleteTarget, type SongDeleteTarget } from "@renderer/lib/actions/songs";
+import { deleteSong, duplicateSong, saveSong } from "@renderer/lib/actions/songs";
 import { findSong, resolveSong, themeForSong, useSongStore } from "@renderer/stores/song.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { INSTANT_TRANSITION, type ProjectionOutput } from "@shared/types/projection";
@@ -53,7 +53,6 @@ import {
   withHeadersWritten,
   type SongDraft,
 } from "./song-draft";
-import { DeleteSongConfirm } from "./delete-song-confirm";
 import { SongOrderField } from "./song-order-field";
 
 
@@ -97,7 +96,6 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
   const [textTab, setTextTab] = useState<"lyrics" | "translation">("lyrics");
   /** Leaving with unsaved changes: what to do once the operator discards them. */
   const [pendingDiscard, setPendingDiscard] = useState<(() => void) | null>(null);
-  const [deleting, setDeleting] = useState<SongDeleteTarget | null>(null);
   const [saving, setSaving] = useState(false);
   /** The save in flight: ⌘S and a click — or the leave dialog's «Guardar y
    *  salir» — at once share it, never creating the song twice. */
@@ -124,7 +122,6 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
     setCaret(null);
     setTextTab("lyrics");
     setPendingDiscard(null);
-    setDeleting(null);
     // A new song is named first (2026-11-05 review: the caret went to the
     // lyrics and the empty title read as a heading). On the next frame, so it
     // lands after the dialog has put its own first focus.
@@ -302,8 +299,8 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
     }
   }
 
-  async function askToDelete(id: number) {
-    setDeleting(await songDeleteTarget(id));
+  async function handleDelete(id: number) {
+    if (await deleteSong(id)) onOpenChange(false);
   }
 
   /** A song read from a linked folder's file: saving writes the file too, and
@@ -462,7 +459,8 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
             : {
                 onSelect: (command) => {
                   if (command === "duplicate") leaveEditing(() => void handleDuplicate());
-                  else void askToDelete(currentId);
+                  // «Deshacer» brings the saved song back, never what was being typed: that is asked about.
+                  else leaveEditing(() => void handleDelete(currentId));
                 },
                 options: menuOptions,
               }
@@ -558,6 +556,7 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
 
       <ConfirmModal
         confirmLabel={t("songs.discard")}
+        danger
         description={t("songs.discardBody")}
         onConfirm={() => pendingDiscard?.()}
         onSave={canSave ? handleSave : undefined}
@@ -566,13 +565,6 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
         }}
         open={pendingDiscard !== null}
         title={t("songs.discardTitle")}
-      />
-      <DeleteSongConfirm
-        onDeleted={() => onOpenChange(false)}
-        onOpenChange={(next) => {
-          if (!next) setDeleting(null);
-        }}
-        target={deleting}
       />
     </>
   );

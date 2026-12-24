@@ -120,7 +120,7 @@ describe("the plate validator", () => {
 });
 
 describe("OverlaysRepo", () => {
-  test("round-trips create, update, duplicate and delete, newest on top", () => {
+  test("round-trips create, update, duplicate and removal, newest on top", () => {
     const first = repo.create(lowerThird({ name: "  Primera  " }));
     expect(first.name).toBe("Primera");
     const second = repo.create(lowerThird({ name: "Segunda" }));
@@ -132,8 +132,10 @@ describe("OverlaysRepo", () => {
     expect(copy).toMatchObject({ name: "Primera (copia)", title: "Otro" });
 
     expect(repo.reorder([first.id, second.id, copy.id]).map((p) => p.id)).toEqual([first.id, second.id, copy.id]);
-    for (const plate of repo.list()) repo.delete(plate.id);
-    expect(repo.list()).toEqual([]);
+    repo.setRemoved(second.id, true);
+    expect(repo.list().map((p) => p.removed)).toEqual([undefined, true, undefined]);
+    repo.setRemoved(second.id, false);
+    expect(repo.get(second.id)).toEqual(second);
   });
 
   test("a broken row still comes back as a plate that projects", () => {
@@ -147,14 +149,12 @@ describe("OverlaysRepo", () => {
     const plate = repo.get(id)!;
     expect(plate.position).toBe("bottom-left");
     expect(plate.style).toEqual(DEFAULT_PLATE_STYLE);
-    repo.delete(id);
   });
 
-  test("removing a bug's image from the library keeps the bug, without its picture", () => {
+  test("a bug whose image has no row any more keeps the bug, without its picture", () => {
     const assetId = insertImage();
     const bug = repo.create(lowerThird({ kind: "bug", position: "top-right", imageAssetId: assetId }));
     sqlite.prepare("DELETE FROM media_assets WHERE id = ?").run(assetId);
     expect(repo.get(bug.id)).toMatchObject({ imageAssetId: null, title: "Juan Pérez" });
-    repo.delete(bug.id);
   });
 });

@@ -1,7 +1,6 @@
 import type { Handlers } from "../register";
-import { getDbHandle, getProgramsRepo, getSettingsRepo, getSongsRepo } from "../../services/repos";
+import { getDbHandle, getSettingsRepo, getSongsRepo } from "../../services/repos";
 import { writeDurably } from "../../db/client";
-import { removeSong } from "../../services/removal";
 import { importSongFiles } from "../../services/song-import";
 import { listSongFolder, saveSong } from "../../services/song-files";
 import { exportSongUsage } from "../../services/song-usage";
@@ -53,7 +52,7 @@ export const songsHandlers: Pick<
   | "song:update"
   | "song:duplicate"
   | "song:delete"
-  | "song:usages"
+  | "song:restore"
   | "song:search"
   | "song:listFolder"
   | "song:import"
@@ -83,10 +82,8 @@ export const songsHandlers: Pick<
     if (!isSongTitle(title)) throw new IpcError({ code: "INVALID_SONG", message: mt("songs.invalidTitle") });
     return getSongsRepo().duplicate(id, title.trim());
   },
-  "song:delete": ({ id, force }) => {
-    removeSong(id, force ?? false);
-  },
-  "song:usages": ({ id }) => getProgramsRepo().findSongUsages(id),
+  "song:delete": ({ id }) => getSongsRepo().setRemoved(id, true),
+  "song:restore": ({ id }) => getSongsRepo().setRemoved(id, false),
   "song:search": ({ query, limit, folder }) =>
     getSongsRepo().search(query, limit, typeof folder === "string" ? folder : null),
   "song:listFolder": ({ path: folder }) => {

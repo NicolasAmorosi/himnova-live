@@ -116,17 +116,11 @@ export type Plate = {
   /** A bug's image, from the library. Always `null` for a lower third. */
   imageAssetId: number | null;
   style: PlateStyle;
+  /** See `UtilityScene.removed`. */
+  removed?: true;
 };
 
 export type PlateUpsert = Omit<Plate, "id"> & { id?: number };
-
-/** A saved program that still references a plate — the same shape and the
- *  same job as `UtilitySceneUsage`. */
-export type PlateUsage = {
-  programId: number;
-  programName: string;
-  itemCount: number;
-};
 
 /** Default CONTENT values out of the 2026-10-22 identity sheet, the same category as
  *  `DEFAULT_SCENE_STYLE`'s — see the note at the top of `scene-style.ts`. */

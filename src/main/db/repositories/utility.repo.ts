@@ -1,6 +1,5 @@
 import { eq, min } from "drizzle-orm";
-import Database from "better-sqlite3";
-import { IpcError } from "@shared/ipc/result";
+import type Database from "better-sqlite3";
 import type { Db } from "../client";
 import { utilityScenes } from "../schema";
 import { parseJson } from "../parse-json";
@@ -28,6 +27,7 @@ function toScene(row: typeof utilityScenes.$inferSelect): UtilityScene {
     style: normalizeSceneStyle(parseJson(row.styleJson)),
     title: row.title,
     message: row.message,
+    ...(row.removed ? { removed: true as const } : {}),
   };
 }
 
@@ -103,24 +103,9 @@ export class UtilityRepo {
     return this.create({ ...rest, name });
   }
 
-  /** The `ON DELETE restrict` on `program_items.utility_scene_id` surfaces as
-   *  an error code rather than a raw SQLite failure, exactly like
-   *  `MediaRepo.remove`: the renderer's confirmation needs to tell the two
-   *  cases apart, and a saved program that still uses this scene is not an
-   *  error the operator can do nothing about — it is a question
-   *  (`utility:usages`) waiting to be asked. */
-  delete(id: number): void {
-    try {
-      this.db.delete(utilityScenes).where(eq(utilityScenes.id, id)).run();
-    } catch (error) {
-      if (error instanceof Database.SqliteError && error.message.includes("FOREIGN KEY constraint failed")) {
-        throw new IpcError({
-          code: "UTILITY_SCENE_IN_USE",
-          message: `Utility scene ${id} is still referenced by a program item`,
-        });
-      }
-      throw error;
-    }
+  /** Out of the library, or back in it (`removed` in `schema.ts`): the row, and every program that shows it, stays. */
+  setRemoved(id: number, removed: boolean): void {
+    this.db.update(utilityScenes).set({ removed: removed ? 1 : 0 }).where(eq(utilityScenes.id, id)).run();
   }
 
   /** Sort key that puts a brand new scene on top without rewriting every other

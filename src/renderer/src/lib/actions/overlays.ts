@@ -1,11 +1,10 @@
 import { api } from "@renderer/lib/api";
 import { t } from "@renderer/lib/i18n/i18n-provider";
 import { toast } from "@renderer/lib/toast";
-import { useOverlayStore } from "@renderer/stores/overlay.store";
+import { findPlate, useOverlayStore } from "@renderer/stores/overlay.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
-import { usePreviewStore } from "@renderer/stores/preview.store";
-import { useProgramStore } from "@renderer/stores/program.store";
-import type { Plate, PlateUpsert, PlateUsage } from "@shared/types/overlay";
+import type { Plate, PlateUpsert } from "@shared/types/overlay";
+import { offerLibraryUndo } from "./library-undo";
 
 /**
  * Overlay plates: the list's CRUD.
@@ -17,10 +16,6 @@ import type { Plate, PlateUpsert, PlateUsage } from "@shared/types/overlay";
  * Same rule as `lib/actions/utility.ts` for the list: every write re-reads
  * what main answered instead of patching the array.
  */
-
-export function isPlateUp(id: number): boolean {
-  return useProjectionStore.getState().livePlates.some((plate) => plate.id === id);
-}
 
 export function hidePlate(id: number): void {
   useProjectionStore.getState().hidePlate(id);
@@ -64,49 +59,23 @@ export async function duplicatePlate(id: number, name: string): Promise<Plate | 
   }
 }
 
-/**
- * Deletes a plate. One that is up comes OFF the projector first, and the
- * operator is told so — unlike a time scene, a plate has no resolved copy
- * worth keeping on screen: it would be a plate nobody can take down any more,
- * because its row in the list is gone.
- *
- * `force` is `deleteScene`'s: the operator has read which saved programs use
- * it and confirmed anyway. The unsaved schedule and the preview are cleaned
- * here, since no FK reaches them.
- */
-export async function deletePlate(id: number, force = false): Promise<boolean> {
-  const wasUp = isPlateUp(id);
+/** Out of the list only: the programs that show it keep it, and one that is up stays up, taken down from its row in
+ *  LIVE (owner, 2026-12-22). */
+export async function deletePlate(id: number): Promise<boolean> {
+  const plate = findPlate(useOverlayStore.getState().plates, id);
+  if (!plate) return false;
   try {
-    await api.overlays.remove(id, force);
-    if (wasUp) {
-      useProjectionStore.getState().hidePlate(id);
-      toast.info(t("overlays.deletedWhileUp"));
-    }
+    await api.overlays.remove(id);
     await loadPlates();
-    useProgramStore.getState().removeByPlate(id);
-    const target = usePreviewStore.getState().target;
-    if (target?.kind === "plate" && target.plateId === id) usePreviewStore.getState().clear();
+    offerLibraryUndo(plate.name, async () => {
+      await api.overlays.restore(id);
+      await loadPlates();
+    });
     return true;
   } catch (error) {
     console.warn("[overlays] could not delete the plate", error);
     toast.danger(t("overlays.deleteError"));
     return false;
-  }
-}
-
-/** `isSceneInSchedule`, for a plate. */
-export function isPlateInSchedule(id: number): boolean {
-  return useProgramStore.getState().items.some((item) => item.kind === "plate" && item.overlayPlateId === id);
-}
-
-/** Which saved programs a plate appears in. Never throws — `sceneUsages`'s
- *  contract. */
-export async function plateUsages(id: number): Promise<PlateUsage[]> {
-  try {
-    return await api.overlays.usages(id);
-  } catch (error) {
-    console.warn("[overlays] could not read the plate's usages", error);
-    return [];
   }
 }
 

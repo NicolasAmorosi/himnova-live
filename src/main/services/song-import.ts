@@ -219,7 +219,15 @@ async function writeSongs(read: SongsRead): Promise<SongImportResult> {
             repo.tieToFile(existing.id, song.origin);
             known.set(identity, { ...refreshed, file: song.origin.path });
           }
-          repeated += 1;
+          // Taken out of the library, and wanted back in it: the same row again, as with a file (`upsertBatch`).
+          if (existing.removed) {
+            repo.setRemoved(existing.id, false);
+            const { removed: _removed, ...back } = known.get(identity)!;
+            known.set(identity, back);
+            imported += 1;
+          } else {
+            repeated += 1;
+          }
           continue;
         }
         known.set(identity, repo.create(song, song.origin));

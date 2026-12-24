@@ -3,11 +3,10 @@ import { t } from "@renderer/lib/i18n/i18n-provider";
 import { toast } from "@renderer/lib/toast";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { clockForScene, findScene, useUtilityStore } from "@renderer/stores/utility.store";
-import { useProgramStore } from "@renderer/stores/program.store";
-import { usePreviewStore } from "@renderer/stores/preview.store";
 import { holdClock, initialClock, isTimerRunning, resumeClock, seekCountdown } from "@shared/timer";
 import type { TimerClock } from "@shared/types/timer";
-import type { UtilityScene, UtilitySceneUpsert, UtilitySceneUsage } from "@shared/types/utility";
+import type { UtilityScene, UtilitySceneUpsert } from "@shared/types/utility";
+import { offerLibraryUndo } from "./library-undo";
 
 /**
  * The transport: start, pause, resume, reset and seek a scene's clock.
@@ -177,59 +176,23 @@ export async function duplicateScene(id: number, name: string): Promise<UtilityS
   }
 }
 
-/**
- * Deletes a scene. With `force`, the items of every saved program that
- * references it go too, in main's own transaction — the operator has just read
- * the list of those programs and confirmed anyway (see `utility:usages`).
- * Without it, main refuses with `UTILITY_SCENE_IN_USE`, which is what raises
- * that confirmation in the first place.
- *
- * What is on the projector is deliberately left alone. `base` holds a RESOLVED
- * copy of the scene (see `BaseContent`'s `utility` variant), so a countdown
- * that is live keeps counting on the screen the congregation is watching —
- * pulling it out from under them because the operator tidied a list would be
- * the app making a decision about the service. The armed timer does go, in
- * `setScenes`: a transport for a scene that no longer exists can neither be
- * restarted nor projected.
- *
- * The UNSAVED order of service is the one thing main cannot clean up, because
- * a draft is a JSON blob and not rows an FK can reach — so its items are
- * dropped here, the same way `purgeAsset` does it for a deleted asset. The
- * preview follows: a target pointing at a scene that is gone would render a
- * pane that can never explain itself.
- */
-export async function deleteScene(id: number, force = false): Promise<boolean> {
+/** Out of the list only: the programs that show it keep it, and a live or previewed one goes on, its count included
+ *  (owner, 2026-12-22). */
+export async function deleteScene(id: number): Promise<boolean> {
+  const scene = findScene(useUtilityStore.getState().scenes, id);
+  if (!scene) return false;
   try {
-    await api.utility.remove(id, force);
+    await api.utility.remove(id);
     await loadScenes();
-    useProgramStore.getState().removeByUtilityScene(id);
-    const target = usePreviewStore.getState().target;
-    if (target?.kind === "utility" && target.sceneId === id) usePreviewStore.getState().clear();
+    offerLibraryUndo(scene.name, async () => {
+      await api.utility.restore(id);
+      await loadScenes();
+    });
     return true;
   } catch (error) {
     console.warn("[utility] could not delete the scene", error);
     toast.danger(t("utilities.deleteError"));
     return false;
-  }
-}
-
-/** Whether the open order of service has the scene — no saved program lists
- *  that, and `deleteScene` takes it out of there too, so the confirmation says
- *  so (owner, 2026-11-06). */
-export function isSceneInSchedule(id: number): boolean {
-  return useProgramStore.getState().items.some((item) => item.kind === "utility" && item.utilitySceneId === id);
-}
-
-/** Which saved programs an about-to-be-deleted scene appears in. Never throws:
- *  a confirmation that cannot list them still has to open — main refuses the
- *  delete on its own either way, so the worst case is a dialog with less to
- *  say, never a delete that slips through. */
-export async function sceneUsages(id: number): Promise<UtilitySceneUsage[]> {
-  try {
-    return await api.utility.usages(id);
-  } catch (error) {
-    console.warn("[utility] could not read the scene's usages", error);
-    return [];
   }
 }
 

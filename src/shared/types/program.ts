@@ -30,9 +30,8 @@ export type ProgramItemDTO =
   /** A saved time scene, held by REFERENCE and never by value: the row names
    *  a `utility_scenes` id and nothing else, so a program saved in March
    *  projects the scene as it looks today. That reference is a real FK with
-   *  `ON DELETE restrict`, which is what makes deleting a scene a decision
-   *  the operator has to take (`utility:usages`) instead of a silently
-   *  broken row. */
+   *  `ON DELETE restrict`, and a scene taken out of the library keeps its row
+   *  for the programs that hold it (`UtilityScene.removed`). */
   | { id: number; position: number; kind: "utility"; utilitySceneId: number; title: string | null }
   /** A saved overlay plate, held by reference exactly like a time scene
    *  (`overlay_plate_id`, `ON DELETE restrict`). Going live on it puts the

@@ -26,6 +26,8 @@ const panel = (app: WorshipApp, tab: "Videos" | "Imágenes" | "Audios" | "Presen
 const tileNames = (app: WorshipApp, tab: "Videos" | "Imágenes" | "Audios" | "Presentaciones") =>
   panel(app, tab).getByRole("list").getByRole("button").evaluateAll((tiles) => tiles.map((tile) => tile.textContent?.trim()));
 
+const scheduleRows = (app: WorshipApp) => app.control.getByRole("main").getByRole("list").first().getByRole("listitem");
+
 const toast = (app: WorshipApp, text: string | RegExp) => app.control.getByRole("status").filter({ hasText: text });
 
 test("«Agregar» imports what the dialog returns, and a cancelled dialog adds nothing", async ({ app }) => {
@@ -74,8 +76,8 @@ test("a file is found by name, and the chosen order survives a restart", async (
   await expect(panel(again, "Imágenes").getByRole("textbox", { name: "Buscar por nombre…" })).toHaveValue("");
 });
 
-// The removal is done when its undo window ends, by a timer of the control window's: closing the app within those
-// seconds dropped it, and the file was back at the next launch (2026-11-15 audit, D14).
+// It used to wait for its undo window to end, and closing the app within those seconds brought the file back
+// (2026-11-15 audit, D14).
 test("a file removed seconds before closing the app stays removed", async ({ app }) => {
   await app.addMedia("image", "photo.png");
   await app.openResources("Medios", "Imágenes");
@@ -88,53 +90,72 @@ test("a file removed seconds before closing the app stays removed", async ({ app
   expect(await again.invoke<MediaAsset[]>("library:list", { kind: "image" })).toEqual([]);
 });
 
-test("removing a file can be undone, and otherwise it is gone for good — off the projector too", async ({ app }) => {
+test("removing the file on the projector asks nothing and leaves it there; «Deshacer» brings its tile back", async ({ app }) => {
   await app.addMedia("image", "photo.png");
   await app.previewFile("Imágenes", "photo");
   await app.goLive();
   const projector = await app.projector();
-  await expect(projector.locator('img[src^="worship://asset/"]')).toBeVisible();
+  const picture = projector.locator('img[src^="worship://asset/"]');
+  await expect(picture).toBeVisible();
   // It left PREVIEW, and its tile's selection with it, when it went out (owner, 2026-11-15): picked again.
-  await panel(app, "Imágenes").getByRole("button", { name: "photo" }).click();
+  const tile = panel(app, "Imágenes").getByRole("button", { name: "photo" });
+  await tile.click();
   await panel(app, "Imágenes").getByRole("button", { name: "Quitar", exact: true }).click();
-  await expect(panel(app, "Imágenes").getByRole("button", { name: "photo" })).toHaveCount(0);
+  await expect(tile).toHaveCount(0);
 
   await toast(app, "Se quitó «photo» de la biblioteca.").getByRole("button", { name: "Deshacer" }).click();
-  await expect(panel(app, "Imágenes").getByRole("button", { name: "photo" })).toBeVisible();
+  await expect(tile).toBeVisible();
 
   // The Delete key does the same thing to the selected tile.
-  await panel(app, "Imágenes").getByRole("button", { name: "photo" }).click();
+  await tile.click();
   await app.control.keyboard.press("Delete");
-  await expect(panel(app, "Imágenes").getByRole("button", { name: "photo" })).toHaveCount(0);
-  // Once the undo window closes, main has really dropped it.
-  await expect.poll(() => app.invoke<MediaAsset[]>("library:list", { kind: "image" }), { timeout: 12_000 }).toEqual([]);
-  // A file that is gone is not left on the projector, pointing at nothing.
-  await expect(projector.locator('img[src^="worship://asset/"]')).toHaveCount(0);
+  await expect(tile).toHaveCount(0);
+  await expect(app.control.getByRole("dialog")).toHaveCount(0);
+  // The room and PREVIEW go on with it (owner, 2026-12-22): only LIVE's own controls take it down.
+  await expect(picture).toBeVisible();
+  await expect(app.previewColumn().locator('img[src^="worship://asset/"]').first()).toBeVisible();
+  await app.control.waitForTimeout(6_000);
+  await expect(picture).toBeVisible();
+  expect(await app.invoke<MediaAsset[]>("library:list", { kind: "image" })).toEqual([]);
 });
 
-test("a file used in a saved program is only removed after a warning naming it", async ({ app }) => {
+test("a file removed from the library stays in the open program and in a saved one, and still goes live after a restart", async ({
+  app,
+}) => {
   const { control } = app;
   await app.addMedia("image", "photo.png");
   await app.previewFile("Imágenes", "photo");
   await panel(app, "Imágenes").getByRole("button", { name: "Agregar al programa" }).click();
   await control.getByRole("button", { name: "Guardar", exact: true }).click();
   const programs = control.getByRole("dialog", { name: "Programas" });
-  await programs.getByRole("textbox", { name: "Nombre" }).fill("Culto del sábado");
+  await programs.getByRole("textbox", { name: "Nombre" }).fill("Culto de jóvenes");
   await programs.getByRole("button", { name: "Guardar", exact: true }).last().click();
   await programs.getByRole("button", { name: "Cerrar" }).click();
 
   await panel(app, "Imágenes").getByRole("button", { name: "photo" }).click();
   await panel(app, "Imágenes").getByRole("button", { name: "Quitar", exact: true }).click();
-  // Refused, with a way through.
-  await toast(app, "No se puede quitar: se usa en un programa guardado.").getByRole("button", { name: "Quitar igualmente" }).click();
-  const confirm = control.getByRole("dialog", { name: "¿Quitar igualmente?" });
-  await expect(confirm).toContainText("Culto del sábado");
-  await confirm.getByRole("button", { name: "Quitar igualmente" }).click();
-
+  // Done at once: no refusal, no question (owner, 2026-12-22).
   await expect(panel(app, "Imágenes").getByRole("button", { name: "photo" })).toHaveCount(0);
-  await expect(control.getByText("Programa vacío")).toBeVisible();
+  await expect(toast(app, "Se quitó «photo» de la biblioteca.")).toBeVisible();
+  await expect(control.getByRole("dialog")).toHaveCount(0);
+  await expect(scheduleRows(app)).toHaveText([/photo/]);
   const [saved] = await app.invoke<{ id: number; itemCount: number }[]>("programs:list");
-  expect(saved?.itemCount).toBe(0);
+  expect(saved?.itemCount).toBe(1);
+
+  await app.quit();
+  const again = await relaunch(app);
+  await expect(scheduleRows(again)).toHaveText([/photo/]);
+  await scheduleRows(again).first().dblclick();
+  await expect((await again.projector()).locator('img[src^="worship://asset/"]')).toBeVisible();
+  await again.openResources("Medios", "Imágenes");
+  await expect(panel(again, "Imágenes").getByText("No hay archivos")).toBeVisible();
+
+  // Wanted back in the library: added again, it is the same file its program holds, never a second one.
+  await again.addMedia("image", "photo.png");
+  await expect(panel(again, "Imágenes").getByRole("button", { name: "photo" })).toHaveCount(1);
+  const [asset] = await again.invoke<MediaAsset[]>("library:list", { kind: "image" });
+  const program = await again.invoke<{ items: { mediaAssetId: number }[] }>("programs:load", { id: saved!.id });
+  expect(program.items.map((item) => item.mediaAssetId)).toEqual([asset!.id]);
 });
 
 test("a file moved away is shown missing and relocated without losing its row", async ({ app }) => {
@@ -297,8 +318,14 @@ test("a linked folder shows what is on disk, plays what Chromium cannot, and unl
   const projector = await app.projector();
   await expect.poll(async () => (await engineStates(projector))[0]?.width ?? 0).toBe(640);
 
+  // Nothing is lost by it, so nothing asks; «Deshacer» opens the folder again (2026-12-22).
   await panel(app, "Videos").getByRole("button", { name: "Desvincular carpeta" }).click();
-  await app.control.getByRole("dialog", { name: "¿Desvincular la carpeta?" }).getByRole("button", { name: "Desvincular carpeta" }).click();
+  await expect(panel(app, "Videos").getByRole("combobox", { name: "Origen" })).toHaveCount(0);
+  await expect(app.control.getByRole("dialog")).toHaveCount(0);
+  await toast(app, `«${path.basename(folder)}» ya no está en esta pestaña`).getByRole("button", { name: "Deshacer" }).click();
+  await expect(panel(app, "Videos").getByRole("combobox", { name: "Origen" })).toHaveText(path.basename(folder));
+  await expect.poll(async () => (await tileNames(app, "Videos")).length).toBe(2);
+  await panel(app, "Videos").getByRole("button", { name: "Desvincular carpeta" }).click();
   // The last folder gone, the dropdown goes with it.
   await expect(panel(app, "Videos").getByRole("combobox", { name: "Origen" })).toHaveCount(0);
   expect(fs.readdirSync(folder).sort()).toEqual(["clip-xvid.avi", "clip.mp4", "photo.png"]);

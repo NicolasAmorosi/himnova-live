@@ -61,12 +61,9 @@ else nothing); never on air (owner, 2026-11-23, DU-6). A setting and not a table
 copy of the database (`backups/`) carries it like it carries the draft, so restoring one made mid-service may open with
 a row in PREVIEW.
 
-Its items are a **JSON blob**, not `program_items` rows, and that's deliberate: a draft has to be
-able to reference an asset the operator is about to delete, which is exactly what that table's FK
-`onDelete: "restrict"` exists to forbid — a draft can never be what blocks a delete.
-`DraftRepo.load()` filters out on read the items whose target no longer exists —an asset deleted
-from the library, a timer scene deleted from the editor—, on main's side, which is the only one
-that can answer that without one IPC round-trip per item.
+Its items are a **JSON blob**, not `program_items` rows: no FK guards them, so `purgeRemoved` (below) reads them
+through `DraftRepo.refs()`, and `DraftRepo.load()` filters out on read the items whose target no longer exists, on
+main's side, which is the only one that can answer that without one IPC round-trip per item.
 
 `editor_drafts` (`0025`) is the same safety net for the five editors with «Guardar» (song, song theme, plate,
 scene, program): **one row per editor** (`editor` is the key), its form as the renderer's JSON (`EditorDraft`: which
@@ -93,17 +90,29 @@ accepts, silently losing the FK's `ON DELETE restrict` and leaving the `CHECK` u
 kind. The full diagnosis is in
 [`sqlite-table-rename-must-alter-not-recreate.md`](../../.claude/knowledge/sqlite-table-rename-must-alter-not-recreate.md).
 
-`utility_scene_id` is `ON DELETE restrict` for the same reason as `media_asset_id`: deleting a scene
-that a saved program uses is the operator's decision (`utility:usages` names the programs and
-«Delete anyway» deletes the items and the scene in one transaction), never a row that disappears on
-its own. `overlay_plate_id` repeats the same deal with `overlay:usages`.
+`media_asset_id`, `utility_scene_id`, `overlay_plate_id` and `song_id` are all `ON DELETE restrict`: a row of a
+program never disappears because of something done elsewhere.
 
-A library file can also be drawn by a look no FK protects — the LOGO's and the verse's backgrounds
-(settings), a song theme's, a time scene's (`style_json`), a bug plate's picture (`image_asset_id`,
-`set null`) —, so `library:usages` (`ProgramsRepo.findUsages`) answers those too, as `looks` beside
-`programs`, and removing the file asks first, naming them (owner, 2026-11-06). A confirmed removal leaves
-the look pointing at the gone file, reported by the projector like any missing picture. Deleting a time
-scene or a plate that is in the OPEN schedule (a draft: no FK) says so in its confirmation too.
+### Out of the library is not out of a program (owner, 2026-12-22)
+
+The library (the bottom panel) and the order of service are two things. «Quitar» on a file, a song, a time scene or a
+plate asks nothing, is done at once and offers «Deshacer» in its toast; the saved programs, the open schedule, PREVIEW,
+what is live and the looks drawn over a file go on with it. It used to refuse with a notice, ask again, and then take
+the item out of every program too. So **main only marks the row**: `media_assets.in_library = 0` (what a linked
+folder's files already were) and `removed = 1` on `songs`, `utility_scenes` and `overlay_plates` (`0026`).
+«Deshacer» (`library:restore`, `song:restore`, `utility:restore`, `overlay:restore`) takes the mark off: same id, same
+place in the list.
+
+- `library:list` answers only what is in the library. `song:list`, `utility:list` and `overlay:list` answer the marked
+  rows too, with `removed: true`, because the schedule, PREVIEW and LIVE find them by id in those stores: **whatever
+  LISTS them filters with `inLibrary()`** (`lib/named-list.ts`), and song search leaves them out in SQL.
+- Adding the same file again, or importing the same song again, brings the marked row back, never a second one.
+- The marked songs, scenes and plates that no saved program and no draft holds are deleted for good at launch
+  (`purgeRemoved`, `main/services/removal.ts`), before any window: while the app runs one may be live, in PREVIEW or a
+  «Deshacer» away, and main knows none of the three. A file's row stays.
+- Editing is still shared: a program row points at the scene or song, it is no copy.
+- What is deleted for good, and asked first, is what has no such row to go back to: a Bible version, a song theme, a
+  saved program.
 
 ## `utility_scenes` — `tool` in a column, the rest in JSON, and a seed that happens ONCE
 
@@ -188,7 +197,7 @@ A slide holds up to 200 lines (2026-11-06: a whole song pasted as one block is s
 pieces, see «Songs» in `04-renderer-state.md`). `lyrics_text` is every line flattened,
 only for `songs_fts` (FTS5 external content over title, number, authors and lyrics, `remove_diacritics
 2`, kept by triggers like the Bible's; `bm25` weighs the title most). `theme_id` is `set null`;
-`program_items.song_id` is `restrict`, answered by `song:usages` and «Delete anyway».
+`program_items.song_id` is `restrict`; ✕ only marks the song (`removed`, see «Out of the library» above).
 
 **Linked folders** (`0022`, owner 2026-11-05: «las carpetas de la computadora, como en Media»): a song read from
 a file of a folder linked in the Songs tab is a row of `songs` with `source_folder`, `source_file`, `source_index`

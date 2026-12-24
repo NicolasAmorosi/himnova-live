@@ -1,7 +1,6 @@
 import type { Handlers } from "../register";
-import { getDbHandle, getProgramsRepo, getUtilityRepo } from "../../services/repos";
+import { getDbHandle, getUtilityRepo } from "../../services/repos";
 import { writeDurably } from "../../db/client";
-import { removeUtilityScene } from "../../services/removal";
 import { IpcError } from "@shared/ipc/result";
 import { isSceneName, isUtilitySceneUpsert } from "@shared/scene-validators";
 import type { UtilityScene } from "@shared/types/utility";
@@ -34,7 +33,7 @@ export const utilityHandlers: Pick<
   | "utility:update"
   | "utility:duplicate"
   | "utility:delete"
-  | "utility:usages"
+  | "utility:restore"
   | "utility:reorder"
 > = {
   "utility:list": () => getUtilityRepo().list(),
@@ -47,9 +46,7 @@ export const utilityHandlers: Pick<
     }
     return getUtilityRepo().duplicate(id, name.trim());
   },
-  "utility:delete": ({ id, force }) => {
-    removeUtilityScene(id, force ?? false);
-  },
-  "utility:usages": ({ id }) => getProgramsRepo().findSceneUsages(id),
+  "utility:delete": ({ id }) => getUtilityRepo().setRemoved(id, true),
+  "utility:restore": ({ id }) => getUtilityRepo().setRemoved(id, false),
   "utility:reorder": ({ ids }) => getUtilityRepo().reorder(ids),
 };

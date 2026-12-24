@@ -1,6 +1,9 @@
 import { useLibraryStore } from "@renderer/stores/library.store";
 import { survivingAssetId, useProgramStore } from "@renderer/stores/program.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
+import { usePreviewStore } from "@renderer/stores/preview.store";
+import { findSong, useSongStore } from "@renderer/stores/song.store";
+import { inLibrary } from "@renderer/lib/named-list";
 import { t } from "@renderer/lib/i18n/i18n-provider";
 import { toast } from "@renderer/lib/toast";
 import type { BaseContent } from "@shared/types/projection";
@@ -9,6 +12,7 @@ import { api } from "@renderer/lib/api";
 import { removeAsset } from "./remove-asset";
 import { previewScheduleItem, previewTookItself } from "./preview";
 import { newProgram } from "./programs";
+import { deleteSong, songView } from "./songs";
 
 /** Whether `base` is what `item` puts on the projector. A plate never is: it
  *  goes up over the content and never claims the rail. */
@@ -40,6 +44,7 @@ function offerScheduleUndo(message: string, undo: () => void): void {
   const after = useProgramStore.getState().items;
   const id = toast.info(message, {
     action: {
+      undo: true,
       label: t("common.undo"),
       onClick: () => {
         if (useProgramStore.getState().items === after) undo();
@@ -106,9 +111,8 @@ export function clearSchedule(): void {
 }
 
 /** Delete/Backspace target, same priority as the legacy app: a library
- *  selection wins over a playlist selection. Nothing in a linked folder's
- *  view, where «Quitar» is hidden: its files are the computer's, and removing
- *  one's library row left a dead tile that then failed a program's save. */
+ *  selection wins over a playlist selection, then a song chosen in its tab. Nothing in a linked folder's
+ *  view, where «Quitar» is hidden: its files are the computer's. */
 export function removeSelected(): void {
   const library = useLibraryStore.getState();
   if (library.selectedId !== null) {
@@ -118,5 +122,12 @@ export function removeSelected(): void {
   const program = useProgramStore.getState();
   // Not the row PREVIEW took on its own after GO LIVE: a key pressed believing a text field had focus deleted the next
   // part of the service (owner, 2026-11-22, RV-5). Its button and its menu still remove it.
-  if (program.selectedIndex !== null && !previewTookItself()) removeScheduleItem(program.selectedIndex);
+  if (program.selectedIndex !== null) {
+    if (!previewTookItself()) removeScheduleItem(program.selectedIndex);
+    return;
+  }
+  // The Songs tab's, whose ✕ hides in a folder's view as well: a folder's song is its file.
+  const target = usePreviewStore.getState().target;
+  const song = target?.kind === "song" ? findSong(inLibrary(useSongStore.getState().songs), target.songId) : null;
+  if (song?.sourceFolder === null && songView() === "library") void deleteSong(song.id);
 }

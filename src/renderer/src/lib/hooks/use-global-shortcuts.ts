@@ -64,7 +64,7 @@ const ARROW_CONSUMING_ROLES = new Set([
   "grid",
 ]);
 
-function isTextEntry(target: HTMLElement): boolean {
+export function isTextEntry(target: HTMLElement): boolean {
   if (target instanceof HTMLInputElement && target.type === "range") return false;
   return target.isContentEditable || TEXT_ENTRY_TAGS.has(target.tagName);
 }
@@ -211,6 +211,7 @@ function runShortcut(key: string, repeat: boolean, shift = false, code = ""): bo
  * - B (or a remote's «.»)/L: toggle BLACK/LOGO overlay.
  * - Delete/Backspace: remove the selected library or schedule item.
  * - Escape in a text field gives the keys back: it leaves the field.
+ * - ⌘Z / Ctrl+Z presses the «Deshacer» on screen: in `ToastHost`, since a toast is there over a modal too.
  *
  * Also answered while the PROJECTION window has the keyboard — macOS focuses it
  * when it opens, and a click on the projector's screen does it on any system —

@@ -40,12 +40,8 @@ type ProgramStoreState = {
    *  appends — the default every non-drop caller wants. */
   addItem: (item: ProgramItemUpsert, insertAt?: number) => void;
   removeAt: (index: number) => void;
-  removeByMediaAsset: (assetId: number) => void;
   /** A relocate merged row `from` into its twin `to` (`MediaRepo.relocate`). */
   remapMediaAsset: (from: number, to: number) => void;
-  removeByUtilityScene: (sceneId: number) => void;
-  removeByPlate: (plateId: number) => void;
-  removeBySong: (songId: number) => void;
   /** A Bible version deleted from Settings: its verses stay, with their text
    *  and reference, and lose only the ids — what the `set null` FK did to the
    *  saved rows. Sent back on «Guardar», the dead ids failed that FK. */
@@ -120,32 +116,6 @@ export function rowIndexOf(row: ProgramItemDTO): number {
  *  again is back to what «Nuevo programa» starts from, with nothing to save. */
 function editedDirty(currentProgramId: number | null, items: readonly ProgramItemDTO[]): boolean {
   return currentProgramId !== null || items.length > 0;
-}
-
-/**
- * Drops every item `isTarget` matches, wherever it sits, and remaps both
- * cursors to the survivors' new positions instead of just clearing them — an
- * unrelated selection must not jump to null because something else was
- * deleted. Shared by the two "the thing this row pointed at is gone" paths.
- */
-function removeWhere(state: ProgramStoreState, isTarget: (item: ProgramItemDTO) => boolean) {
-  const remap = new Map<number, number>();
-  const survivors: ProgramItemDTO[] = [];
-  state.items.forEach((item, oldIndex) => {
-    if (isTarget(item)) return;
-    remap.set(oldIndex, survivors.length);
-    survivors.push(item);
-  });
-  // Nothing of the schedule pointed at it: nothing changed. Deleting a library
-  // file no row uses marked the schedule «No guardado».
-  if (survivors.length === state.items.length) return state;
-  const remapIndex = (index: number | null) => (index === null ? null : (remap.get(index) ?? null));
-  return {
-    items: reindex(survivors),
-    selectedIndex: remapIndex(state.selectedIndex),
-    activeIndex: remapIndex(state.activeIndex),
-    dirty: editedDirty(state.currentProgramId, survivors),
-  };
 }
 
 /** Shifts a cursor to follow its row through an insertion at `at`. */
@@ -276,18 +246,6 @@ export const useProgramStore = create<ProgramStoreState>((set, get) => ({
       };
     }),
 
-  /** Used when a media/ppt asset is force-deleted from the library: every item
-   *  pointing at it must go, wherever it sits in the schedule — unlike
-   *  `removeAt`, which only ever removes one row by position and (as a known,
-   *  separate bug) doesn't remap `selectedIndex`/`activeIndex` either. */
-  removeByMediaAsset: (assetId) =>
-    set((state) =>
-      removeWhere(
-        state,
-        (item) => (item.kind === "media" || item.kind === "ppt") && item.mediaAssetId === assetId,
-      ),
-    ),
-
   // Rows stay where they are, so do both cursors: the on-air rail still names its row. `dirty` untouched: main
   // moved the saved rows in the same merge, and the draft autosave writes the new id.
   remapMediaAsset: (from, to) => {
@@ -304,21 +262,6 @@ export const useProgramStore = create<ProgramStoreState>((set, get) => ({
         : state,
     );
   },
-
-  /** The same thing for a time scene force-deleted from the «Scenes» editor.
-   *  The unsaved schedule is the one place main's `ON DELETE restrict` cannot
-   *  reach — it is not a row, it is a draft — so the renderer has to drop the
-   *  items itself, exactly as it does for an asset. */
-  removeByUtilityScene: (sceneId) =>
-    set((state) => removeWhere(state, (item) => item.kind === "utility" && item.utilitySceneId === sceneId)),
-
-  /** And for a plate force-deleted from the «Overlays» editor. */
-  removeByPlate: (plateId) =>
-    set((state) => removeWhere(state, (item) => item.kind === "plate" && item.overlayPlateId === plateId)),
-
-  /** And for a song force-deleted from its editor. */
-  removeBySong: (songId) =>
-    set((state) => removeWhere(state, (item) => item.kind === "song" && item.songId === songId)),
 
   // `dirty` untouched: a saved row lost the same ids in the same delete.
   forgetBibleVersion: (versionId) =>

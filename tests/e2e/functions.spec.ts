@@ -184,18 +184,31 @@ test("a plate set to hide by itself goes down after its time", async ({ app }) =
   expect(down.ms).toBeLessThan(2_600);
 });
 
-test("deleting a plate that is up takes it off the projector first", async ({ app }) => {
+test("a plate deleted while it is up stays up, comes down from its row in LIVE, and its schedule row still sends it", async ({
+  app,
+}) => {
   const { projector } = await plateUp(app);
   const { control } = app;
-  await control.getByRole("tabpanel", { name: "Placas" }).getByRole("button", { name: "Editar placas", exact: true }).click();
+  const name = projector.getByText("Pr. Juan Pérez");
+  const panel = control.getByRole("tabpanel", { name: "Placas" });
+  await panel.getByRole("listitem").filter({ hasText: "Placa nueva" }).click();
+  await panel.getByRole("button", { name: "Agregar al programa" }).click();
+  await panel.getByRole("button", { name: "Editar placas", exact: true }).click();
   const editor = control.getByRole("dialog", { name: "Placas" });
   await editor.getByRole("list", { name: "Placas guardadas" }).getByRole("listitem").filter({ hasText: "Placa nueva" }).click();
   await editor.getByRole("button", { name: "Más acciones" }).click();
   await control.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
-  const confirm = control.getByRole("dialog", { name: "¿Eliminar esta placa?" });
-  await expect(confirm).toContainText("La placa está al aire");
-  await confirm.getByRole("button", { name: "Eliminar", exact: true }).click();
-  await expect(projector.getByText("Pr. Juan Pérez")).toHaveCount(0);
+  // Done at once, the editor still open: nothing asks (owner, 2026-12-22).
+  await expect(editor.getByText("Ninguna placa seleccionada")).toBeVisible();
+  await expect(control.getByRole("dialog")).toHaveCount(1);
+  await editor.getByRole("button", { name: "Volver" }).click();
+  await expect(panel.getByRole("listitem").filter({ hasText: "Placa nueva" })).toHaveCount(0);
+  await expect(name).toBeVisible();
+
+  await app.liveColumn().getByText("Placa nueva").locator("..").getByRole("button", { name: "Sacar del aire" }).click();
+  await expect(name).toHaveCount(0);
+  await scheduleRows(app).filter({ hasText: "Placa nueva" }).dblclick();
+  await expect(name).toBeVisible();
 });
 
 test("the time scenes are searched by name and ordered like Media's files, and the order is remembered (owner, 2026-11-05)", async ({
@@ -239,11 +252,11 @@ const scheduleRows = (app: WorshipApp) => app.control.getByRole("main").getByRol
 /** The on-air rail of a schedule row. */
 const rail = (row: Locator) => row.locator("span.bg-on-air");
 
-async function deleteScene(app: WorshipApp, editor: Locator, name: string): Promise<Locator> {
+async function deleteScene(app: WorshipApp, editor: Locator, name: string): Promise<void> {
   await savedScenes(editor).filter({ hasText: name }).click();
   await editor.getByRole("button", { name: "Más acciones" }).click();
   await app.control.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
-  return app.control.getByRole("dialog", { name: "¿Eliminar esta escena?" });
+  await expect(savedScenes(editor).filter({ hasText: name })).toHaveCount(0);
 }
 
 test("saving the countdown that is live restyles the projector in place, and the count goes on", async ({ app }) => {
@@ -266,7 +279,7 @@ test("a countdown deleted in the editor while it is live keeps counting, and its
   await expect.poll(() => countdownSeconds(projector), { timeout: 6_000 }).toBeLessThan(600);
 
   const editor = await sceneEditor(app);
-  await (await deleteScene(app, editor, "Cuenta 10 minutos")).getByRole("button", { name: "Eliminar", exact: true }).click();
+  await deleteScene(app, editor, "Cuenta 10 minutos");
   await editor.getByRole("button", { name: "Cerrar" }).first().click();
 
   // What is projected stays until something else goes live.
@@ -281,20 +294,40 @@ test("a countdown deleted in the editor while it is live keeps counting, and its
   await expect.poll(() => countdownSeconds(projector)).toBe(600);
 });
 
-test("deleting a time scene that is in the open order of service says so, and takes its row with it", async ({ app }) => {
+test("a time scene deleted from the editor stays in the open program, and «Deshacer» works with the editor open", async ({ app }) => {
   await app.openResources("Funciones", "Utilidades");
   await scenes(app).filter({ hasText: "Reloj" }).click();
   await app.control.getByRole("tabpanel", { name: "Utilidades" }).getByRole("button", { name: "Agregar al programa" }).click();
   await expect(scheduleRows(app).filter({ hasText: "Reloj" })).toHaveCount(1);
 
   const editor = await sceneEditor(app);
-  const confirm = await deleteScene(app, editor, "Reloj");
-  await expect(confirm).toContainText("También está en el programa abierto: se quita de ahí también.");
-  await confirm.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await deleteScene(app, editor, "Reloj");
   await expect(savedScenes(editor)).toHaveCount(3);
+  await app.control
+    .getByRole("status")
+    .filter({ hasText: "Se quitó «Reloj» de la biblioteca." })
+    .getByRole("button", { name: "Deshacer" })
+    .click();
+  // Back in its place, and the editor it was pressed over is still there.
+  await expect(savedScenes(editor)).toHaveText([/Cuenta 10 minutos/, /Comenzamos 10:00/, /Reloj/, /Cronómetro/]);
+
+  // Words not saved yet are what «Deshacer» could not bring back: the one thing asked about, once.
+  await savedScenes(editor).filter({ hasText: "Reloj" }).click();
+  await editor.getByRole("group", { name: "Línea de arriba", exact: true }).getByRole("textbox").fill("Sin guardar");
+  await editor.getByRole("button", { name: "Más acciones" }).click();
+  await app.control.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
+  await app.control.getByRole("dialog", { name: "Hay cambios sin guardar" }).getByRole("button", { name: "Descartar cambios" }).click();
+  await expect(savedScenes(editor)).toHaveCount(3);
+  await expect(app.control.getByRole("dialog")).toHaveCount(1);
   await editor.getByRole("button", { name: "Cerrar" }).first().click();
-  // A row of a scene that is gone would go live as nothing.
-  await expect(scheduleRows(app).filter({ hasText: "Reloj" })).toHaveCount(0);
+  await expect(scenes(app)).toHaveCount(3);
+  await app.quit("close");
+
+  const again = await relaunch(app);
+  await again.openResources("Funciones", "Utilidades");
+  await expect(scenes(again)).toHaveCount(3);
+  await scheduleRows(again).filter({ hasText: "Reloj" }).dblclick();
+  await expect((await again.projector()).getByText(/^\d{1,2}:\d{2}(:\d{2})?$/).first()).toBeVisible();
 });
 
 test("a scene dragged in the editor's list reorders the Utilidades panel («Orden personalizado»), also after a restart", async ({

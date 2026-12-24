@@ -238,11 +238,6 @@ export function probedDuration(assetId: number): number | null {
   return (c && storedProbe(c)?.durationSec) ?? null;
 }
 
-/** The asset was deleted. */
-export function forgetEngineAsset(assetId: number): void {
-  setEngine(assetId, false);
-}
-
 /** `before-quit`: synchronous, like every other shutdown chore. */
 export function shutdownEngineAssets(): void {
   shutDown = true;

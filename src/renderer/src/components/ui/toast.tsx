@@ -1,7 +1,9 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
-import { cn } from "@renderer/lib/utils";
+import { cn, UNDO_SHORTCUT } from "@renderer/lib/utils";
+import { isTextEntry } from "@renderer/lib/hooks/use-global-shortcuts";
+import { toast } from "@renderer/lib/toast";
 import { useToastStore, type ToastItem, type ToastTone } from "@renderer/stores/toast.store";
 import { Button } from "./button";
 import { Icon } from "./icon";
@@ -92,6 +94,7 @@ function Toast({
             item.action!.onClick();
             onDismiss();
           }}
+          title={item.action.undo && UNDO_SHORTCUT}
           variant="link"
         >
           {item.action.label}
@@ -121,8 +124,8 @@ function Toast({
  *
  * Portaled to `document.body`, like the modals and for the same reason: a
  * modal marks `#root` `inert` (see `shared/modal/modal-stack.ts`), and a toast
- * rendered inside it would still be readable but its action — "Undo",
- * "Remove anyway" — would silently stop being clickable.
+ * rendered inside it would still be readable but its action, "Undo", would
+ * silently stop being clickable.
  *
  * The container is always mounted, empty or not: a screen reader generally
  * does not announce content inserted into a live region that was created in
@@ -134,6 +137,17 @@ export function ToastHost() {
   const dismiss = useToastStore((s) => s.dismiss);
   const pause = useToastStore((s) => s.pause);
   const resume = useToastStore((s) => s.resume);
+
+  // ⌘Z / Ctrl+Z is the «Deshacer» on screen (owner, 2026-12-22); in a text field it still undoes the typing.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.repeat || e.key.toLowerCase() !== "z") return;
+      if (e.target instanceof HTMLElement && isTextEntry(e.target)) return;
+      if (toast.undoLast()) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return createPortal(
     <div

@@ -5,8 +5,6 @@ import { describeError } from "@renderer/lib/utils";
 import { currentMeasureAspect, fitSongSize } from "@renderer/lib/song-fit";
 import { findSong, resolveSong, themeForSong, useSongStore } from "@renderer/stores/song.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
-import { usePreviewStore } from "@renderer/stores/preview.store";
-import { useProgramStore } from "@renderer/stores/program.store";
 import type {
   ResolvedSong,
   Song,
@@ -16,10 +14,11 @@ import type {
   SongThemeRow,
   SongThemeUpsert,
   SongUpsert,
-  SongUsage,
 } from "@shared/types/song";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { IpcError } from "@shared/ipc/result";
+import { folderName } from "@renderer/lib/media-view";
+import { offerLibraryUndo, offerUndo } from "./library-undo";
 
 /**
  * The song library's writes, and keeping a live song in step with them.
@@ -139,22 +138,6 @@ export async function saveSong(input: SongUpsert): Promise<Song | null> {
   }
 }
 
-/** What «Eliminar» asks about a song (`DeleteSongConfirm`). `inSchedule`: the
- *  order of service being built sings it, and `deleteSong` takes it out. */
-export type SongDeleteTarget = {
-  songId: number;
-  live: boolean;
-  usages: SongUsage[];
-  file: string | null;
-  inSchedule: boolean;
-};
-
-export async function songDeleteTarget(id: number): Promise<SongDeleteTarget> {
-  const file = findSong(useSongStore.getState().songs, id)?.file ?? null;
-  const inSchedule = useProgramStore.getState().items.some((item) => item.kind === "song" && item.songId === id);
-  return { songId: id, live: isSongLive(id), usages: await songUsages(id), file, inSchedule };
-}
-
 export async function duplicateSong(id: number, title: string): Promise<Song | null> {
   try {
     const song = await api.songs.duplicate(id, title);
@@ -167,38 +150,24 @@ export async function duplicateSong(id: number, title: string): Promise<Song | n
   }
 }
 
-/** `force` = the operator read which saved programs sing it and said yes.
- *  A live song stays on the projector — it travels resolved, like a time
- *  scene — until the operator moves on. The unsaved schedule and the preview
- *  are cleaned here, since no FK reaches them. */
-export async function deleteSong(id: number, force = false): Promise<boolean> {
+/** Out of the library only: the programs that sing it keep it, and a live or previewed one stays (owner, 2026-12-22).
+ *  Its file, when it is tied to one, is never touched. */
+export async function deleteSong(id: number): Promise<boolean> {
+  const song = findSong(useSongStore.getState().songs, id);
+  if (!song) return false;
   try {
-    await api.songs.remove(id, force);
+    await api.songs.remove(id);
     await loadSongs();
-    useProgramStore.getState().removeBySong(id);
-    const target = usePreviewStore.getState().target;
-    if (target?.kind === "song" && target.songId === id) usePreviewStore.getState().clear();
+    offerLibraryUndo(song.title, async () => {
+      await api.songs.restore(id);
+      await loadSongs();
+    });
     return true;
   } catch (error) {
     console.warn("[songs] could not delete the song", error);
     toast.danger(t("songs.deleteError"));
     return false;
   }
-}
-
-/** Never throws — `plateUsages`' contract. */
-export async function songUsages(id: number): Promise<SongUsage[]> {
-  try {
-    return await api.songs.usages(id);
-  } catch (error) {
-    console.warn("[songs] could not read the song's usages", error);
-    return [];
-  }
-}
-
-export function isSongLive(id: number): boolean {
-  const base = useProjectionStore.getState().base;
-  return base?.kind === "song" && base.songId === id;
 }
 
 /** Creates or updates a theme; a live song dressed by it is re-dressed in
@@ -283,11 +252,21 @@ export async function linkSongFolder(): Promise<void> {
   await refreshSongFolder(chosen);
 }
 
-/** Stops showing a folder; its files are not touched. */
+/** Stops showing a folder; its files are not touched, and its toast links it again (`removeLinkedFolder`). */
 export async function unlinkSongFolder(folder: string): Promise<void> {
   const linked = useSettingsStore.getState().settings["songs.linkedFolders"];
+  const index = linked.indexOf(folder);
+  const showing = useSettingsStore.getState().settings["songs.activeView"] === folder;
   await useSettingsStore.getState().update({ "songs.linkedFolders": linked.filter((path) => path !== folder) });
   if (songView() === "library") selectSongView("library");
+
+  offerUndo(t("resources.folderRemoved", { folder: folderName(folder) }), async () => {
+    const now = useSettingsStore.getState().settings["songs.linkedFolders"];
+    if (now.includes(folder)) return;
+    await useSettingsStore.getState().update({ "songs.linkedFolders": [...now.slice(0, index), folder, ...now.slice(index)] });
+    if (showing) selectSongView(folder);
+    await refreshSongFolder(folder);
+  });
 }
 
 /** Any supported format, in one picker, into the library (owner, 2026-11-05). */

@@ -2,7 +2,8 @@ import { create } from "zustand";
 
 export type ToastTone = "info" | "success" | "warning" | "danger";
 
-export type ToastAction = { label: string; onClick: () => void };
+/** `undo`: it takes back what the toast says was done, so ⌘Z presses it too (`toast.undoLast`). */
+export type ToastAction = { label: string; onClick: () => void; undo?: true };
 
 export type ToastItem = {
   id: string;

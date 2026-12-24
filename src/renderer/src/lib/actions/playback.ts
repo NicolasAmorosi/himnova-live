@@ -483,9 +483,9 @@ async function goLiveWithScheduleItem(
     case "utility": {
       // The same commit the Utilities panel uses, with the row claiming the
       // rail. `setActive` is inside it rather than here because the scene may
-      // be gone — a program saved months ago whose scene was force-deleted
-      // since — and a rail lit on a projector that never changed is the kind
-      // of lie the monitors exist to prevent.
+      // be gone (a list not read yet, a database put back) and a rail lit
+      // on a projector that never changed is the kind of lie the monitors
+      // exist to prevent.
       return goLiveWithUtilityScene(item.utilitySceneId, index) ? "base" : "failed";
     }
     case "song": {

@@ -81,6 +81,13 @@ export function folderName(path: string): string {
   return path.split(/[\\/]/).filter(Boolean).pop() ?? path;
 }
 
+/** A library's files as a picker's options, and the one in use when it is no longer in the library: the look goes on
+ *  with it, so the picker names it. */
+export function assetOptions(assets: readonly MediaAsset[], chosen: MediaAsset | null): { label: string; value: string }[] {
+  const listed = chosen === null || assets.some((asset) => asset.id === chosen.id) ? assets : [...assets, chosen];
+  return listed.map((asset) => ({ label: asset.name, value: String(asset.id) }));
+}
+
 /**
  * Filters by name, accent- and case-insensitively (`normalizeForSearch`, the
  * same normalizer the Bible book finder and the programs list use).

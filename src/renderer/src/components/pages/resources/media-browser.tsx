@@ -11,7 +11,6 @@ import {
   thumbTileHeight,
 } from "@renderer/components/ui";
 import { PanelBody, PanelFooter } from "@renderer/components/shared/panel";
-import { ConfirmModal } from "@renderer/components/shared/modal";
 import { folderAssetsKey, useLibraryStore } from "@renderer/stores/library.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
@@ -88,7 +87,6 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
   const selectedId = useLibraryStore((s) => s.selectedId);
   const refresh = useLibraryStore((s) => s.refresh);
   const addFiles = useLibraryStore((s) => s.addFiles);
-  const pendingRemovalIds = useLibraryStore((s) => s.pendingRemovalIds);
   const addItem = useProgramStore((s) => s.addItem);
   const activeView = useLibraryStore((s) => s.activeView[kind]);
   const refreshFolder = useLibraryStore((s) => s.refreshFolder);
@@ -102,19 +100,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
   const [query, setQuery] = useState("");
 
   const isFolderView = activeView !== "recent";
-  const visibleAssets = isFolderView ? (folderAssets ?? EMPTY_ASSETS) : recentAssets;
-  // An asset the operator has just removed is gone from the grid immediately,
-  // even though its delete has not been sent yet — the undo window in
-  // `lib/actions/remove-asset.ts`. Filtering here rather than in the store
-  // keeps `byKind`/`folderAssets` a faithful copy of what main holds, which is
-  // what every refresh rewrites.
-  const viewAssets = useMemo(
-    () =>
-      pendingRemovalIds.length === 0
-        ? visibleAssets
-        : visibleAssets.filter((asset) => !pendingRemovalIds.includes(asset.id)),
-    [pendingRemovalIds, visibleAssets],
-  );
+  const viewAssets = isFolderView ? (folderAssets ?? EMPTY_ASSETS) : recentAssets;
   /** What is actually on screen: the whole view, filtered by the search box
    *  and in the order this tab was left in.
    *
@@ -152,9 +138,6 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
    *  would have to pick one of the two to show wrongly. */
   const [deckStatuses, setDeckStatuses] = useState<Record<number, DeckStatusSummary> | null>(null);
   const [confirmPrewarmOpen, setConfirmPrewarmOpen] = useState(false);
-  /** The folder awaiting an "are you sure" — `null` when none, so the path is
-   *  both the target and the open flag (same shape as `RemoveAssetConfirm`). */
-  const [confirmRemoveFolder, setConfirmRemoveFolder] = useState<string | null>(null);
   /** Index range currently mounted by the virtualized grid (`end` exclusive). */
   const [visibleRange, setVisibleRange] = useState({ start: 0, end: 0 });
 
@@ -332,12 +315,10 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
         folderActions={
           <Tooltip content={t("resources.removeFolderHint")}>
             {/* Its own icon: a bare ✕ after a dropdown read as «clear the
-                choice». Asked first: the view the operator had open
-                disappearing looks exactly like data loss even though no file
-                is touched. */}
+                choice». Done at once, its «Deshacer» in the toast. */}
             <IconButton
               aria-label={t("resources.removeFolder")}
-              onClick={() => setConfirmRemoveFolder(activeView)}
+              onClick={() => void removeLinkedFolder(kind, activeView)}
               size="sm"
               variant="ghost"
             >
@@ -436,18 +417,6 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
           />
         )}
       </PanelBody>
-      <ConfirmModal
-        confirmLabel={t("resources.removeFolder")}
-        description={t("resources.removeFolderConfirmBody", { folder: confirmRemoveFolder ?? "" })}
-        onConfirm={async () => {
-          if (confirmRemoveFolder !== null) await removeLinkedFolder(kind, confirmRemoveFolder);
-        }}
-        onOpenChange={(open) => {
-          if (!open) setConfirmRemoveFolder(null);
-        }}
-        open={confirmRemoveFolder !== null}
-        title={t("resources.removeFolderConfirmTitle")}
-      />
       <PrewarmConfirmModal
         count={pendingDeckCount}
         estimatedMinutes={Math.max(1, Math.ceil((pendingDeckCount * PREWARM_FALLBACK_SECONDS_PER_DECK) / 60))}

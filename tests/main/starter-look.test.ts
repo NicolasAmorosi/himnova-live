@@ -181,7 +181,7 @@ describe("the starter look, version 2: LOGO without an image", () => {
     // As 2.5.0 left it: version 1, LOGO still black, and a background the operator deleted.
     settings.setMany({ "look.seeded": 1, "logo.background": DEFAULT_SETTINGS["logo.background"] });
     const sky = getMediaRepo().list("image").find((asset) => asset.name === "Cielo");
-    getMediaRepo().remove(sky!.id);
+    getMediaRepo().setInLibrary(sky!.id, false);
     const themes = getSongsRepo().listThemes().length;
 
     seed(false);
@@ -211,7 +211,7 @@ describe("the verse's «Restaurar»", () => {
     expect(factoryVerseStyle(getMediaRepo(), folder, mainEs.look).background.kind).toBe("image");
 
     const night = getMediaRepo().list("image").find((asset) => asset.name === "Noche");
-    getMediaRepo().remove(night!.id);
+    getMediaRepo().setInLibrary(night!.id, false);
     expect(factoryVerseStyle(getMediaRepo(), folder, mainEs.look)).toEqual(DEFAULT_BIBLE_STYLE);
   });
 });
@@ -236,8 +236,12 @@ describe("a profile moved to another computer", () => {
     const ownFolder = "/Volumes/Iglesia/backgrounds/Cielo.webp";
     const sky = rows.find((row) => path.basename(row.path) === "Cielo.webp")!;
     move.run(ownFolder, ownFolder, sky.id);
+    // Out of the library, a look is still drawn over it: it is moved as well, and stays out.
+    const forest = rows.find((row) => path.basename(row.path) === "Bosque.webp")!;
+    getMediaRepo().setInLibrary(forest.id, false);
 
     expect(reattachBackgrounds(getMediaRepo(), folder, backgroundsDir)).toBe(rows.length - 1);
+    expect(getMediaRepo().getById(forest.id)?.inLibrary).toBe(false);
     for (const row of rows) {
       const expected = row.id === sky.id ? ownFolder : path.join(folder, path.basename(row.path));
       expect(getMediaRepo().getPathById(row.id)).toBe(expected);
