@@ -4,6 +4,7 @@ import { broadcast } from "../services/broadcast";
 import { projectionState } from "../services/projection-state";
 import { bringBack, showSheet } from "./sheet";
 import { stageShown } from "./stage-window";
+import { ndiSending } from "../ndi/ndi-output";
 import type { CloseDecision } from "@shared/types/window";
 import { CloseGate } from "./close-gate";
 
@@ -74,6 +75,11 @@ export function installCloseGuard(win: BrowserWindow): void {
         askWithoutPage(win, gate);
       } else broadcast("close-requested", undefined);
     },
+    // A page that hangs with the projector up went dark 4 s after a ⌘Q nobody meant (2026-12-24): main asks for it too.
+    unanswered: () => {
+      if (roomOn()) askWithoutPage(win, gate);
+      else gate.resolve("close");
+    },
     show: () => bringBack(win),
     close: () => win.close(),
     quit: () => app.quit(),
@@ -84,9 +90,9 @@ export function installCloseGuard(win: BrowserWindow): void {
     if (!gate.onClose(false)) event.preventDefault();
   });
   // The page that was asked took the question with it: kept waiting, the app could never be closed again, and with the
-  // grace still running everything went off with nobody asked (2026-12-23). A box of main's own stays: it was not asked.
+  // grace still running everything went off with nobody asked (2026-12-23). A box of main's own stays (`asksPage`).
   const pageGone = (): void => {
-    if (listening.delete(win.webContents)) gate.resolve("cancel");
+    if (listening.delete(win.webContents) && gate.asksPage) gate.resolve("cancel");
   };
   win.webContents.on("render-process-gone", pageGone);
   win.webContents.on("did-navigate", pageGone);
@@ -97,20 +103,21 @@ export function pageListens(page: WebContents): void {
   listening.add(page);
 }
 
-/** The projector or the stage is up: closing turns something off. */
+/** The projector, the stage or the NDI output is up: closing turns something off. */
 function roomOn(): boolean {
-  return projectionState.getWindow() !== null || stageShown().shown;
+  return projectionState.getWindow() !== null || stageShown().shown || ndiSending();
 }
 
 /**
- * A dead control page (or one still starting) cannot ask, and the grace then closed everything after 4 s without a
- * word: one click of the X turned the projector, the stage and the sound off (owner's hand test, 2026-11-16). Main does
- * not know what is live (`CLAUDE.md`), so it asks whenever the projector or the stage is up, in a box on the dead window
- * that never stops main (`showSheet`). With neither there is nothing to lose: the draft is already on disk.
+ * A dead control page (or one still starting, or hung past the grace) cannot ask, and the grace then closed everything
+ * after 4 s without a word: one click of the X turned the projector, the stage and the sound off (owner's hand test,
+ * 2026-11-16). Main does not know what is live (`CLAUDE.md`), so it asks whenever something is up (`roomOn`), in a box on
+ * that window that never stops main (`showSheet`). With nothing up there is nothing to lose: the draft is already on
+ * disk. A page that comes back to life with the box up has no say (`closeAsked`): one question at a time.
  */
 function askWithoutPage(win: BrowserWindow, gate: CloseGate): void {
   if (!roomOn()) return void setImmediate(() => gate.resolve("close"));
-  gate.resolve("hold");
+  gate.holdForMain();
   void showSheet(win, {
     type: "warning",
     title: mt("dialogs.closeDeadTitle"),
@@ -123,9 +130,13 @@ function askWithoutPage(win: BrowserWindow, gate: CloseGate): void {
   }).then((answer) => gate.resolve(answer?.response === 0 ? "close" : "cancel"));
 }
 
-/** The control window's answer (`CloseGate.resolve`). A window with no guard just closes on "close". */
+/** Whether an answer of this window's page still counts. One that hung answers late, after main's box took its question
+ *  over or the operator said «Cancel» there: its «close» would turn the room off all the same. */
+export function closeAsked(win: BrowserWindow): boolean {
+  return gates.get(win.webContents)?.asksPage ?? false;
+}
+
+/** The control window's answer (`CloseGate.resolve`), once `closeAsked` says it counts. */
 export function resolveClose(win: BrowserWindow, decision: CloseDecision): void {
-  const gate = gates.get(win.webContents);
-  if (gate) gate.resolve(decision);
-  else if (decision === "close") win.close();
+  gates.get(win.webContents)?.resolve(decision);
 }

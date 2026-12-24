@@ -52,7 +52,7 @@ const it: MainMessages = {
     controlDownRetry: "Riprova",
     controlDownLeave: "Lasciala così",
     closeDeadTitle: "Chiudere Himnova Live?",
-    closeDeadDetail: "La finestra di controllo non risponde e non può mostrare ciò che è in onda. Chiudendo si spengono il proiettore, il palco e l’audio.",
+    closeDeadDetail: "La finestra di controllo non risponde e non può mostrare ciò che è in onda. Chiudendo si spengono il proiettore, il palco, l’audio e l’uscita NDI.",
     closeAnyway: "Chiudi comunque",
     cancel: "Annulla",
   },

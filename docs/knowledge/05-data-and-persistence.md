@@ -54,7 +54,7 @@ unedited. That row is its own setting, `settings["programs.liveRow"]` (its posit
 since ids change at every launch), written by the same `startOpenProgramMemory` whenever the row on air changes and
 `null` when nothing of the schedule is. Main clears it on a clean close only (`forgetLiveRow`): the control window's
 page answering «close», or the update's or a restore's quit, which the page asked about first. Never from the window's
-`closed`, which a hung page's window also reaches when the close guard's grace shuts it. So a mark found at launch means
+`closed`, which a hung page's window also reaches when the close guard's grace, or main's own box, shuts it. So a mark found at launch means
 a crash, a killed process, a power cut, a hung or dead page closed anyway. `App` then puts that row in PREVIEW, as a
 click on it would, after the draft or the program is back (`restoreLiveRow`: at its place, else the only row like it,
 else nothing); never on air (owner, 2026-11-23, DU-6). A setting and not a table: settings are never exported, and a

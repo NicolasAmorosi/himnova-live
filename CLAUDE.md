@@ -462,10 +462,14 @@ npm run package:win|mac|linux  # build + electron-builder for that platform
   draft with a debounce and `App` recovers it on startup; it was the only user data without a
   backup. Main **never** infers whether there's unsaved work or what's on air:
   `windows/close-guard.ts` vetoes the first `close`, emits `close-requested` and waits for a
-  `window:closeDecision`, with a 4 s grace period so a hung renderer can't make the app unclosable.
-  The control window asks for two reasons: unsaved changes, or something on the projector (content,
-  overlays, BLACK/LOGO), because an accidental ⌘Q mid-service can't turn off the screen without
-  asking. A quit is held ENTIRELY in `before-quit` (`holdQuitUntilAnswered`), before any window
+  `window:closeDecision`, with a 4 s grace period so a hung renderer can't make the app unclosable: a page
+  that does not answer in time (or hung with its question up, and closing is asked again) is closed if nothing
+  is up, and with the projector, the stage or the NDI output up main asks in a box of its own (it only looks at
+  whether they exist, never at what is live). A page that comes back late has no say: `window:closeDecision`
+  answers `false` and it puts up no question (2026-12-24).
+  The control window asks for two reasons: unsaved changes, or something on air (content, overlays,
+  BLACK/LOGO, on the projector or, with it closed, over NDI), because an accidental ⌘Q mid-service can't
+  turn off the screen without asking. A quit is held ENTIRELY in `before-quit` (`holdQuitUntilAnswered`), before any window
   closes: vetoing only the control window's `close` came too late, Electron had already closed the
   projection window and «Cancel» left the app alive and the projector off. Resuming it is
   `app.quit()` and not `win.close()`; diagnosis in

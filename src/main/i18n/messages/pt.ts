@@ -52,7 +52,7 @@ const pt: MainMessages = {
     controlDownRetry: "Tentar de novo",
     controlDownLeave: "Deixar assim",
     closeDeadTitle: "Fechar o Himnova Live?",
-    closeDeadDetail: "A janela de controle não responde e não consegue mostrar o que está no ar. Fechar desliga o projetor, o palco e o som.",
+    closeDeadDetail: "A janela de controle não responde e não consegue mostrar o que está no ar. Fechar desliga o projetor, o palco, o som e a saída NDI.",
     closeAnyway: "Fechar mesmo assim",
     cancel: "Cancelar",
   },

@@ -22,7 +22,7 @@ vi.mock("electron", () => ({
 }));
 vi.mock("../../src/main/slides/deck-service", () => ({ pinDecks: () => undefined }));
 vi.mock("../../src/main/media/engine-sessions", () => ({ stopPreviewEngine: () => undefined }));
-vi.mock("../../src/main/windows/close-guard", () => ({ resolveClose }));
+vi.mock("../../src/main/windows/close-guard", () => ({ closeAsked: () => true, resolveClose }));
 
 const { forgetLiveCopy, programDraftHandlers } = await import("../../src/main/ipc/handlers/program-draft");
 

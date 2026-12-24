@@ -52,7 +52,7 @@ const en: MainMessages = {
     controlDownRetry: "Retry",
     controlDownLeave: "Leave it",
     closeDeadTitle: "Close Himnova Live?",
-    closeDeadDetail: "The control window is not responding and cannot show what is live. Closing turns off the projector, the stage and the sound.",
+    closeDeadDetail: "The control window is not responding and cannot show what is live. Closing turns off the projector, the stage, the sound and the NDI output.",
     closeAnyway: "Close anyway",
     cancel: "Cancel",
   },

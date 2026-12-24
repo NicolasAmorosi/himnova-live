@@ -337,8 +337,9 @@ export type IpcContract = {
 
   /** The control window's answer to `close-requested`. Main never decides on
    *  its own whether unsaved work may be discarded — `CLAUDE.md`: that
-   *  decision belongs to the control window. See `CloseDecision`. */
-  "window:closeDecision": { req: { decision: CloseDecision }; res: void };
+   *  decision belongs to the control window. See `CloseDecision`. `false`: it came too late to count (the page
+   *  hung, and main asked in a box of its own), so the page must not ask either. */
+  "window:closeDecision": { req: { decision: CloseDecision }; res: boolean };
   /** The control window's own copy of what is live, sent on every change of it (`effects/live-copy.ts`). Main keeps
    *  the last one in memory, never reads it and never writes it to disk: what is live is the control window's to know
    *  (`CLAUDE.md`). Dropped when the control window closes (2026-11-15 audit, A30). */
@@ -555,8 +556,9 @@ export type IpcEvents = {
   /** The operator asked to close the control window and the schedule has
    *  unsaved changes. Main has already vetoed the close and is asking the
    *  control window what to do; the answer comes back as
-   *  `window:closeDecision`, or never, in which case main closes anyway after
-   *  a short grace — a wedged renderer must not make the app unquittable. */
+   *  `window:closeDecision`, or never, in which case main, after a short
+   *  grace, closes if nothing is up and asks in a box of its own if something
+   *  is: a wedged renderer must not make the app unquittable. */
   "close-requested": void;
   /** Every change of `updates:getStatus`; download progress at most 4/s. */
   "update-status": UpdateStatus;

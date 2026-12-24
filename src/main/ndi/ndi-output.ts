@@ -66,6 +66,11 @@ export function ndiOutputStatus(): NdiOutputStatus {
   return status;
 }
 
+/** Whether the source is on the network now: `status` alone outlives an output stopped with its window. */
+export function ndiSending(): boolean {
+  return sender !== null && status.state === "sending";
+}
+
 /** Starts, stops or rebuilds the output from its settings: at launch (after the control window has
  *  loaded — Playwright takes the first window that loads as the control one) and when one changes. */
 export function syncNdiOutput(): void {

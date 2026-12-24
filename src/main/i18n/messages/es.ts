@@ -53,7 +53,7 @@ const es = {
     controlDownRetry: "Reintentar",
     controlDownLeave: "Dejarla así",
     closeDeadTitle: "¿Cerrar Himnova Live?",
-    closeDeadDetail: "La ventana de control no responde y no puede mostrar qué está al aire. Cerrar apaga el proyector, el escenario y el sonido.",
+    closeDeadDetail: "La ventana de control no responde y no puede mostrar qué está al aire. Cerrar apaga el proyector, el escenario, el sonido y la salida NDI.",
     closeAnyway: "Cerrar igualmente",
     cancel: "Cancelar",
   },

@@ -45,6 +45,7 @@ const pt: Messages = {
     closeAnyway: "Fechar mesmo assim",
     closeOnAirTitle: "Fechar o app?",
     closeOnAirBody: "Há conteúdo no projetor. Ao fechar, a tela de projeção desliga.",
+    closeNdiBody: "Há conteúdo saindo por NDI. Ao fechar, quem o recebe (OBS, a transmissão) fica sem imagem.",
     closeSoundBody: "“{name}” está tocando. Ao fechar, ele para de tocar no salão.",
     closeEditorBody:
       "Há um editor aberto com alterações não salvas: ao fechar o app, elas se perdem.",

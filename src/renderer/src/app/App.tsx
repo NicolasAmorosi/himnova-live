@@ -341,6 +341,9 @@ export function App() {
             closeConfirmedRef.current = true;
             // What the operator just chose to lose is not offered at the next launch (DU-1). Sent first: main writes
             // it before the close.
+            // Not while main's box has the question (this page hung, and the click waited): the app may stay up, and its
+            // editors would keep no draft for the rest of the session.
+            if (closeGuard?.editor && !(await api.window.closeDecision("hold"))) return;
             if (closeGuard?.editor) dropEditorDrafts();
             await api.window.closeDecision("close");
           }}

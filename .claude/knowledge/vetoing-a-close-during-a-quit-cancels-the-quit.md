@@ -99,9 +99,33 @@
   above that app's, under the full-screen projector; adding `focus()` or `moveTop()` did not raise a window that was
   merely covered, and a restored one ended up behind again. A control window covered by another app's stays
   covered. `isVisible()` says true for it, and `app.hide()` does nothing while the projector is in full screen.
-- **Still by design:** a page that hangs (alive, not answering) with something on air is closed by the grace, unasked.
+- **A page that hangs** (alive, not answering) with something on air was closed by the grace, unasked: changed the next
+  day, see the last section.
 - **Tests:** `close-gate.test.ts`, `close-guard.test.ts`, and `control-recovery.spec.ts` «a quit asked with the control
   window minimized…». Run on macOS only. Linux over XWayland restored a
   minimized window through this same path (2026-11-18, the error box note); Windows and native Wayland are unverified.
 
-**Last updated:** 2026-12-23
+### A page that hangs is asked again, and answers late (added and fixed 2026-12-24)
+
+- **Hung with its question up:** `hold` had stopped the grace, so ⌘Q, the X and a SIGTERM did nothing for good. Each
+  request over the page's question now asks the page again with a grace of its own: alive, it says «hold» within
+  milliseconds and leaves its question as it is; hung, the grace runs out as on a first request.
+- **Hung with the room on:** a ⌘Q turned the projector off at 4.7 s, unasked. The grace's end (`act.unanswered`) now
+  closes only with nothing up; with the projector, the stage or the NDI output up main asks in the dead page's box.
+- **`close-requested` waits in a hung page's queue, so it answers late, not never.** Come back to life with main's box
+  up, or after its «Cancel», the page with nothing at risk says «close», and `resolve("close")` with nothing pending
+  used to close the window all the same; with something live it put up a second question. So an answer counts only
+  while the page is the one asked (`CloseGate.asksPage`, `closeAsked`), `window:closeDecision` says whether it did, and
+  the page puts up its question only then, or takes down the one it had. The row on air's mark (`forgetLiveRow`) is
+  cleared only by an answer that counts.
+- **With the projector closed the NDI output goes on**, and the page's `presentationOpen` did not know: ⌘Q cut OBS off
+  in 0.17 s. What is live now counts with NDI `sending` too (`onAirThrough`). Sound does not: with the projector closed
+  the engine pauses its tracks and there is no window to play the rest. Main reads `ndiSending()`, not the status
+  alone: a status outlives the output stopped with its window.
+- **Measured on macOS,** the page in a real infinite loop or stopped (SIGSTOP): main's box at 4002 to 4022 ms, for ⌘Q
+  (`app.quit()`), the X (`win.close()`) and SIGTERM; with nothing up the app ends at ~5 s. The sheet opens over a hung
+  page and main keeps serving. Windows and Linux: not run.
+- **Cancelled with the page still hung, the next request waits the 4 s again** before the box: main cannot tell a hung
+  page from a slow one any sooner.
+
+**Last updated:** 2026-12-24

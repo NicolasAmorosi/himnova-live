@@ -148,7 +148,7 @@ export const api = {
     loadDrafts: () => invoke("editors:loadDrafts", undefined),
   },
   window: {
-    /** Answers main's `close-requested` — see `CloseDecision`. */
+    /** Answers main's `close-requested` (see `CloseDecision`); false when it came too late to count. */
     closeDecision: (decision: CloseDecision) => invoke("window:closeDecision", { decision }),
     /** What is live, kept with main for a page of this window that starts again (`effects/live-copy.ts`). */
     keepLiveCopy: (copy: unknown) => invoke("window:keepLiveCopy", copy),

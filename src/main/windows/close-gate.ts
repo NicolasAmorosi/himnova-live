@@ -7,7 +7,9 @@ import type { CloseDecision } from "@shared/types/window";
  *
  * The grace timer is the other half of the contract: a renderer that is wedged, crashed, or simply has no
  * listener must never make the app unquittable. By the time it fires, the draft autosave
- * (`program:saveDraft`) has already put the schedule on disk, so closing without an answer loses nothing.
+ * (`program:saveDraft`) has already put the schedule on disk, so what is left to lose is the room's picture: the
+ * guard then closes, or asks in a box of main's own (`unanswered`). A page can hang with its question already up, so
+ * each request made over that question is asked again, with a grace of its own.
  */
 export const GRACE_MS = 4_000;
 
@@ -24,13 +26,17 @@ export class CloseGate {
    * has to resume the quit with `app.quit()` rather than just `win.close()`, or the app lives on with no
    * window: on macOS that looks like a clean exit while the process is still there, and every `will-quit`
    * chore (closing the database, which is what checkpoints the WAL) is silently skipped.
+   *
+   * `byMain`: main's own box is asking, so the page that did not answer has no say any more.
    */
-  private pending: { timer: NodeJS.Timeout | null; wasQuit: boolean } | null = null;
+  private pending: { timer: NodeJS.Timeout | null; wasQuit: boolean; byMain: boolean } | null = null;
 
   constructor(
     private readonly act: {
       /** Tells the control window the operator wants out. */
       ask(): void;
+      /** The grace ran out: the guard closes, or asks in main's own box. */
+      unanswered(): void;
       /** Puts the question that is up where the operator sees it. */
       show(): void;
       close(): void;
@@ -46,21 +52,32 @@ export class CloseGate {
     if (this.cleared) return true;
     // Already asked and still waiting: swallow the repeat rather than restarting the grace period on
     // every impatient Cmd+Q. A quit asked over a pending X still counts: its «close» must end the app.
-    // With the question up (no grace left), asking again shows it: its window may be minimized.
-    if (this.pending) {
-      this.pending.wasQuit ||= duringQuit;
-      if (!this.pending.timer) this.act.show();
-      return false;
-    }
-    this.pending = {
-      wasQuit: duringQuit,
-      timer: setTimeout(() => {
-        if (this.pending) this.pending.timer = null;
-        if (this.act.alive()) this.resolve("close");
-      }, GRACE_MS),
-    };
+    // With the question up (no grace left), asking again shows it: its window may be minimized. The page's is also
+    // asked again: hung since it put the question up, it left an app nothing could close (2026-12-24).
+    const repeat = this.pending !== null;
+    const entry = (this.pending ??= { timer: null, wasQuit: false, byMain: false });
+    entry.wasQuit ||= duringQuit;
+    if (entry.timer) return false;
+    if (repeat) this.act.show();
+    if (entry.byMain) return false;
+    entry.timer = setTimeout(() => {
+      entry.timer = null;
+      // Cleared meanwhile (`releaseForUpdate`): that quit is already on its way.
+      if (this.act.alive() && !this.cleared) this.act.unanswered();
+    }, GRACE_MS);
     this.act.ask();
     return false;
+  }
+
+  /** Whether a page's answer still counts: it was asked, and neither the operator nor main's box has taken over since. */
+  get asksPage(): boolean {
+    return this.pending !== null && !this.pending.byMain;
+  }
+
+  /** Main asks in its own box from here on; its answer comes through `resolve`. */
+  holdForMain(): void {
+    if (this.pending) this.pending.byMain = true;
+    this.resolve("hold");
   }
 
   /**
@@ -68,8 +85,8 @@ export class CloseGate {
    *
    * - `"close"`: go ahead (the operator confirmed, or there was nothing to lose).
    * - `"hold"`: a dialog is on screen — drop the grace timer so the window is never closed out from under
-   *   a question the operator is still reading, but keep the pending close so the answer still knows it
-   *   came from a quit. Its window is shown only now: a quit with nothing to ask brings nothing back.
+   *   a question the operator is still reading (unless closing is asked again and the page does not answer that
+   *   either), but keep the pending close so the answer still knows it came from a quit. Its window is shown only now: a quit with nothing to ask brings nothing back.
    * - `"cancel"`: the operator said no, or the page that was asked is gone. Forget everything, so the next close asks again instead of finding
    *   a stale pending record and staying silent.
    */

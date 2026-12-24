@@ -55,18 +55,23 @@ export function flushDraft(): void {
   });
 }
 
+/** The NDI output is on the network (`ndi-status`). */
+let ndiSending = false;
+
 /** Something the congregation is looking at: closing the app takes the
  *  projector down with it, so an accidental ⌘Q mid-service has to ask even
- *  with nothing left to save. An open projector showing only the resting logo
- *  does not count. BLACK or LOGO put up on purpose does. */
-function isOnAir(): boolean {
+ *  with nothing left to save. The resting logo alone does not count. BLACK or
+ *  LOGO put up on purpose does. With the projector closed the NDI output goes
+ *  on, and OBS lost the picture without a question (2026-12-24). */
+function onAirThrough(): "projector" | "ndi" | null {
   const { presentationOpen, base, overlay, livePlates } = useProjectionStore.getState();
-  return presentationOpen && (base !== null || overlay !== "none" || livePlates.length > 0);
+  if (base === null && overlay === "none" && livePlates.length === 0) return null;
+  return presentationOpen ? "projector" : ndiSending ? "ndi" : null;
 }
 
 /** A sound playing in the room, by its name: the prelude or the offertory over the resting LOGO, with the program
  *  saved, closed without a question and left the room in silence (2026-11-15 audit, A29). A deck's own sounds need
- *  no name here: their deck is on the projector. */
+ *  no name here: their deck is on the projector. With the projector closed nothing sounds, over NDI either. */
 function soundOnAir(): string | null {
   if (!useProjectionStore.getState().presentationOpen) return null;
   return useAudioStore.getState().tracks.find((track) => track.source === "asset" && !track.paused)?.label ?? null;
@@ -83,9 +88,11 @@ export function quitRisks(): CloseGuardReasons | null {
   flushSettings();
   const unsaved = hasUnsavedChanges();
   const editor = useUiStore.getState().unsavedEditors > 0;
-  const onAir = isOnAir();
+  const through = onAirThrough();
+  const onAir = through === "projector";
+  const ndi = through === "ndi";
   const sound = onAir ? null : soundOnAir();
-  return unsaved || editor || onAir || sound !== null ? { unsaved, editor, onAir, sound } : null;
+  return unsaved || editor || onAir || ndi || sound !== null ? { unsaved, editor, onAir, ndi, sound } : null;
 }
 
 /** What a quit puts at risk, in words: the question every quit asks (closing, «Restart and update»,
@@ -95,6 +102,7 @@ export function quitRiskText(risks: CloseGuardReasons | null): string {
     risks?.unsaved ? t("schedule.closeConfirmBody") : null,
     risks?.editor ? t("schedule.closeEditorBody") : null,
     risks?.onAir ? t("schedule.closeOnAirBody") : null,
+    risks?.ndi ? t("schedule.closeNdiBody") : null,
     risks?.sound ? t("schedule.closeSoundBody", { name: risks.sound }) : null,
   ]
     .filter(Boolean)
@@ -120,8 +128,10 @@ export function startDraftAutosave(): () => void {
     timer = window.setTimeout(flushDraft, DEBOUNCE_MS);
   });
 
-  const answerClose = () => {
-    const risks = quitRisks();
+  const answerClose = async () => {
+    const { closeGuard, setCloseGuard } = useUiStore.getState();
+    // Asked again over the question (main does, in case this page hung): it stays as it is, and never closes under it.
+    const risks = closeGuard ?? quitRisks();
     if (!risks) {
       void api.window.closeDecision("close");
       return;
@@ -129,14 +139,25 @@ export function startDraftAutosave(): () => void {
     // "hold" drops main's grace timer without forgetting the close, so the
     // window is never shut out from under a question the operator is still
     // reading — and the answer still knows whether this started as a quit.
-    void api.window.closeDecision("hold");
-    useUiStore.getState().setCloseGuard(risks);
+    // Refused: this page hung and answers late, and main asked in a box of its own. Asking here too would be a second
+    // question.
+    const wanted = await api.window.closeDecision("hold");
+    if (!wanted) setCloseGuard(null);
+    else if (!closeGuard) setCloseGuard(risks);
   };
-  const stopCloseListener = onIpc("close-requested", answerClose);
+  const stopCloseListener = onIpc("close-requested", () => void answerClose());
+
+  const stopNdiListener = onIpc("ndi-status", (status) => (ndiSending = status.state === "sending"));
+  // Already sending when this page starts again after a crash.
+  void api.ndi
+    .getStatus()
+    .then((status) => (ndiSending = status.state === "sending"))
+    .catch((error: unknown) => console.warn("[ndi] status failed", error));
 
   return () => {
     unsubscribe();
     stopCloseListener();
+    stopNdiListener();
     if (timer !== null) window.clearTimeout(timer);
   };
 }
