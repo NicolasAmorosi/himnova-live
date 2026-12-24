@@ -91,6 +91,9 @@ installMainLog(path.join(userDataDir, "main.log"));
 
 // Must run before app.whenReady().
 registerWorshipScheme();
+// Himnova never encodes video. Chromium lists the graphics card's encoders at startup all the same, and on a PC with
+// NVIDIA that killed the GPU process on every try, and with it the app (2026-12-24).
+if (process.platform === "win32") app.commandLine.appendSwitch("disable-accelerated-video-encode");
 
 // Every window this app will ever create — control, projection, and the
 // offscreen rasterizer — hardened from one place, before any of them exists.
