@@ -334,7 +334,7 @@ test("a linked folder shows what is on disk, plays what Chromium cannot, and unl
   expect(fs.readdirSync(folder).sort()).toEqual(["clip-xvid.avi", "clip.mp4", "photo.png"]);
 });
 
-test("«Agregar» with files of every kind sends each to its own tab, and counts the ones no tab takes (2026-11-06)", async ({ app }) => {
+test("«Agregar» with files of every kind sends each to its own tab, and names the ones no tab takes (2026-11-06)", async ({ app }) => {
   const notes = path.join(app.profile, "notas.txt");
   fs.writeFileSync(notes, "hola");
   const bare = copyFixture(app, "clip.mp4", "sin-extension");
@@ -342,7 +342,7 @@ test("«Agregar» with files of every kind sends each to its own tab, and counts
   await app.answerOpenDialog(fixture("clip.mp4"), fixture("photo.png"), fixture("song.mp3"), notes, bare);
   await panel(app, "Videos").getByRole("button", { name: "Agregar", exact: true }).click();
   await expect(panel(app, "Videos").getByRole("button", { name: "clip" })).toBeVisible();
-  await expect(toast(app, "No se agregaron 2 archivos")).toBeVisible();
+  await expect(toast(app, "No se agregó, su formato no es compatible: notas.txt, sin-extension")).toBeVisible();
   const names = async (kind: "image" | "audio") => (await app.invoke<MediaAsset[]>("library:list", { kind })).map((asset) => asset.name);
   await expect.poll(() => names("image")).toEqual(["photo"]);
   await expect.poll(() => names("audio")).toEqual(["song"]);

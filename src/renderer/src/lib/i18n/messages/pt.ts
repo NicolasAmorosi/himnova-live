@@ -147,14 +147,13 @@ const pt: Messages = {
     pptsShort: "Apresent.",
     add: "Adicionar",
     addHint: "Adicionar arquivos à biblioteca",
-    addUnsupported:
-      "{count, plural, one {# arquivo não foi adicionado: o formato não é compatível.} other {# arquivos não foram adicionados: o formato não é compatível.}}",
+    addUnsupported: "Não adicionado, formato não compatível: {names}",
     remove: "Remover",
     removeHint: "Remover da biblioteca o item selecionado",
     relocated: "“{name}” agora aponta para o novo arquivo",
     relocateFailed: "Não foi possível apontar para o novo arquivo",
     relocatedMore:
-      "“{name}” agora aponta para o novo arquivo. {count, plural, one {Também foi encontrado mais # que se moveu junto.} other {Também foram encontrados mais # que se moveram junto.}}",
+      "“{name}” agora aponta para o novo arquivo. {count, plural, one {E mais # que se moveu junto.} other {E mais # que se moveram junto.}}",
     folderRelocated:
       "Pasta “{name}” encontrada. {count, plural, =0 {} one {E mais # que se moveu junto.} other {E mais # que se moveram junto.}}",
     relocateFolderFailed: "Não foi possível apontar para a nova pasta",
@@ -478,7 +477,7 @@ const pt: Messages = {
       slides: "as quebras de slide",
       chords: "os acordes",
     },
-    fileUntied: "O arquivo desta música não foi encontrado ({file}): ela foi salva só no Himnova.",
+    fileUntied: "O arquivo desta música, “{file}”, não foi encontrado: ela foi salva só no Himnova.",
     theme: "Tema",
     themeHint: "Como aparece no projetor. “Padrão” segue o de Configurações ▸ Músicas.",
     themeDefault: "Padrão",
@@ -669,7 +668,7 @@ const pt: Messages = {
     parallelNone: "Nenhuma",
     parallelHint: "Projetar cada versículo também em outra versão, lado a lado",
     parallelOn: "Em paralelo com {name}",
-    parallelMismatch: "“{version}” numera {chapter} de outra forma: os versículos saem sozinhos, sem a coluna em paralelo.",
+    parallelMismatch: "“{version}” numera {chapter} de outra forma: os versículos saem sem a coluna em paralelo.",
   },
   deck: {
     title: "Apresentação",
@@ -756,12 +755,12 @@ const pt: Messages = {
     toastUnusable: "{output}: {name} não pode ser usada. Toca pela padrão do sistema.",
     toastBack: "{output}: {name} está conectada de novo.",
     toastStripsOff: "Faixas desligadas: o volume geral ao vivo volta a 100%.",
-    toastStripsOffKept: "Faixas desligadas: o volume geral ao vivo ({level}%) passa a ser o volume inicial.",
-    toastStripsOn: "Faixas ligadas: o volume inicial ({level}%) passa a ser o volume geral ao vivo.",
+    toastStripsOffKept: "Faixas desligadas: o volume inicial agora é {level}%.",
+    toastStripsOn: "Faixas ligadas: o volume geral ao vivo agora é {level}%.",
     toastStripsOffKeptLive:
-      "Faixas desligadas: o volume geral ao vivo ({level}%) passa a ser o volume inicial, e o que já está ao vivo volta a 100%.",
+      "Faixas desligadas: o volume inicial agora é {level}%, e o que já está ao vivo volta a 100%.",
     toastStripsOnLive:
-      "Faixas ligadas: o volume inicial ({level}%) passa a ser o volume geral ao vivo, e o que já está ao vivo toca mais baixo.",
+      "Faixas ligadas: o volume geral ao vivo agora é {level}%, e o que já está ao vivo toca mais baixo.",
   },
   live: {
     takeOffAir: "Tirar do ar",
@@ -782,8 +781,7 @@ const pt: Messages = {
   projector: {
     closedUnexpectedly: "A janela de projeção foi fechada",
     recovered: "A janela de projeção travou e reabriu sozinha",
-    screenLost:
-      "A tela do projetor foi desconectada. O que está ao vivo continua rodando, com som, e volta a aparecer assim que a tela se reconectar.",
+    screenLost: "A tela do projetor foi desconectada. O que está ao vivo continua e volta a aparecer ao reconectá-la.",
     screenBack: "A tela do projetor voltou",
     reopen: "Reabrir",
     noScreen: "Não há nenhuma tela para projetar",

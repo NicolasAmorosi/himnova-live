@@ -755,15 +755,15 @@ test("a deck that won't open says why — in its panel, on PREVIEW, at EN VIVO �
   const preview = app.previewColumn();
   // The centre panel and the PREVIEW stage both say it, with main's reason.
   await expect(preview.getByText("No se pudo abrir la presentación")).toHaveCount(2, { timeout: 30_000 });
-  await expect(preview.getByText("No se pudo abrir el archivo como presentación").first()).toBeVisible();
+  await expect(preview.getByText("Guardala de nuevo en PowerPoint: puede estar dañada").first()).toBeVisible();
   await expect(app.control.getByText(/LibreOffice|soffice/i)).toHaveCount(0);
 
   await app.goLive();
-  await expect(toast("«himno» no se puede proyectar. No se pudo abrir el archivo como presentación")).toBeVisible({ timeout: 30_000 });
+  await expect(toast("«himno» no se puede proyectar. Guardala de nuevo en PowerPoint: puede estar dañada")).toBeVisible({ timeout: 30_000 });
   expect(await projectedSlide(await app.projector())).toBeNull();
 
   await app.previewFile("Presentaciones", "secreto");
-  await expect(preview.getByText("La presentación tiene contraseña para abrirla").first()).toBeVisible({ timeout: 30_000 });
+  await expect(preview.getByText("Quitale la contraseña en PowerPoint").first()).toBeVisible({ timeout: 30_000 });
   await expect(preview.getByRole("button", { name: "Reintentar" }).first()).toBeVisible();
 
   // Everything that opens is untouched.

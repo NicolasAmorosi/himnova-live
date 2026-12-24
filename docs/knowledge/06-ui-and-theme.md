@@ -549,8 +549,16 @@ races the clock. A schedule's «Deshacer» («Quitar», «Vaciar») lives only w
 schedule: the next edit takes its toast down (`offerScheduleUndo`; owner, 2026-11-06), since its undo would land in
 another list. What must outlast a toast says so somewhere that stays: the LIVE header keeps «Sin pantalla» with
 «Abrir pantalla» while there is no projector. A message wraps anywhere (`overflow-wrap: anywhere`): a file name or a
-path has no space to break at. An info toast carries the `info` icon, never «!», and its action sits on the
-message's own line.
+path has no space to break at, but in **three lines at most** (2026-12-23, the owner saw them grow: a long one made a box of up to nine),
+so a toast is 46, 66 or 86 px tall and four never leave the window. A name between quotes takes one line, cut with «…»,
+so it never pushes out what happened. The pointer on the text, or the keyboard's focus, shows it whole **until it goes**
+(cut again when the pointer left, the toasts above dropped from under it), and the DOM always has all of it. The box
+grows upwards, so «Deshacer» and the ✕ sit on the last line, the only one that stays put under the pointer. The pile is
+a third of the window wide, its column's width: 24 rem at most, 20 at least, which only counts in a zoomed-in window
+(there it reaches into PREVIEW's column). What only a toast says has to fit its three lines (~115 characters,
+`tests/main/i18n.test.ts`); a deck's reason may be cut, since its panel says it whole, so it **starts with what to
+do**, which has to fit after a long name (same test). An info toast carries the `info` icon, never «!», and its action
+sits on a line of the message, never on its own.
 
 ### Two-stage flow (strict)
 

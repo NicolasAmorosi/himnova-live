@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { cn, UNDO_SHORTCUT } from "@renderer/lib/utils";
@@ -36,6 +36,10 @@ const toneIconClassName: Record<ToastTone, string> = {
   danger: "text-danger-ink",
 };
 
+/** The names a message quotes: «…» in Spanish and Italian, “…” in English and Portuguese. A name may quote something
+ *  itself, and the mark after it stays with it: a full stop alone began the next line. */
+const QUOTED = /((?:«(?:[^«»]|«[^«»]*»)+»|“(?:[^“”]|“[^“”]*”)+”)[.,:;]?)/;
+
 function Toast({
   item,
   onDismiss,
@@ -59,6 +63,9 @@ function Toast({
     if (is && !was) onPause();
     else if (!is && was) onResume();
   };
+  // Cut at three lines until it is read, whole from then on: cutting it again
+  // when the pointer left dropped the toasts above from under it.
+  const [whole, setWhole] = useState(false);
   return (
     // The pointer or the focus on it holds the count (and its bar): reading it,
     // or reaching for «Deshacer», never races the clock.
@@ -74,7 +81,10 @@ function Toast({
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) hold("focus", false);
       }}
-      onFocus={() => hold("focus", true)}
+      onFocus={(e) => {
+        hold("focus", true);
+        if (e.target.matches(":focus-visible")) setWhole(true);
+      }}
       onMouseEnter={() => hold("pointer", true)}
       onMouseLeave={() => hold("pointer", false)}
       role="status"
@@ -83,13 +93,35 @@ function Toast({
       {/* Selectable for the same reason as `LoadingState`'s hint: some
           messages carry a name or a count the operator needs to repeat over
           the phone. `anywhere`: a file name or a path has no space to break
-          at, and it ran out of the box (owner, 2026-11-05). */}
-      <p className="min-w-0 flex-1 select-text [overflow-wrap:anywhere]">{item.message}</p>
+          at, and it ran out of the box (owner, 2026-11-05).
+          Three lines at most (2026-12-23, the owner saw them grow: a long text
+          made a box of up to nine), a quoted name on one of them so it never pushes out what
+          happened. The pointer on the text or the keyboard's focus show it
+          whole; the full text is always in the DOM. */}
+      <p
+        className={cn("min-w-0 flex-1 select-text [overflow-wrap:anywhere]", !whole && "line-clamp-3")}
+        // Not on entering: a toast born under a still pointer, usual after deleting in Resources, would open by itself.
+        onMouseMove={() => setWhole(true)}
+      >
+        {item.message.split(QUOTED).map((part, i) =>
+          i % 2 === 0 ? (
+            part
+          ) : (
+            // Still a block of its own when whole: run into the text, the box
+            // could end up shorter than it was cut, away from the pointer.
+            <span className={cn("inline-block max-w-full align-bottom", !whole && "truncate")} key={i}>
+              {part}
+            </span>
+          ),
+        )}
+      </p>
       {/* On the message's line, before the ✕: «Deshacer» on a line of its own
-          made a two-line toast of a one-line message (2026-11-05 review). */}
+          made a two-line toast of a one-line message (2026-11-05 review).
+          Both on the LAST line: the box grows upwards when the text is read
+          whole, and only its bottom edge stays put under the pointer. */}
       {item.action ? (
         <Button
-          className="shrink-0"
+          className="shrink-0 self-end"
           onClick={() => {
             item.action!.onClick();
             onDismiss();
@@ -100,7 +132,7 @@ function Toast({
           {item.action.label}
         </Button>
       ) : null}
-      <IconButton aria-label={t("common.dismiss")} onClick={onDismiss} size="xs" variant="ghost">
+      <IconButton aria-label={t("common.dismiss")} className="-my-0.5 self-end" onClick={onDismiss} size="xs" variant="ghost">
         <Icon name="close" />
       </IconButton>
       {/* Every toast goes after its time (owner, 2026-11-05), and this says
@@ -120,7 +152,9 @@ function Toast({
  * toast fired from inside a modal is still visible. Bottom left, just above
  * the Resources panel's footer (owner, 2026-11-05): bottom centre covered
  * PREVIEW's thumbnails. `bottom-14` clears that footer's one row (49 px), whose
- * buttons — «Importar» right after an import — stay pressable.
+ * buttons — «Importar» right after an import — stay pressable. `w-1/3`: never
+ * wider than its column (`AppShell`), or in a small window it reached PREVIEW's.
+ * `min-w-80` only counts in a zoomed-in window, where a third left the text 54 px.
  *
  * Portaled to `document.body`, like the modals and for the same reason: a
  * modal marks `#root` `inert` (see `shared/modal/modal-stack.ts`), and a toast
@@ -152,7 +186,7 @@ export function ToastHost() {
   return createPortal(
     <div
       aria-live="polite"
-      className="pointer-events-none fixed bottom-14 left-0 z-[var(--z-toast)] flex w-full max-w-sm flex-col gap-2 px-4"
+      className="pointer-events-none fixed bottom-14 left-0 z-[var(--z-toast)] flex w-1/3 max-w-sm min-w-80 flex-col gap-2 px-2"
     >
       {toasts.map((item) => (
         <Toast

@@ -147,8 +147,7 @@ const en: Messages = {
     pptsShort: "Present.",
     add: "Add",
     addHint: "Add files to the library",
-    addUnsupported:
-      "{count, plural, one {# file was not added: its format is not supported.} other {# files were not added: their format is not supported.}}",
+    addUnsupported: "Not added, the format is not supported: {names}",
     remove: "Remove",
     removeHint: "Remove the selected item from the library",
     relocated: "“{name}” now points to the new file",
@@ -477,7 +476,7 @@ const en: Messages = {
       slides: "the slide breaks",
       chords: "the chords",
     },
-    fileUntied: "This song's file was not found ({file}): it was saved in Himnova only.",
+    fileUntied: "This song's file, “{file}”, was not found: it was saved in Himnova only.",
     theme: "Theme",
     themeHint: "How it looks on the projector. “Default” follows Settings ▸ Songs.",
     themeDefault: "Default",
@@ -668,7 +667,7 @@ const en: Messages = {
     parallelNone: "None",
     parallelHint: "Also project every verse in another version, side by side",
     parallelOn: "Parallel with {name}",
-    parallelMismatch: "“{version}” numbers {chapter} differently: the verses go out alone, without the parallel column.",
+    parallelMismatch: "“{version}” numbers {chapter} differently: the verses go out without the parallel column.",
   },
   deck: {
     title: "Presentation",
@@ -754,12 +753,11 @@ const en: Messages = {
     toastUnusable: "{output}: {name} can't be used. Playing through the system default.",
     toastBack: "{output}: {name} is connected again.",
     toastStripsOff: "Strips off: the Live master volume is back to 100%.",
-    toastStripsOffKept: "Strips off: the Live master volume ({level}%) is now the starting volume.",
-    toastStripsOn: "Strips on: the starting volume ({level}%) is now the Live master volume.",
+    toastStripsOffKept: "Strips off: the starting volume is now {level}%.",
+    toastStripsOn: "Strips on: the Live master volume is now {level}%.",
     toastStripsOffKeptLive:
-      "Strips off: the Live master volume ({level}%) is now the starting volume, and what is already live is back to 100%.",
-    toastStripsOnLive:
-      "Strips on: the starting volume ({level}%) is now the Live master volume, and what is already live plays quieter.",
+      "Strips off: the starting volume is now {level}%, and what is already live is back to 100%.",
+    toastStripsOnLive: "Strips on: the Live master volume is now {level}%, and what is already live plays quieter.",
   },
   live: {
     takeOffAir: "Take off air",
@@ -780,8 +778,7 @@ const en: Messages = {
   projector: {
     closedUnexpectedly: "The projector window closed",
     recovered: "The projector window crashed and reopened on its own",
-    screenLost:
-      "The projector's screen was disconnected. What's live keeps running, sound included, and shows again as soon as the screen is reconnected.",
+    screenLost: "The projector's screen was disconnected. What's live goes on and shows again once it's back.",
     screenBack: "The projector's screen is back",
     reopen: "Reopen",
     noScreen: "There's no screen to project on",

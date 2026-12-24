@@ -147,14 +147,13 @@ const it: Messages = {
     pptsShort: "Presentaz.",
     add: "Aggiungi",
     addHint: "Aggiungi file alla libreria",
-    addUnsupported:
-      "{count, plural, one {# file non è stato aggiunto: il formato non è supportato.} other {# file non sono stati aggiunti: il formato non è supportato.}}",
+    addUnsupported: "Non aggiunto, formato non supportato: {names}",
     remove: "Rimuovi",
     removeHint: "Rimuovi dalla libreria l'elemento selezionato",
     relocated: "«{name}» ora punta al nuovo file",
     relocateFailed: "Impossibile aggiornare la posizione del file",
     relocatedMore:
-      "«{name}» ora punta al nuovo file. {count, plural, one {Trovato anche # altro elemento spostato insieme.} other {Trovati anche altri # elementi spostati insieme.}}",
+      "«{name}» ora punta al nuovo file. {count, plural, one {Trovato anche # altro spostato insieme.} other {Trovati anche altri # spostati insieme.}}",
     folderRelocated:
       "Cartella «{name}» trovata. {count, plural, =0 {} one {E # altro elemento spostato insieme.} other {E altri # elementi spostati insieme.}}",
     relocateFolderFailed: "Impossibile aggiornare la posizione della cartella",
@@ -479,7 +478,7 @@ const it: Messages = {
       slides: "le interruzioni di diapositiva",
       chords: "gli accordi",
     },
-    fileUntied: "Il file di questo canto non è stato trovato ({file}): è stato salvato solo in Himnova.",
+    fileUntied: "Il file di questo canto, «{file}», non è stato trovato: è stato salvato solo in Himnova.",
     theme: "Tema",
     themeHint: "Come appare sul proiettore. «Predefinito» segue quello di Impostazioni ▸ Canti.",
     themeDefault: "Predefinito",
@@ -670,7 +669,7 @@ const it: Messages = {
     parallelNone: "Nessuna",
     parallelHint: "Proietta ogni versetto anche in un'altra versione, affiancata",
     parallelOn: "In parallelo con {name}",
-    parallelMismatch: "«{version}» numera {chapter} in un altro modo: i versetti escono da soli, senza la colonna in parallelo.",
+    parallelMismatch: "«{version}» numera {chapter} in un altro modo: i versetti escono senza la colonna in parallelo.",
   },
   deck: {
     title: "Presentazione",
@@ -698,7 +697,7 @@ const it: Messages = {
     noSlides: "La presentazione non ha diapositive",
     damagedSlide: "Diapositiva danneggiata",
     damagedSlideHint: "Una parte di questa diapositiva è danneggiata nel file: viene mostrato ciò che è stato possibile leggere. Apri la presentazione in PowerPoint e salvala di nuovo per recuperarla.",
-    liveFailed: "«{name}» non può essere proiettata. {reason}",
+    liveFailed: "«{name}» non si può proiettare. {reason}",
     audio: {
       assign: "Assegna audio",
       change: "Cambia",
@@ -758,12 +757,11 @@ const it: Messages = {
     toastUnusable: "{output}: {name} non si può usare. Suona dalla predefinita di sistema.",
     toastBack: "{output}: {name} è di nuovo collegata.",
     toastStripsOff: "Strisce spente: il volume generale in onda torna al 100%.",
-    toastStripsOffKept: "Strisce spente: il volume generale in onda ({level}%) diventa il volume iniziale.",
-    toastStripsOn: "Strisce accese: il volume iniziale ({level}%) diventa il volume generale in onda.",
-    toastStripsOffKeptLive:
-      "Strisce spente: il volume generale in onda ({level}%) diventa il volume iniziale, e ciò che è già in onda torna al 100%.",
+    toastStripsOffKept: "Strisce spente: il volume iniziale ora è {level}%.",
+    toastStripsOn: "Strisce accese: il volume generale in onda ora è {level}%.",
+    toastStripsOffKeptLive: "Strisce spente: il volume iniziale ora è {level}% e ciò che è già in onda torna al 100%.",
     toastStripsOnLive:
-      "Strisce accese: il volume iniziale ({level}%) diventa il volume generale in onda, e ciò che è già in onda suona più basso.",
+      "Strisce accese: il volume generale in onda ora è {level}% e ciò che è già in onda suona più basso.",
   },
   live: {
     takeOffAir: "Togli dall'onda",
@@ -784,8 +782,7 @@ const it: Messages = {
   projector: {
     closedUnexpectedly: "La finestra di proiezione si è chiusa",
     recovered: "La finestra di proiezione si è bloccata e si è riaperta da sola",
-    screenLost:
-      "Lo schermo del proiettore si è scollegato. Ciò che è in onda continua, con il suo audio, e torna visibile appena lo schermo si ricollega.",
+    screenLost: "Lo schermo del proiettore si è scollegato. Ciò che è in onda continua e si rivede al ricollegarlo.",
     screenBack: "Lo schermo del proiettore è tornato",
     reopen: "Riapri",
     noScreen: "Nessuno schermo disponibile per la proiezione",

@@ -150,8 +150,7 @@ const es = {
     pptsShort: "Present.",
     add: "Agregar",
     addHint: "Agregar archivos a la biblioteca",
-    addUnsupported:
-      "{count, plural, one {No se agregó # archivo: su formato no es compatible.} other {No se agregaron # archivos: su formato no es compatible.}}",
+    addUnsupported: "No se agregó, su formato no es compatible: {names}",
     remove: "Quitar",
     removeHint: "Quitar de la biblioteca el elemento seleccionado",
     relocated: "«{name}» quedó apuntando al archivo nuevo",
@@ -482,7 +481,7 @@ const es = {
       slides: "los cortes de diapositiva",
       chords: "los acordes",
     },
-    fileUntied: "No se encontró el archivo de esta canción ({file}): quedó guardada solo en Himnova.",
+    fileUntied: "No se encontró el archivo de esta canción, «{file}»: quedó guardada solo en Himnova.",
     theme: "Tema",
     themeHint: "Cómo se ve en el proyector. «Por defecto» sigue al de Configuración ▸ Canciones.",
     themeDefault: "Por defecto",
@@ -673,7 +672,7 @@ const es = {
     parallelNone: "Ninguna",
     parallelHint: "Proyectar cada versículo también en otra versión, lado a lado",
     parallelOn: "En paralelo con {name}",
-    parallelMismatch: "«{version}» numera {chapter} de otra forma: los versículos salen solos, sin la columna en paralelo.",
+    parallelMismatch: "«{version}» numera {chapter} de otra forma: los versículos salen sin la columna en paralelo.",
   },
   deck: {
     title: "Presentación",
@@ -762,12 +761,12 @@ const es = {
     toastUnusable: "{output}: {name} no se puede usar. Suena por la predeterminada del sistema.",
     toastBack: "{output}: {name} está conectada de nuevo.",
     toastStripsOff: "Tiras apagadas: el volumen general de EN VIVO vuelve al 100 %.",
-    toastStripsOffKept: "Tiras apagadas: el volumen general de EN VIVO ({level} %) pasa a ser el volumen inicial.",
-    toastStripsOn: "Tiras prendidas: el volumen inicial ({level} %) pasa a ser el volumen general de EN VIVO.",
+    toastStripsOffKept: "Tiras apagadas: el volumen inicial queda en {level} %.",
+    toastStripsOn: "Tiras prendidas: el volumen general de EN VIVO queda en {level} %.",
     toastStripsOffKeptLive:
-      "Tiras apagadas: el volumen general de EN VIVO ({level} %) pasa a ser el volumen inicial, y lo que ya está al aire vuelve al 100 %.",
+      "Tiras apagadas: el volumen inicial queda en {level} % y lo que ya está al aire vuelve al 100 %.",
     toastStripsOnLive:
-      "Tiras prendidas: el volumen inicial ({level} %) pasa a ser el volumen general de EN VIVO, y lo que ya está al aire suena más bajo.",
+      "Tiras prendidas: el volumen general de EN VIVO queda en {level} % y lo que ya está al aire suena más bajo.",
   },
   live: {
     takeOffAir: "Sacar del aire",
@@ -788,8 +787,7 @@ const es = {
   projector: {
     closedUnexpectedly: "Se cerró la ventana de proyección",
     recovered: "La ventana de proyección se cayó y se volvió a abrir sola",
-    screenLost:
-      "Se desconectó la pantalla del proyector. Lo que está en vivo sigue corriendo, con su sonido, y vuelve a verse en cuanto la pantalla se conecte.",
+    screenLost: "Se desconectó la pantalla del proyector. Lo que está en vivo sigue y vuelve a verse al conectarla.",
     screenBack: "Volvió la pantalla del proyector",
     reopen: "Reabrir",
     noScreen: "No hay ninguna pantalla para proyectar",

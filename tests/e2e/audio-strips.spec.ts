@@ -200,7 +200,7 @@ test("LIVE's fader is a master: at −6 dB the projector plays each item at half
   // (review of U5; the notice names the jump, owner 2026-11-16).
   await expect(
     app.control.getByText(
-      "Tiras apagadas: el volumen general de EN VIVO (49 %) pasa a ser el volumen inicial, y lo que ya está al aire vuelve al 100 %.",
+      "Tiras apagadas: el volumen inicial queda en 49 % y lo que ya está al aire vuelve al 100 %.",
     ),
   ).toBeVisible();
   await expect.poll(async () => (await app.invoke<Record<string, unknown>>("settings:get"))["media.volume"]).toBe(half);

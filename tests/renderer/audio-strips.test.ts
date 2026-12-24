@@ -31,7 +31,7 @@ test("turned on, a starting volume under 100 % becomes LIVE's master, in one wri
   expect(levels()).toEqual({ strips: true, master: 0.5, start: 1 });
   expect(h.set.mock.calls).toEqual([[{ "audio.strips": true, "audio.live.volume": 0.5, "media.volume": 1 }]]);
   expect(useToastStore.getState().toasts.map((toast) => toast.message)).toEqual([
-    "Tiras prendidas: el volumen inicial (50 %) pasa a ser el volumen general de EN VIVO.",
+    "Tiras prendidas: el volumen general de EN VIVO queda en 50 %.",
   ]);
 });
 
@@ -59,7 +59,7 @@ test("turned off with the starting volume at 100 %, LIVE's master goes back to b
     [{ "audio.strips": false, "audio.live.muted": false, "media.volume": 0.5, "audio.live.volume": 1 }],
   ]);
   expect(useToastStore.getState().toasts.map((toast) => toast.message)).toEqual([
-    "Tiras apagadas: el volumen general de EN VIVO (50 %) pasa a ser el volumen inicial.",
+    "Tiras apagadas: el volumen inicial queda en 50 %.",
   ]);
   // On and off again: the same level both ways.
   await setAudioStrips(true);
@@ -97,8 +97,8 @@ test("with something sounding on the air, the notice says it changes too: the sw
     start({ "audio.strips": false, "media.volume": 0.5, "audio.live.volume": 1 });
     await setAudioStrips(true);
     expect(useToastStore.getState().toasts.map((toast) => toast.message)).toEqual([
-      "Tiras apagadas: el volumen general de EN VIVO (50 %) pasa a ser el volumen inicial, y lo que ya está al aire vuelve al 100 %.",
-      "Tiras prendidas: el volumen inicial (50 %) pasa a ser el volumen general de EN VIVO, y lo que ya está al aire suena más bajo.",
+      "Tiras apagadas: el volumen inicial queda en 50 % y lo que ya está al aire vuelve al 100 %.",
+      "Tiras prendidas: el volumen general de EN VIVO queda en 50 % y lo que ya está al aire suena más bajo.",
     ]);
   } finally {
     useAudioStore.setState({ tracks: [] });
@@ -121,7 +121,7 @@ test("a verse on air after a deck with a clip is no sound: the plain notice", as
     start({ "audio.strips": false, "media.volume": 0.5, "audio.live.volume": 1 });
     await setAudioStrips(true);
     expect(useToastStore.getState().toasts.map((toast) => toast.message)).toEqual([
-      "Tiras prendidas: el volumen inicial (50 %) pasa a ser el volumen general de EN VIVO.",
+      "Tiras prendidas: el volumen general de EN VIVO queda en 50 %.",
     ]);
   } finally {
     useProjectionStore.setState({ presentationOpen: false, base: null, liveDeck: null });

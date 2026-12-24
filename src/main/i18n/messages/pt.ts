@@ -71,29 +71,25 @@ const pt: MainMessages = {
     sourceGone: "O arquivo não está mais disponível: {path}",
     noSlides: "A apresentação não gerou nenhum slide.",
     deckUnreadable: "Não foi possível ler a apresentação recém-preparada.",
-    rasterCrashed: "A preparação do PDF foi interrompida. Tente de novo com “Tentar de novo”.",
-    rasterHung: "O PDF demorou demais para ser preparado. Tente de novo com “Tentar de novo”.",
-    pdfPassword: "O PDF é protegido por senha e não pode ser aberto.",
+    rasterCrashed: "Use “Tentar de novo”: a preparação do PDF foi interrompida.",
+    rasterHung: "Use “Tentar de novo”: o PDF demorou demais para ser preparado.",
+    pdfPassword: "Remova a senha do PDF: protegido, ele não pode ser aberto.",
     deckPassword:
-      "A apresentação tem senha para abrir. Abra-a no PowerPoint, remova a senha (Arquivo ▸ Informações ▸ Proteger Apresentação) e salve de novo.",
+      "Remova a senha no PowerPoint. Fica em Arquivo ▸ Informações ▸ Proteger Apresentação; depois salve de novo.",
     deckOldFormat:
-      "A apresentação é do PowerPoint 95 ou anterior, um formato que o Himnova Live não lê. Abra-a em um PowerPoint mais novo e salve como .pptx.",
+      "Salve como .pptx no PowerPoint. É do PowerPoint 95 ou anterior, que o Himnova Live não lê: abra em um mais novo.",
     deckAllHidden:
       "Exiba os slides no PowerPoint. Estão todos ocultos: clique direito ▸ Ocultar slide, e salve de novo.",
-    notAPresentation:
-      "Não foi possível abrir o arquivo como apresentação: ele pode estar corrompido ou não ser uma apresentação. Tente abri-lo no PowerPoint e salvá-lo de novo como .pptx.",
-    deckTooSlow:
-      "A apresentação demorou demais para ser lida. Tente de novo com “Tentar de novo”.",
+    notAPresentation: "Abra e salve de novo no PowerPoint: pode estar corrompida ou não ser uma apresentação.",
+    deckTooSlow: "Use “Tentar de novo”: a apresentação demorou demais para ser lida.",
     sourceNotResponding:
-      "O disco ou a pasta da apresentação não está respondendo. Verifique o disco ou a rede e tente de novo com “Tentar de novo”.",
-    pdfUnreadable:
-      "Não foi possível abrir o PDF. Tente de novo com “Tentar de novo”; se acontecer outra vez, ele pode estar corrompido: abra-o no seu leitor de PDF e exporte-o de novo.",
+      "Verifique o disco ou a rede: a pasta da apresentação não responde. Depois use “Tentar de novo”.",
+    pdfUnreadable: "Tente de novo ou reexporte o PDF: ele pode estar corrompido.",
     pdfNotRecorded:
-      "Não foi possível preparar o PDF. Tente de novo com “Tentar de novo”; se acontecer outra vez, verifique se o arquivo continua no lugar e se há espaço no disco.",
+      "Veja o espaço em disco e tente de novo: não foi possível preparar o PDF. Veja também se o arquivo continua no lugar.",
   },
   bible: {
-    unknownFormat:
-      "O formato de “{file}” não foi reconhecido. São aceitos JSON, Zefania/USFX/OSIS XML e módulos SQLite (MyBible, MySword).",
+    unknownFormat: "O formato de “{file}” não foi reconhecido. Use JSON, Zefania, USFX, OSIS, MyBible ou MySword.",
     zipUnreadable: "Não foi possível ler o arquivo .zip: ele pode estar incompleto ou corrompido. Baixe-o de novo.",
     zipEmpty: "O .zip não contém nenhum arquivo XML ou JSON.",
     sqliteUnreadable: "Não foi possível abrir o módulo SQLite: ele pode estar incompleto ou corrompido. Baixe-o de novo.",
@@ -142,15 +138,16 @@ const pt: MainMessages = {
     invalid: "A música tem campos inválidos.",
     invalidTitle: "O título da música não é válido.",
     invalidTheme: "O tema tem campos inválidos.",
-    ewNotFound: "Ali não há um banco de músicas do EasyWorship. Escolha o Songs.db dele, na pasta Databases\\Data do perfil dele.",
+    ewNotFound: "Ali não há músicas do EasyWorship. Escolha o Songs.db dele, na pasta Databases\\Data do perfil.",
     ewUnreadable: "Não foi possível abrir o banco de músicas do EasyWorship.",
-    ewOld: "Esse é o banco de músicas de um EasyWorship antigo (2009 ou anterior), que o Himnova não lê. Do EasyWorship 6 ou 7, sim, dá para importar.",
+    ewOld: "Essas músicas são do EasyWorship 2009 ou anterior, que o Himnova não lê. Ele lê a 6 e a 7.",
     importPickTitle: "Escolha as músicas para importar",
     importFilter: "Músicas (OpenLyrics, SongSelect, ChordPro, OpenLP, EasyWorship)",
     fileMissing: "O arquivo desta música não foi encontrado: foi movido ou apagado.",
-    fileChanged: "O arquivo desta música mudou fora do Himnova. Se salvar de novo, ele é substituído pelo que você está editando; se fechar sem salvar, fica o do disco.",
-    fileTooLong: "Esta música é mais longa do que o app guarda e aparece cortada: o arquivo dela não é regravado, para não perder o que não coube. Edite-a no programa do arquivo.",
-    fileUnwritable: "Não foi possível gravar o arquivo desta música: está aberto em outro programa, é somente leitura ou falta permissão? A edição continua aqui: feche-o e salve de novo.",
+    fileChanged: "O arquivo desta música mudou fora do Himnova. Salvar de novo o substitui; fechar, não.",
+    fileTooLong: "Esta música é longa demais para editar aqui: o arquivo não foi alterado. Edite-a no programa dele.",
+    fileUnwritable:
+      "Não foi possível gravar o arquivo: aberto em outro app ou sem permissão? Feche-o lá e salve; a edição fica.",
     openLpUnreadable: "Esse arquivo não é um banco de músicas do OpenLP (songs.sqlite) ou não foi possível abri-lo.",
     usageSaveTitle: "Salvar o relatório CCLI",
     usageFileName: "Relatório CCLI",

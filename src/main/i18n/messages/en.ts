@@ -71,29 +71,25 @@ const en: MainMessages = {
     sourceGone: "The file is no longer available: {path}",
     noSlides: "The presentation didn't produce any slides.",
     deckUnreadable: "Couldn't read the presentation that was just prepared.",
-    rasterCrashed: "Preparing the PDF was interrupted. Try again with “Retry”.",
-    rasterHung: "The PDF took too long to prepare. Try again with “Retry”.",
-    pdfPassword: "The PDF is password-protected and can't be opened.",
+    rasterCrashed: "Press “Retry”: preparing the PDF was interrupted.",
+    rasterHung: "Press “Retry”: the PDF took too long to prepare.",
+    pdfPassword: "Remove the PDF's password: protected, it can't be opened.",
     deckPassword:
-      "The presentation has a password to open it. Open it in PowerPoint, remove the password (File ▸ Info ▸ Protect Presentation) and save it again.",
+      "Remove its password in PowerPoint. It's under File ▸ Info ▸ Protect Presentation; then save it again.",
     deckOldFormat:
-      "This presentation is from PowerPoint 95 or earlier, a format Himnova Live doesn't read. Open it in a newer PowerPoint and save it as .pptx.",
+      "Save it as .pptx in PowerPoint. It's from PowerPoint 95 or earlier, which Himnova Live doesn't read: open it in a newer one.",
     deckAllHidden:
       "Unhide its slides in PowerPoint. They are all hidden: right click ▸ Hide Slide, and save it again.",
-    notAPresentation:
-      "The file couldn't be opened as a presentation: it may be damaged, or not be a presentation. Try opening it in PowerPoint and saving it again as .pptx.",
-    deckTooSlow:
-      "The presentation took too long to read. Try again with “Retry”.",
+    notAPresentation: "Open it and save it again in PowerPoint: it may be damaged, or not be a presentation.",
+    deckTooSlow: "Press “Retry”: the presentation took too long to read.",
     sourceNotResponding:
-      "The drive or folder holding the presentation isn't responding. Check the drive or the network and try again with “Retry”.",
-    pdfUnreadable:
-      "The PDF couldn't be opened. Try again with “Retry”; if it happens again, it may be damaged: open it in your PDF reader and export it again.",
+      "Check the drive or the network: the presentation's folder isn't responding. Then press “Retry”.",
+    pdfUnreadable: "Press “Retry” or export the PDF again: it may be damaged.",
     pdfNotRecorded:
-      "The PDF couldn't be prepared. Try again with “Retry”; if it happens again, check that the file is still there and that the disk has free space.",
+      "Press “Retry” and check the disk space: the PDF couldn't be prepared. Check too that the file is still there.",
   },
   bible: {
-    unknownFormat:
-      "The format of “{file}” isn't recognized. Accepted: JSON, Zefania/USFX/OSIS XML and SQLite modules (MyBible, MySword).",
+    unknownFormat: "The format of “{file}” isn't recognized. Use JSON, Zefania, USFX, OSIS, MyBible or MySword.",
     zipUnreadable: "Couldn't read the .zip file: it may be incomplete or damaged. Download it again.",
     zipEmpty: "The .zip doesn't contain any XML or JSON file.",
     sqliteUnreadable: "Couldn't open the SQLite module: it may be incomplete or damaged. Download it again.",
@@ -142,15 +138,15 @@ const en: MainMessages = {
     invalid: "The song has invalid fields.",
     invalidTitle: "The song title isn't valid.",
     invalidTheme: "The theme has invalid fields.",
-    ewNotFound: "There is no EasyWorship song database there. Choose its Songs.db, in its profile's Databases\\Data folder.",
+    ewNotFound: "There are no EasyWorship songs there. Choose its Songs.db, in its profile's Databases\\Data folder.",
     ewUnreadable: "EasyWorship's song database couldn't be opened.",
-    ewOld: "That is the song database of an old EasyWorship (2009 or earlier), which Himnova can't read. Songs from EasyWorship 6 or 7 can be imported.",
+    ewOld: "Those songs are from EasyWorship 2009 or earlier, which Himnova can't read. Versions 6 and 7 work.",
     importPickTitle: "Import songs",
     importFilter: "Songs (OpenLyrics, SongSelect, ChordPro, OpenLP, EasyWorship)",
     fileMissing: "This song's file can't be found: it was moved or deleted.",
-    fileChanged: "This song's file changed outside Himnova. Saving again replaces it with what you are editing; closing without saving keeps the one on disk.",
-    fileTooLong: "This song is longer than the app keeps and shows cut: its file is not rewritten, so nothing that did not fit is lost. Edit it in the file's own program.",
-    fileUnwritable: "Couldn't write this song's file: is it open in another program, read-only, or without permission? Your edit is still here: close it and save again.",
+    fileChanged: "This song's file changed outside Himnova. Saving again replaces it; closing doesn't.",
+    fileTooLong: "This song is too long to edit here: its file was not touched. Edit it in the file's own program.",
+    fileUnwritable: "Couldn't write the file: is it open elsewhere, or read-only? Close it there and save again; your edit is kept.",
     openLpUnreadable: "That file isn't an OpenLP song database (songs.sqlite), or it couldn't be opened.",
     usageSaveTitle: "Save the CCLI report",
     usageFileName: "CCLI report",

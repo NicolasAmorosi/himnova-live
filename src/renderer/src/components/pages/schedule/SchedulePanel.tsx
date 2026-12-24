@@ -77,7 +77,7 @@ export function SchedulePanel() {
       if (paths.length === 0) return;
       const { byKind, unsupported } = sortPathsByKind(paths);
       for (const [kind, kindPaths] of byKind) await addPaths(kindPaths, kind);
-      if (unsupported > 0) toast.warning(t("library.addUnsupported", { count: unsupported }));
+      if (unsupported) toast.warning(t("library.addUnsupported", { names: unsupported }));
     } catch (error) {
       // An unreadable drive, a file removed between the dialog and the import,
       // a database write that failed: the schedule is the operator's running

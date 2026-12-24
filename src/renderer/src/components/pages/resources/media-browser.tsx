@@ -286,7 +286,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
   async function addSorted(paths: readonly string[]) {
     const { byKind, unsupported } = sortPathsByKind(paths);
     for (const [fileKind, kindPaths] of byKind) await addFiles(kindPaths, fileKind);
-    if (unsupported > 0) toast.warning(t("library.addUnsupported", { count: unsupported }));
+    if (unsupported) toast.warning(t("library.addUnsupported", { names: unsupported }));
   }
 
   async function handleAdd() {
