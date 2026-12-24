@@ -1,6 +1,7 @@
 /**
- * A song's video background on the engine that stands still. Its file may be gone (a USB stick pulled out: the loop
- * starts over and finds nothing), and its position goes to no one, so main looks at the file and says so
+ * What main does when a live engine session stands still. Its position is that of the picture on screen, so a video that
+ * holds one is left alone and only audio is sought. A song's video background may have lost its file (a USB stick pulled
+ * out: the loop starts over and finds nothing); its position goes to no one, so main looks at the file and says so
  * (`media-read-failed`, the notice `effects/unreadable-file.ts` already gives for Chromium's). The engine process is
  * outside this suite: only the status lines it would write are told here.
  */
@@ -9,7 +10,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { BrowserWindow } from "electron";
-import { INSTANT_TRANSITION, type ProjectionOutput } from "@shared/types/projection";
+import { INSTANT_TRANSITION, type AudioTrackPush, type ProjectionOutput } from "@shared/types/projection";
 import { engineAssetUrl } from "@shared/urls";
 import { ENGINE_STALL_MS } from "../../src/main/media/live-engine-state";
 
@@ -80,4 +81,22 @@ test("one that stands still with its file there is left alone: a picture held fo
   // Fails if it is sought where it stands: each still picture of a slow background would stay 3 s longer.
   expect(h.seeks).toEqual([]);
   expect(h.broadcast).not.toHaveBeenCalled();
+});
+
+test("a live video that holds one picture is not sought back", () => {
+  projectionState.send({ ...song(++epoch), kind: "video", songVideo: null, videoUnderlay: { url, epoch, paused: false, startAtSeconds: 0, volume: 1, loop: false } } as unknown as ProjectionOutput);
+  syncLiveEngine();
+  standsStillAt(4);
+  // Fails if it is: a screen recording went 3 s back, its sound too, at every still stretch.
+  expect(h.seeks).toEqual([]);
+});
+
+test("live audio that stops where it should play is sought there", () => {
+  const track: AudioTrackPush = { trackId: "song", url, epoch: ++epoch, paused: false, startAtSeconds: 0, volume: 1, loop: false };
+  projectionState.setAudioTracks([track]);
+  syncLiveEngine();
+  standsStillAt(4);
+  projectionState.setAudioTracks([]);
+  syncLiveEngine();
+  expect(h.seeks).toEqual([4]);
 });

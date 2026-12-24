@@ -162,7 +162,9 @@ function liveEvents(session: Session, target: MediaTarget, isCurrent: () => bool
       if (!isCurrent()) return;
       const { next, nudge } = watchStall(session.stall ?? null, status, session.paused, Date.now());
       session.stall = next;
-      if (nudge && isCurrent()) {
+      // A video is never sought: mpv's position is that of the picture on screen, and a screen recording or a video of
+      // photos holds one for seconds. Sought there, it went 3 s back, sound and all, at every still picture.
+      if (nudge && (nudge === "resume" || target.kind === "audio") && isCurrent()) {
         console.warn(`[engine] live ${target.kind} should play but stays at ${status.time}s, ${nudge}: ${session.url}`);
         if (nudge === "resume") session.engine?.setPaused(false);
         else session.engine?.seek(status.time);

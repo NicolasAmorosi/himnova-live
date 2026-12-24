@@ -66,6 +66,18 @@ test("an AVI plays through the media engine at once", async ({ app }) => {
   await expect.poll(async () => Number(await position.getAttribute("aria-valuenow"))).toBeGreaterThan(0);
 });
 
+/** mpv's position is that of the picture on screen: one held for seconds was taken for a stall, and the video sought back. */
+test("a picture held for seconds while its sound goes on is not sought back", async ({ app }) => {
+  const [clip] = await app.addMedia("video", "held-picture.mp4");
+  if (!clip) throw new Error("import failed");
+  await waitEngine(app, clip);
+  await app.previewFile("Videos", "held-picture");
+  await app.goLive();
+  const position = app.liveColumn().getByRole("slider", { name: "Posición de held-picture" });
+  await expect.poll(async () => Number(await position.getAttribute("aria-valuenow")), { timeout: 15_000, intervals: [200] }).toBeGreaterThan(2);
+  expect(app.log.filter((line) => line.includes("should play but stays"))).toEqual([]);
+});
+
 test("GO LIVE takes the engine PREVIEW opened, and picked again PREVIEW gets one of its own", async ({ app }) => {
   const [avi] = await app.addMedia("video", "long-xvid.avi");
   if (!avi) throw new Error("import failed");
