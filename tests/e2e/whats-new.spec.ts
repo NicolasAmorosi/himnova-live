@@ -167,7 +167,9 @@ test("a profile that saw 2.15 is told only 2.16's smaller changes, «En esta ver
   await expect(shown.getByText("En esta versión", { exact: true })).toBeVisible();
   await expect(shown.getByText(STAGE_LYRICS)).toBeVisible();
   await expect(shown.getByText(STREAM_TAB)).toHaveCount(0);
-  await shown.getByRole("button", { name: "Listo", exact: true }).click();
+  // One summary and nothing to lose: no count of steps, and Escape closes it (2026-12-22).
+  await expect(shown.getByText("Paso 1 de 1")).toHaveCount(0);
+  await updated.control.keyboard.press("Escape");
   await expect(shown).toBeHidden();
 });
 

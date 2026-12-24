@@ -149,12 +149,19 @@ test("quitting the app with a song typed but not saved asks first, and «Cancela
   await expect(field(app, "Título")).toHaveValue("Veinte minutos de tipeo");
 });
 
-test("«Descartar» in the bar puts back what was saved; ⌘S and Enter in the title save", async ({ app }) => {
+test("«Descartar» in the bar asks, then puts back what was saved; ⌘S and Enter in the title save", async ({ app }) => {
   await createSong(app, "Atajos", "[Estrofa 1]\nuno");
   await openSaved(app, "Atajos");
   await field(app, "Autores").fill("Alguien");
   await lyricsBox(app).fill("[Estrofa 1]\notra cosa");
+  // Beside «Guardar», with nothing to bring the words back: it asks (2026-12-22).
   await editor(app).getByRole("button", { name: "Descartar", exact: true }).click();
+  const discard = app.control.getByRole("dialog", { name: "¿Descartar los cambios?" });
+  await discard.getByRole("button", { name: "Cancelar" }).click();
+  await expect(lyricsBox(app)).toHaveValue("[Estrofa 1]\notra cosa");
+  await editor(app).getByRole("button", { name: "Descartar", exact: true }).click();
+  await discard.getByRole("button", { name: "Descartar", exact: true }).click();
+  await expect(discard).toBeHidden();
   await expect(field(app, "Autores")).toHaveValue("");
   await expect(lyricsBox(app)).toHaveValue("[Estrofa 1]\nuno");
   await expect(saveButton(app)).toBeDisabled();

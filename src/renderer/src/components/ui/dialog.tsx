@@ -30,6 +30,7 @@ export function DialogContent({ className, ...props }: HTMLAttributes<HTMLDivEle
   );
 }
 
+/** A second line before a cut word: «Descartar y empezar» read «Descartar y empe…» (2026-12-22 audit, UX-06). */
 export function DialogFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("flex items-center justify-end gap-2 px-5 pt-1 pb-4", className)} {...props} />;
+  return <div className={cn("flex flex-wrap items-center justify-end gap-2 px-5 pt-1 pb-4", className)} {...props} />;
 }

@@ -30,7 +30,7 @@ test("an order of service is built, saved, cleared and opened again", async ({ a
   await dialog.getByRole("textbox", { name: "Nombre" }).fill("Culto de prueba");
   await dialog.getByRole("button", { name: "Guardar", exact: true }).last().click();
   await expect(control.getByText("Se guardó «Culto de prueba»")).toBeVisible();
-  await dialog.getByRole("button", { name: "Cerrar" }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(control.getByText("No guardado")).toHaveCount(0);
 
   await control.getByRole("button", { name: "Nuevo programa" }).first().click();
@@ -125,7 +125,7 @@ async function saveAs(app: WorshipApp, name: string) {
   await programs.getByRole("textbox", { name: "Nombre" }).fill(name);
   await programs.getByRole("button", { name: "Guardar", exact: true }).last().click();
   await expect(app.control.getByRole("status").filter({ hasText: `Se guardó «${name}»` })).toBeVisible();
-  await programs.getByRole("button", { name: "Cerrar" }).click();
+  await expect(programs).toHaveCount(0);
 }
 
 test("removing the live row leaves the projector as it is; «Deshacer» brings its rail back only while it is still what is shown", async ({

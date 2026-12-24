@@ -63,6 +63,9 @@ test("a file is found by name, and the chosen order survives a restart", async (
   const search = panel(app, "Imágenes").getByRole("textbox", { name: "Buscar por nombre…" });
   await search.fill("co");
   await expect.poll(() => tileNames(app, "Imágenes")).toEqual(["coro"]);
+  // Enter takes the first match to PREVIEW, as in Songs (2026-12-22).
+  await search.press("Enter");
+  await expect(app.previewColumn().locator('img[src^="worship://asset/"]').first()).toBeVisible();
   await search.fill("nada");
   await expect(panel(app, "Imágenes").getByText("Sin resultados")).toBeVisible();
   await search.press("Escape");
@@ -130,7 +133,7 @@ test("a file removed from the library stays in the open program and in a saved o
   const programs = control.getByRole("dialog", { name: "Programas" });
   await programs.getByRole("textbox", { name: "Nombre" }).fill("Culto de jóvenes");
   await programs.getByRole("button", { name: "Guardar", exact: true }).last().click();
-  await programs.getByRole("button", { name: "Cerrar" }).click();
+  await expect(programs).toHaveCount(0);
 
   await panel(app, "Imágenes").getByRole("button", { name: "photo" }).click();
   await panel(app, "Imágenes").getByRole("button", { name: "Quitar", exact: true }).click();

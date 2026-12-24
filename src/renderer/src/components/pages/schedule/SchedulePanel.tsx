@@ -1,13 +1,11 @@
-import { useEffect, useState, type DragEvent } from "react";
+import { useState, type DragEvent } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { Badge, EmptyState, Icon, IconButton, Tooltip } from "@renderer/components/ui";
 import { PanelBody, PanelHeader } from "@renderer/components/shared/panel";
 import { clearSchedule, removeScheduleItem } from "@renderer/lib/actions/remove-selected";
-import { ConfirmModal } from "@renderer/components/shared/modal";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { useLibraryStore } from "@renderer/stores/library.store";
-import { useDeckStore } from "@renderer/stores/deck.store";
-import type { DeckStatusSummary } from "@shared/types/deck";
+import { useDeckStatuses } from "@renderer/lib/hooks/use-deck-statuses";
 import { api } from "@renderer/lib/api";
 import {
   SCHEDULE_INDEX_MIME,
@@ -23,12 +21,8 @@ import {
 import { toast } from "@renderer/lib/toast";
 import { previewScheduleItem } from "@renderer/lib/actions/preview";
 import { goLive } from "@renderer/lib/actions/playback";
-import { hasUnsavedChanges } from "@renderer/lib/actions/programs";
 import { ScheduleRow } from "./schedule-row";
 import type { AssetKind } from "@shared/constants";
-
-/** See the `deck:statuses` effect in `SchedulePanel`. */
-const DECK_STATUS_DELAY_MS = 250;
 
 /** The service running order — EasyWorship's "Schedule", top-left. */
 export function SchedulePanel() {
@@ -46,35 +40,11 @@ export function SchedulePanel() {
   const reorder = useProgramStore((s) => s.reorder);
   const addItem = useProgramStore((s) => s.addItem);
   const dirty = useProgramStore((s) => s.dirty);
+  const neverSaved = useProgramStore((s) => s.currentProgramId === null);
   const refreshLibrary = useLibraryStore((s) => s.refresh);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
 
-  // Where each deck's first slide lives, for the rows' thumbnails: one
-  // `deck:statuses` round-trip for the whole schedule, asked again when a deck
-  // finishes reading (every deck added here is read in the background). The
-  // delay coalesces a library batch, which finishes decks one at a time; the
-  // previous answer stays up meanwhile, so nothing flickers.
-  const deckIdsKey = items.flatMap((item) => (item.kind === "ppt" ? [item.mediaAssetId] : [])).join(",");
-  const readyEpoch = useDeckStore((s) => s.readyEpoch);
-  const [deckStatuses, setDeckStatuses] = useState<Record<number, DeckStatusSummary>>({});
-  useEffect(() => {
-    if (deckIdsKey === "") return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      api.deck
-        .statuses(deckIdsKey.split(",").map(Number))
-        .then((statuses) => {
-          if (!cancelled) setDeckStatuses(statuses);
-        })
-        // Not worth a toast: the rows keep their icon, and the next finished
-        // deck asks again.
-        .catch(() => undefined);
-    }, DECK_STATUS_DELAY_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [deckIdsKey, readyEpoch]);
+  const deckStatuses = useDeckStatuses(items);
 
   function addAssetItem(assetId: number, kind: AssetKind, insertAt?: number) {
     addItem(
@@ -101,16 +71,6 @@ export function SchedulePanel() {
   /** One dialog, every supported extension at once — each picked file is then
    *  routed to its own kind by extension, same classifier the OS-file drag
    *  uses, so a single selection can mix PPTs, videos, images and audio. */
-  /** Same guard as «New schedule» beside it: unsaved work is only thrown
-   *  away when the operator says so. A saved program empties at once — it is
-   *  still in «Saved schedules», and the schedule becomes a new one
-   *  (`clearSchedule`), with «Deshacer». */
-  const [confirmClear, setConfirmClear] = useState(false);
-  function handleClear() {
-    if (hasUnsavedChanges()) setConfirmClear(true);
-    else clearSchedule();
-  }
-
   async function handleAddAll() {
     try {
       const paths = await api.files.pick("all", true);
@@ -217,7 +177,8 @@ export function SchedulePanel() {
             </Tooltip>
           ) : null
         }
-        meta={[dirty ? null : t("schedule.saved")]}
+        // Nothing to say of a new, empty one: it is on no disk.
+        meta={[dirty || neverSaved ? null : t("schedule.saved")]}
         title={t("schedule.title")}
       />
       {/* The tools in a vertical strip on the list's right, icons only, like
@@ -307,14 +268,13 @@ export function SchedulePanel() {
               <Icon name="close" />
             </IconButton>
           </Tooltip>
-          {/* At the foot, away from the others; destructive, so it asks
-              first. A «⋯» holding this one command was a menu of one. */}
-          <Tooltip content={t("schedule.clear")}>
+          {/* At the foot, away from the others. It never asks, «Deshacer» brings everything back (owner, 2026-12-22).
+              A «⋯» holding this one command was a menu of one. */}
+          <Tooltip className="mt-auto" content={t("schedule.clear")}>
             <IconButton
               aria-label={t("schedule.clear")}
-              className="mt-auto"
               disabled={items.length === 0}
-              onClick={handleClear}
+              onClick={clearSchedule}
               size="sm"
               variant="ghost"
             >
@@ -323,15 +283,6 @@ export function SchedulePanel() {
           </Tooltip>
         </div>
       </div>
-      <ConfirmModal
-        confirmLabel={t("schedule.discardAndClear")}
-        danger
-        description={t("programs.discardWarning")}
-        onConfirm={clearSchedule}
-        onOpenChange={setConfirmClear}
-        open={confirmClear}
-        title={t("programs.discardTitle")}
-      />
     </>
   );
 }

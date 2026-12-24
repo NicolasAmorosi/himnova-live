@@ -1,5 +1,6 @@
 import { Badge } from "@renderer/components/ui";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
+import { usePlateCover } from "@renderer/lib/hooks/use-plate-cover";
 import { useTimerNow } from "@renderer/lib/hooks/use-timer-now";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { formatTimerClock } from "@shared/timer";
@@ -18,13 +19,13 @@ export function PlateAirStatus({ plateId }: { plateId: number }) {
   const t = useT();
   const up = useProjectionStore((s) => s.livePlates.some((plate) => plate.id === plateId));
   const hideClock = useProjectionStore((s) => (up ? s.plateHideClocks[plateId] : undefined));
-  const covered = useProjectionStore((s) => s.overlay !== "none" || s.base === null);
+  const cause = usePlateCover();
   if (!up) return null;
   return (
     <>
       {hideClock ? <HideCountdown clock={hideClock} /> : null}
-      {covered ? (
-        <Badge title={t("overlays.coveredHint")} variant="neutral">
+      {cause ? (
+        <Badge title={t("overlays.coveredHint", { cause })} variant="neutral">
           {t("overlays.covered")}
         </Badge>
       ) : (

@@ -263,6 +263,8 @@ const SCRIPTS: Record<TutorialId, { setup?: (ctx: Omit<Ctx, "rec" | "say">) => P
       await rec.type(programs.getByRole("textbox", { name: app.tr("Nombre") }), content.program);
       await rec.click(programs.getByRole("button", { name: app.tr("Guardar"), exact: true }).last());
       await rec.hold(800);
+      // Saving closes «Programas»: opened again to show where it is kept.
+      await rec.click(app.control.getByRole("button", { name: app.tr("Administrar programas") }));
       await say("reopen", 600);
       await rec.click(programs.getByRole("button", { name: app.tr("Cerrar") }));
       await rec.focus(u.schedule);

@@ -168,6 +168,8 @@ test("«Descartar» while a save is in flight takes what was saved, not the text
   pressEnter(name);
   // The header's discard puts the draft from before the save back on screen.
   act(() => byText("button", "Descartar")!.click());
+  // Its question's own button, over the editor.
+  act(() => [...document.querySelectorAll("button")].filter((b) => b.textContent === "Descartar").at(-1)!.click());
   expect(name.value).toBe("Uno");
   await answer(0, { ...SONG, title: "Uno A", updatedAt: 2 });
   expect(name.value).toBe("Uno A");

@@ -35,7 +35,6 @@ const it: Messages = {
     removed: "Tolto dalla scaletta",
     cleared: "Scaletta svuotata",
     clear: "Svuota",
-    discardAndClear: "Scarta e svuota",
     addAll: "Aggiungi media",
     addAllHint:
       "Aggiungi alla scaletta PPT, video, immagini o audio (puoi scegliere più file di tipo diverso in una volta sola)",
@@ -363,8 +362,9 @@ const it: Messages = {
     },
     onAir: "In onda",
     covered: "Coperta",
-    coveredHint: "È attiva, ma NERO, LOGO o l'assenza di contenuti in onda la coprono",
-    willBeCoveredHint: "NERO, LOGO o l'assenza di contenuti in onda la copriranno finché non verrà scoperta",
+    coveredHint: "È attiva, ma {cause} la copre",
+    willBeCoveredHint: "Finché non verrà scoperta, {cause} la coprirà",
+    coveredByNothing: "l'assenza di contenuti in onda",
     autoHideHint: "Si nasconde da sola quando il conteggio arriva a zero",
     manage: "Modifica grafiche",
     manageHint: "Crea, modifica e ordina le grafiche",
@@ -712,14 +712,6 @@ const it: Messages = {
   prewarm: {
     action: "Prepara cartella",
     actionHint: "Leggi in anticipo le presentazioni di questa vista",
-    title: "Prepara le presentazioni",
-    warnTitle: "{count, plural, one {C'è # presentazione non ancora aperta} other {Ci sono # presentazioni non ancora aperte}}",
-    warnBody:
-      "{minutes, plural, one {Può richiedere circa un minuto.} other {Può richiedere circa # minuti.}} Si leggono una alla volta, in background.",
-    body:
-      "Nel frattempo puoi continuare a usare l'app: ciò che apri viene letto per primo e poi la preparazione riprende.",
-    bodyHint: "Ogni presentazione si legge una sola volta; poi si apre all'istante.",
-    start: "Prepara",
     progress: "Preparazione {done} di {total}…",
     cancel: "Annulla",
   },
@@ -841,7 +833,7 @@ const it: Messages = {
     deleteError: "Impossibile eliminare la scaletta",
     deleteTitle: "Elimina scaletta",
     deleteWarning: "Verrà eliminata «{name}» con tutti i suoi elementi.",
-    discardTitle: "Modifiche non salvate",
+    discardTitle: "Ci sono modifiche non salvate",
     discardWarning: "Ci sono modifiche non salvate nella scaletta attuale. Se continui, andranno perse.",
     discardConfirm: "Scarta e apri",
     discardAndNew: "Scarta e inizia",
@@ -855,6 +847,7 @@ const it: Messages = {
     neverOpened: "Mai",
     leaveBody: "Se esci ora, le modifiche a questa scaletta vanno perse.",
     leave: "Scarta le modifiche",
+    leaveBothBody: "Hai modificato i dati di «{name}» e anche la scaletta aperta. Se continui senza salvare, si perdono entrambi.",
   },
   settings: {
     title: "Impostazioni",
@@ -863,8 +856,6 @@ const it: Messages = {
     slidesCacheLoading: "Calcolo in corso…",
     slidesCacheClear: "Svuota cache",
     slidesCacheClearTitle: "Svuotare la cache delle diapositive?",
-    slidesCacheClearBody:
-      "{decks, plural, one {Vengono eliminati l'audio e il video estratti dalla presentazione.} other {Vengono eliminati l'audio e il video estratti dalle # presentazioni.}} Nessun file della tua libreria viene eliminato: si estraggono di nuovo da soli la prossima volta che apri ognuna.",
     slidesCacheClearLiveBody:
       "In questo momento c'è una presentazione IN ONDA sul proiettore. Svuotare la cache elimina anche l'audio e il video delle sue diapositive. Aspetta la fine del culto.",
     slidesCacheCleared: "Cache delle diapositive svuotata",
@@ -1038,9 +1029,6 @@ const it: Messages = {
       },
       reset: "Ripristina lo stile originale",
       resetDesc: "Torna all'aspetto che aveva prima di qualsiasi modifica.",
-      resetTitle: "Ripristinare lo stile del versetto?",
-      resetBody:
-        "Si perdono tutte le modifiche di questa sezione e il versetto torna all'aspetto predefinito. Se c'è un versetto IN ONDA, la modifica si vede subito sul proiettore.",
       resetDone: "Stile originale ripristinato",
       saveError: "Impossibile salvare lo stile del versetto.",
     },
@@ -1162,7 +1150,6 @@ const it: Messages = {
     restorePick: "Scegli un’altra copia…",
     restoreConfirm: "Ripristina e riavvia",
     restoreEmpty: "Non ci sono ancora copie.",
-    restoreRisksTitle: "Ripristinare e riavviare?",
     restoreError: "Impossibile ripristinare la copia.",
     restored: "Ripristinata la copia del {when}.",
     restoreFailed: "Impossibile ripristinare la copia. Tutto è rimasto com’era.",
@@ -1585,6 +1572,8 @@ const it: Messages = {
     back: "Indietro",
     edited: "Modificato",
     discard: "Scarta",
+    discardTitle: "Scartare le modifiche?",
+    discardBody: "Andrà perso tutto ciò che non hai ancora salvato.",
     more: "Altre azioni",
     saveHint: "Salva ({shortcut})",
   },

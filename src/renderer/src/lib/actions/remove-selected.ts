@@ -63,7 +63,9 @@ function offerScheduleUndo(message: string, undo: () => void): void {
  *  field has focus, and it used to remove the row for good. The row comes back
  *  where it was, chosen again — and on air again if it still is: not when
  *  another row went live meanwhile, nor after «Sacar del aire», where a rail
- *  put back would claim a projector that shows something else. */
+ *  put back would claim a projector that shows something else. Chosen, it
+ *  leaves the row that takes its place chosen, or the last one (owner,
+ *  2026-12-22): removing two took the mouse in between. */
 export function removeScheduleItem(index: number): void {
   const program = useProgramStore.getState();
   const item = program.items[index];
@@ -71,6 +73,8 @@ export function removeScheduleItem(index: number): void {
   const wasActive = program.activeIndex === index;
   const wasDirty = program.dirty;
   program.removeAt(index);
+  const left = useProgramStore.getState().items.length;
+  if (program.selectedIndex === index && left > 0) previewScheduleItem(Math.min(index, left - 1));
   offerScheduleUndo(t("schedule.removed"), () => {
     const store = useProgramStore.getState();
     const onAir = wasActive && store.activeIndex === null && showsItem(useProjectionStore.getState().base, item);
@@ -89,7 +93,8 @@ export function removeScheduleItem(index: number): void {
  * in place left it the open program, so the next «Guardar» silently wrote
  * the new schedule over it. Offered back like a removed row: the program,
  * its rows, whether it had changes, and the rail if its row is still what the
- * projector shows. Unsaved work is asked about before (`SchedulePanel`).
+ * projector shows. Unsaved work goes and comes back the same way, asked by
+ * nobody (owner, 2026-12-22).
  */
 export function clearSchedule(): void {
   const before = useProgramStore.getState();

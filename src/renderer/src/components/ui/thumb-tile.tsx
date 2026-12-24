@@ -196,8 +196,7 @@ export function ThumbTile({
         {/* Over the media area, never in its place: positioning it means the
             tile's geometry is identical whether or not anything is loading,
             which is the whole point of showing a placeholder of the right
-            shape. Sits under `overlay` on purpose — a "missing" badge must
-            still win. */}
+            shape. Sits under `overlay` on purpose: a mark must still win. */}
         {busy ? <Skeleton className="absolute inset-0 rounded-none" /> : null}
         {overlay}
         {progress !== undefined ? (

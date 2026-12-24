@@ -35,7 +35,6 @@ const en: Messages = {
     removed: "Removed from the schedule",
     cleared: "Schedule cleared",
     clear: "Clear",
-    discardAndClear: "Discard and clear",
     addAll: "Add media",
     addAllHint:
       "Add PowerPoint, video, image or audio files to the schedule (you can pick several files of different types at once)",
@@ -362,8 +361,9 @@ const en: Messages = {
     },
     onAir: "On air",
     covered: "Covered",
-    coveredHint: "It's up, but BLACK, LOGO or having nothing live is covering it",
-    willBeCoveredHint: "BLACK, LOGO or having nothing live will cover it until that changes",
+    coveredHint: "It's up, but {cause} is covering it",
+    willBeCoveredHint: "Until that changes, {cause} will cover it",
+    coveredByNothing: "having nothing live",
     autoHideHint: "Hides itself when the count reaches zero",
     manage: "Edit overlays",
     manageHint: "Create, edit and reorder overlays",
@@ -708,14 +708,6 @@ const en: Messages = {
   prewarm: {
     action: "Prepare folder",
     actionHint: "Read the presentations in this view ahead of time",
-    title: "Prepare the presentations",
-    warnTitle:
-      "{count, plural, one {# presentation hasn't been opened yet} other {# presentations haven't been opened yet}}",
-    warnBody:
-      "{minutes, plural, one {It may take about a minute.} other {It may take about # minutes.}} They're read one at a time, in the background.",
-    body: "You can keep using the app in the meantime: whatever you open is read first, and then the preparation picks up again.",
-    bodyHint: "Each presentation is read only once; after that it opens instantly.",
-    start: "Prepare",
     progress: "Preparing {done} of {total}…",
     cancel: "Cancel",
   },
@@ -837,7 +829,7 @@ const en: Messages = {
     deleteError: "Couldn't delete the schedule",
     deleteTitle: "Delete schedule",
     deleteWarning: "“{name}” and all its items will be deleted.",
-    discardTitle: "Unsaved changes",
+    discardTitle: "There are unsaved changes",
     discardWarning: "The current schedule has unsaved changes. If you continue, they'll be lost.",
     discardConfirm: "Discard and open",
     discardAndNew: "Discard and start new",
@@ -851,6 +843,7 @@ const en: Messages = {
     neverOpened: "Never",
     leaveBody: "If you leave now, this schedule's changes are lost.",
     leave: "Discard changes",
+    leaveBothBody: "You changed the details of “{name}” and the open schedule too. If you go on without saving, both are lost.",
   },
   settings: {
     title: "Settings",
@@ -859,8 +852,6 @@ const en: Messages = {
     slidesCacheLoading: "Calculating…",
     slidesCacheClear: "Clear cache",
     slidesCacheClearTitle: "Clear the slide cache?",
-    slidesCacheClearBody:
-      "{decks, plural, one {The audio and video taken out of the presentation will be deleted.} other {The audio and video taken out of the # presentations will be deleted.}} No file in your library is touched: they're taken out again on their own the next time you open each one.",
     slidesCacheClearLiveBody:
       "There's a presentation live on the projector right now. Clearing the cache also deletes the audio and video of its slides. Wait until the service is over.",
     slidesCacheCleared: "Slide cache cleared",
@@ -1034,9 +1025,6 @@ const en: Messages = {
       },
       reset: "Restore the original style",
       resetDesc: "Goes back to how it looked before any changes.",
-      resetTitle: "Restore the verse style?",
-      resetBody:
-        "Every change in this section is lost and the verse is drawn the way it came out of the box. If a verse is live, the change shows on the projector instantly.",
       resetDone: "Original style restored",
       saveError: "Could not save the verse style.",
     },
@@ -1158,7 +1146,6 @@ const en: Messages = {
     restorePick: "Choose another backup…",
     restoreConfirm: "Restore and restart",
     restoreEmpty: "There are no backups yet.",
-    restoreRisksTitle: "Restore and restart?",
     restoreError: "Couldn't restore the backup.",
     restored: "Restored the backup from {when}.",
     restoreFailed: "Couldn't restore the backup. Everything stayed as it was.",
@@ -1581,6 +1568,8 @@ const en: Messages = {
     back: "Back",
     edited: "Edited",
     discard: "Discard",
+    discardTitle: "Discard the changes?",
+    discardBody: "Everything you haven't saved yet will be lost.",
     more: "More actions",
     saveHint: "Save ({shortcut})",
   },

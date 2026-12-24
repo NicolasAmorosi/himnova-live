@@ -106,7 +106,8 @@ export function AssetTile({
       icon={ICON_BY_KIND[kind]}
       label={asset.name}
       loading={loading}
-      media={modelUrl ? <ModelSlide url={modelUrl} /> : undefined}
+      // Missing: said in the icon's place, not over it.
+      media={missing ? <Badge variant="danger">{t("library.missing")}</Badge> : modelUrl ? <ModelSlide url={modelUrl} /> : undefined}
       onClick={onClick}
       onDoubleClick={onDoubleClick}
       onDragStart={onDragStart}
@@ -115,13 +116,6 @@ export function AssetTile({
         failedThumbUrls.add(thumbUrl);
         markFailed();
       }}
-      overlay={
-        missing ? (
-          <span className="absolute inset-0 flex items-center justify-center">
-            <Badge variant="danger">{t("library.missing")}</Badge>
-          </span>
-        ) : undefined
-      }
       progress={progress}
       selected={selected}
       src={missing ? null : thumbUrl}

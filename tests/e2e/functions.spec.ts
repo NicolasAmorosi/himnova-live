@@ -165,7 +165,7 @@ test("NEGRO covers a plate too, and uncovering brings it back", async ({ app }) 
   const { projector } = await plateUp(app);
   await app.control.locator("body").press("b");
   await expect(projector.getByText("Pr. Juan Pérez")).toBeHidden();
-  await expect(app.liveColumn().getByText("Está puesta, pero NEGRO, LOGO o la falta de algo en vivo la tapan")).toBeVisible();
+  await expect(app.liveColumn().getByText("Está puesta, pero NEGRO la tapa")).toBeVisible();
   await app.control.locator("body").press("b");
   await expect(projector.getByText("Pr. Juan Pérez")).toBeVisible();
 });
@@ -227,6 +227,14 @@ test("the time scenes are searched by name and ordered like Media's files, and t
   const search = panel.getByRole("textbox", { name: "Buscar por nombre…" });
   await search.fill("CRONOMETRO");
   await expect(rows).toHaveText([/^Cronómetro/]);
+  await search.press("Enter");
+  await expect(app.previewColumn()).toContainText("Cronómetro");
+  // ↓ walks the matches, as in the Bible's search.
+  await search.fill("c");
+  await search.press("ArrowDown");
+  await expect(rows.nth(0)).toHaveAttribute("aria-current", "true");
+  await search.press("ArrowDown");
+  await expect(rows.nth(1)).toHaveAttribute("aria-current", "true");
   await search.fill("zzz");
   await expect(panel).toContainText("Nada en esta lista se llama «zzz»");
   await panel.getByRole("button", { name: "Limpiar la búsqueda" }).first().click();

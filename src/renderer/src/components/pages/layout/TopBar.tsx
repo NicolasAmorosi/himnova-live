@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { BrandMark, Button, Icon, IconButton, Kbd, Toolbar, Tooltip } from "@renderer/components/ui";
 import { selectOutputMemo, useProjectionStore } from "@renderer/stores/projection.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { goLive, setOverlayDirect, toggleOverlay } from "@renderer/lib/actions/playback";
 import { hasUnsavedChanges, newProgram, saveCurrentProgram } from "@renderer/lib/actions/programs";
-import { ConfirmModal } from "@renderer/components/shared/modal";
+import { ConfirmModal, useAnyModalOpen } from "@renderer/components/shared/modal";
 import { usePreviewContent } from "@renderer/lib/hooks/use-preview";
+import { SAVE_SHORTCUT } from "@renderer/lib/utils";
 
 type TopBarProps = {
   onOpenPrograms: (opts?: { mode: "create" }) => void;
@@ -57,6 +58,20 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
     void saveCurrentProgram().finally(() => setSaving(false));
   }
 
+  // ⌘S / Ctrl+S presses the button, as in every editor (2026-12-22): it answered nothing here. Disabled, it ignores it.
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const covered = useAnyModalOpen();
+  useEffect(() => {
+    if (covered) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "s") return;
+      e.preventDefault();
+      saveButton.current?.click();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [covered]);
+
   // Unsaved work is only thrown away when the operator says so, with the same
   // small dialog every other «discard?» uses (2026-11-04 review: it was a toast
   // with an action here and a dialog everywhere else) — or saved first, for a
@@ -89,11 +104,12 @@ export function TopBar({ onOpenPrograms, onOpenSettings }: TopBarProps) {
             {currentProgramName || t("header.untitled")}
           </span>
 
-          <Tooltip content={dirty ? t("programs.saveHint") : t("programs.saveNoChanges")}>
+          <Tooltip content={dirty ? <>{t("programs.saveHint")}<Kbd>{SAVE_SHORTCUT}</Kbd></> : t("programs.saveNoChanges")}>
             <Button
               aria-busy={saving || undefined}
               disabled={!dirty || saving}
               onClick={handleQuickSave}
+              ref={saveButton}
               size="sm"
               variant="outline"
             >

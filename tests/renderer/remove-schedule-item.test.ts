@@ -10,6 +10,8 @@ import { useProgramStore } from "@renderer/stores/program.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { useLibraryStore } from "@renderer/stores/library.store";
 import { useToastStore } from "@renderer/stores/toast.store";
+import { usePreviewStore } from "@renderer/stores/preview.store";
+import { toast } from "@renderer/lib/toast";
 import { clearSchedule, removeScheduleItem } from "@renderer/lib/actions/remove-selected";
 import { clearBaseContent } from "@renderer/lib/actions/playback";
 import { previewAsset, previewScheduleItem } from "@renderer/lib/actions/preview";
@@ -89,6 +91,43 @@ test("a newer edit takes the older «Deshacer» down: it would put the row into 
   // The newer one still undoes its own removal.
   clickUndo();
   expect(titles()).toEqual(["photo", "song"]);
+});
+
+test("the chosen row's removal leaves the next one chosen, the last one at the end, and none once empty", () => {
+  previewScheduleItem(1);
+  removeScheduleItem(1);
+  expect(useProgramStore.getState().selectedIndex).toBe(1);
+  expect(titles()).toEqual(["clip", "song"]);
+  expect(usePreviewStore.getState().target).toEqual({ kind: "scheduleItem" });
+  removeScheduleItem(1);
+  expect(useProgramStore.getState().selectedIndex).toBe(0);
+  removeScheduleItem(0);
+  expect(useProgramStore.getState().selectedIndex).toBeNull();
+  // Another row than the chosen one: the choice stays on its own row.
+  clickUndo();
+  useProgramStore.getState().addItem({ kind: "media", mediaAssetId: 4, title: "last" });
+  previewScheduleItem(1);
+  removeScheduleItem(0);
+  expect(useProgramStore.getState().selectedIndex).toBe(0);
+  expect(titles()).toEqual(["last"]);
+});
+
+test("«Vaciar» with unsaved work: «Deshacer» brings the work back, still unsaved", () => {
+  expect(useProgramStore.getState().dirty).toBe(true);
+  clearSchedule();
+  expect(titles()).toEqual([]);
+  clickUndo();
+  expect(titles()).toEqual(["clip", "photo", "song"]);
+  expect(useProgramStore.getState().dirty).toBe(true);
+});
+
+test("⌘Z presses the newest «Deshacer» still on screen, once, and nothing when there is none", () => {
+  toast.info("other", { action: { label: "Ver", onClick: () => expect.unreachable() } });
+  expect(toast.undoLast()).toBe(false);
+  removeScheduleItem(0);
+  expect(toast.undoLast()).toBe(true);
+  expect(titles()).toEqual(["clip", "photo", "song"]);
+  expect(toast.undoLast()).toBe(false);
 });
 
 test("«Vaciar» on a saved program starts a new one, so «Guardar» cannot write over it; «Deshacer» brings it back", () => {

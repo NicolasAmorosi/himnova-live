@@ -106,7 +106,7 @@ for (const locale of LOCALES) {
       const programs = control.getByRole("dialog", { name: tr("Programas") });
       await programs.getByRole("textbox", { name: tr("Nombre") }).fill(content.program);
       await programs.getByRole("button", { name: tr("Guardar"), exact: true }).last().click();
-      await programs.getByRole("button", { name: tr("Cerrar") }).click();
+      await expect(programs).toHaveCount(0);
 
       // The hymn: its second slide on air, the next one waiting in PREVIEW.
       await rows.filter({ hasText: holy.title }).click();

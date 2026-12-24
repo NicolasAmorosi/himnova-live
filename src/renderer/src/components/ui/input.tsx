@@ -1,5 +1,6 @@
-import type { InputHTMLAttributes, Ref } from "react";
+import { useContext, type InputHTMLAttributes, type Ref } from "react";
 import { cn } from "@renderer/lib/utils";
+import { FieldLabelContext } from "./field-layout";
 import { Icon, type IconName } from "./icon";
 
 type InputSize = "xs" | "sm";
@@ -25,10 +26,13 @@ const iconOffsets: Record<InputSize, { icon: string; padding: string }> = {
 };
 
 export function Input({ className, icon, ref, size = "sm", ...props }: InputProps) {
+  // The row's label names it, as a `Select` (2026-12-22 audit, UX-23), unless it has a name of its own.
+  const fieldLabelId = useContext(FieldLabelContext);
   const field = (
     <input
+      aria-labelledby={props["aria-label"] ? undefined : fieldLabelId}
       className={cn(
-        "w-full rounded-md border border-border bg-surface text-foreground placeholder:text-subtle focus-ring hover:border-border-light disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger/80 aria-invalid:focus-visible:outline-danger",
+        "w-full text-ellipsis rounded-md border border-border bg-surface text-foreground placeholder:text-subtle focus-ring hover:border-border-light disabled:cursor-not-allowed disabled:opacity-60 aria-invalid:border-danger/80 aria-invalid:focus-visible:outline-danger",
         sizes[size],
         icon && iconOffsets[size].padding,
         className,

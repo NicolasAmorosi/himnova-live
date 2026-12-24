@@ -8,8 +8,8 @@ export type GuideStep<Id extends string> = { icon: IconName; id: Id; label: stri
 /**
  * The full-screen guide the welcome and «Novedades» share: the steps on a rail on the left (any of them reachable at
  * any time), the step in the middle, «Back» and «Next: …» at the foot, and the rail's way out on every step but the
- * last, where finishing is the way out. Escape does nothing: a stray key must not throw the guide away. Only the step
- * on screen is mounted (`children`), so each one reads its settings when it appears.
+ * last, where finishing is the way out. Escape does nothing: a stray key must not throw the guide away; with a single
+ * step there is nothing to lose, and it closes like any other. Only the step on screen is mounted (`children`), so each one reads its settings when it appears.
  */
 export function GuideScreen<Id extends string>({
   caption,
@@ -44,7 +44,7 @@ export function GuideScreen<Id extends string>({
   const previous = steps[index - 1];
 
   return (
-    <Modal onOpenChange={() => undefined} open={open} size="screen">
+    <Modal onOpenChange={() => steps.length === 1 && onClose(true)} open={open} size="screen">
       <div className="flex min-h-0 flex-1">
         <nav aria-label={title} className="flex w-60 shrink-0 flex-col border-r border-border bg-background">
           <div className="flex flex-col gap-1 px-4 pt-5 pb-4">
@@ -81,7 +81,9 @@ export function GuideScreen<Id extends string>({
             ))}
           </TabPanels>
           <footer className="flex h-strip shrink-0 items-center gap-2 border-t border-border px-3">
-            <Caption className="flex-1">{t("welcome.stepOf", { current: index + 1, total: steps.length })}</Caption>
+            <Caption className="flex-1">
+              {steps.length > 1 ? t("welcome.stepOf", { current: index + 1, total: steps.length }) : null}
+            </Caption>
             {/* The new step said out loud: «Next» keeps the focus where it was. */}
             <span aria-live="polite" className="sr-only">
               {steps[index]?.label}

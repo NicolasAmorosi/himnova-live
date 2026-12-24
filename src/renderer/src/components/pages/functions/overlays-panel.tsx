@@ -57,9 +57,12 @@ export function OverlaysPanel() {
     <>
       {/* Searched and ordered like Media's and Songs' lists (owner, 2026-11-05). */}
       <LibraryFilterBar<NamedSortOrder>
+        chosen={previewedId}
+        onChoose={previewPlate}
         onQueryChange={setQuery}
         onSortChange={(order) => void useSettingsStore.getState().update({ "functions.platesSort": order })}
         query={query}
+        results={shown}
         searchLabel={t("resources.search")}
         sort={sort}
         sortHint={t("overlays.sortHint")}

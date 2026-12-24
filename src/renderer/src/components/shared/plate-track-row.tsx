@@ -1,5 +1,6 @@
 import { MediaTrackRow } from "@renderer/components/shared/media-track-row";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
+import { usePlateCover } from "@renderer/lib/hooks/use-plate-cover";
 import { useTimerNow } from "@renderer/lib/hooks/use-timer-now";
 import { goLive } from "@renderer/lib/actions/playback";
 import { hidePlate } from "@renderer/lib/actions/overlays";
@@ -42,13 +43,13 @@ export function PlateTrackRow({ offAir = false, onDelete, plate, withLiveButton 
   const t = useT();
   const up = useProjectionStore((s) => s.livePlates.some((live) => live.id === plate.id));
   const hideClock = useProjectionStore((s) => (up ? s.plateHideClocks[plate.id] : undefined));
-  const covered = useProjectionStore((s) => s.overlay !== "none" || s.base === null);
+  const cause = usePlateCover();
   const now = useTimerNow(hideClock ?? NO_CLOCK, DEFAULT_TIMER_FORMAT);
   const { autoHide } = plate.style;
 
   return (
     <MediaTrackRow
-      hint={covered ? t(up ? "overlays.coveredHint" : "overlays.willBeCoveredHint") : undefined}
+      hint={cause ? t(up ? "overlays.coveredHint" : "overlays.willBeCoveredHint", { cause }) : undefined}
       kind="plate"
       label={plate.name}
       offAir={offAir}

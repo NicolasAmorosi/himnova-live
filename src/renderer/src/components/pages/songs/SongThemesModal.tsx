@@ -593,7 +593,7 @@ export function SongThemesModal({ onOpenChange, open }: { onOpenChange: (open: b
 
       <ConfirmModal
         confirmLabel={pending?.kind === "delete" ? t("common.delete") : t("songThemes.discard")}
-        danger={pending?.kind === "delete"}
+        danger
         description={pending?.kind === "delete" ? t("songThemes.deleteBody") : t("songThemes.discardBody")}
         onSave={pending?.kind === "discard" && canSave ? handleSave : undefined}
         onConfirm={async () => {

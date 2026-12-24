@@ -270,10 +270,17 @@ export const useDeckStore = create<DeckStoreState>((set, get) => ({
   },
 
   startBatchPrewarm: async (assetIds, label) => {
-    const { jobId, total } = await api.deck.prewarmBatch(assetIds, label);
+    // Up at once, so a double click on its button cannot start it twice; main's first progress brings its id and what
+    // is really left, and that one may already say it is over.
     set({
-      prewarmBatch: { jobId, label, total, done: 0, skipped: assetIds.length - total, failed: 0, currentAssetId: null, status: "running" },
+      prewarmBatch: { jobId: "", label, total: assetIds.length, done: 0, skipped: 0, failed: 0, currentAssetId: null, status: "running" },
     });
+    try {
+      await api.deck.prewarmBatch(assetIds, label);
+    } catch (error) {
+      set({ prewarmBatch: null });
+      throw error;
+    }
   },
 
   cancelBatchPrewarm: async () => {

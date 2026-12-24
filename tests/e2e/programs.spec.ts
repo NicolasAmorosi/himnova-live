@@ -30,7 +30,8 @@ async function saveAs(app: WorshipApp, name: string) {
   await manager(app).getByRole("textbox", { name: "Nombre" }).fill(name);
   await manager(app).getByRole("button", { name: "Guardar", exact: true }).click();
   await expect(toast(app, `Se guardó «${name}»`)).toBeVisible();
-  await manager(app).getByRole("button", { name: "Cerrar" }).click();
+  // Back to the work screen on its own (owner, 2026-12-22).
+  await expect(manager(app)).toHaveCount(0);
 }
 
 test("«Agregar medios» adds files of every kind in one pick", async ({ app }) => {
@@ -39,28 +40,33 @@ test("«Agregar medios» adds files of every kind in one pick", async ({ app }) 
   await expect(app.control.getByText("No guardado")).toBeVisible();
 });
 
-test("a row goes with «Quitar» or the Delete key, and «Vaciar» asks before throwing away unsaved work", async ({ app }) => {
+test("a row goes with «Quitar» or the Delete key and leaves the next one chosen; «Vaciar» asks nothing, and ⌘Z brings it all back", async ({
+  app,
+}) => {
   await addAll(app, "clip.mp4", "photo.png", "song.mp3");
   await expect(rows(app)).toHaveCount(3);
 
   await rows(app).filter({ hasText: "photo" }).click();
   await scheduleSection(app).getByRole("button", { name: "Quitar", exact: true }).click();
   await expect(rows(app)).toHaveText([/clip/, /song/]);
+  await expect(app.previewColumn().getByText("song", { exact: true }).first()).toBeVisible();
 
-  await rows(app).filter({ hasText: "song" }).click();
+  // The row that took its place is the chosen one: the next Delete is for it (owner, 2026-12-22).
   await app.control.keyboard.press("Delete");
   await expect(rows(app)).toHaveText([/clip/]);
+  await expect(app.previewColumn().getByText("clip", { exact: true }).first()).toBeVisible();
   // The library still has it: removing a row is not removing the file.
   await app.openResources("Medios", "Audios");
   await expect(app.control.getByRole("tabpanel", { name: "Audios" }).getByRole("button", { name: "song" })).toBeVisible();
 
-  // Unsaved: «Vaciar» asks first, the same way «Nuevo programa» does.
+  // Unsaved work too: emptied at once, and back as it was, still unsaved (owner, 2026-12-22).
   await clearSchedule(app);
-  const warning = app.control.getByRole("dialog", { name: "Cambios sin guardar" });
-  await expect(warning).toContainText("Hay cambios sin guardar en el programa actual");
-  await expect(rows(app)).toHaveText([/clip/]);
-  await warning.getByRole("button", { name: "Descartar y vaciar" }).click();
   await expect(app.control.getByText("Programa vacío")).toBeVisible();
+  await expect(toast(app, "Se vació el programa")).toBeVisible();
+  await app.control.keyboard.press(process.platform === "darwin" ? "Meta+z" : "Control+z");
+  await expect(rows(app)).toHaveText([/clip/]);
+  await expect(app.control.getByText("No guardado")).toBeVisible();
+  await expect(toast(app, "Se vació el programa")).toHaveCount(0);
 });
 
 test("«Vaciar» on a saved program starts a new one: undone while nothing changed, and «Guardar» then asks for a name (owner, 2026-11-06)", async ({
@@ -104,7 +110,7 @@ test("saving under the name of another program asks: replace it, or keep both", 
   const replaced = await named("culto");
   expect(replaced.map((program) => program.id)).toEqual([first!.id]);
   expect((await app.invoke<{ items: unknown[] }>("programs:peek", { id: first!.id })).items).toHaveLength(1);
-  await manager(app).getByRole("button", { name: "Cerrar" }).click();
+  await expect(manager(app)).toHaveCount(0);
 
   // «Guardar los dos»: a second one of the same name, as asked.
   await clearSchedule(app);
@@ -215,6 +221,59 @@ test("opening a program over unsaved changes asks before throwing them away", as
   await manager(app).getByRole("button", { name: "Abrir" }).click();
   await confirm.getByRole("button", { name: "Descartar y abrir" }).click();
   await expect(rows(app)).toHaveText([/clip/]);
+});
+
+test("opening a program with its notes edited and the schedule changed asks once, also from a double click (2026-12-22)", async ({ app }) => {
+  await addAll(app, "clip.mp4");
+  await saveAs(app, "Culto A");
+  await app.control.getByRole("button", { name: "Administrar programas" }).click();
+  await manager(app).getByRole("button", { name: "Nuevo programa" }).click();
+  await manager(app).getByRole("group", { name: "Crear y abrir" }).getByRole("switch").uncheck();
+  await manager(app).getByRole("textbox", { name: "Nombre" }).fill("Culto B");
+  await app.control.keyboard.press("Enter");
+  await expect(toast(app, "Se guardó «Culto B»")).toBeVisible();
+  await manager(app).getByRole("button", { name: "Cerrar" }).click();
+  await addAll(app, "photo.png");
+
+  await app.control.getByRole("button", { name: "Administrar programas" }).click();
+  await programRow(app, "Culto A").click();
+  await manager(app).getByRole("textbox", { name: "Notas" }).fill("Traer el cable largo");
+  // The second click of the double click used to land on the question's backdrop and close it.
+  await programRow(app, "Culto B").dblclick();
+  const question = app.control.getByRole("dialog", { name: "Hay cambios sin guardar" });
+  await expect(question).toContainText("los cambios de este programa se pierden");
+  await question.getByRole("button", { name: "Cancelar" }).click();
+
+  await manager(app).getByRole("button", { name: "Abrir" }).click();
+  await expect(question).toContainText("Cambiaste los datos de «Culto A» y también el programa abierto");
+  // Every word whole: a third button used to cut them («Descartar y empe…»).
+  const cut = () =>
+    question.getByRole("button").evaluateAll((buttons) =>
+      buttons.flatMap((button) => [button, ...button.querySelectorAll("span")]).filter((el) => el.scrollWidth > el.clientWidth + 1).length,
+    );
+  expect(await cut()).toBe(0);
+  await question.getByRole("button", { name: "Guardar y abrir" }).click();
+  await expect(manager(app)).toHaveCount(0);
+  await expect(rows(app)).toHaveText([/clip/, /photo/]);
+  await expect(app.control.getByText("Guardado", { exact: true })).toBeVisible();
+  await app.control.getByRole("button", { name: "Administrar programas" }).click();
+  await expect(manager(app).getByRole("textbox", { name: "Notas" })).toHaveValue("Traer el cable largo");
+});
+
+test("⌘S on the work screen is «Guardar»: a name the first time, then at once (2026-12-22)", async ({ app }) => {
+  const save = process.platform === "darwin" ? "Meta+s" : "Control+s";
+  await addAll(app, "clip.mp4");
+  await app.control.locator("body").press(save);
+  await manager(app).getByRole("textbox", { name: "Nombre" }).fill("Culto");
+  await app.control.keyboard.press(save);
+  await expect(toast(app, "Se guardó «Culto»")).toBeVisible();
+  await expect(manager(app)).toHaveCount(0);
+
+  await addAll(app, "photo.png");
+  await expect(app.control.getByText("No guardado")).toBeVisible();
+  await app.control.locator("body").press(save);
+  await expect(app.control.getByText("Guardado", { exact: true })).toBeVisible();
+  await expect(manager(app)).toHaveCount(0);
 });
 
 test("«Nuevo programa» in the manager makes an empty program, and opens it only when asked", async ({ app }) => {

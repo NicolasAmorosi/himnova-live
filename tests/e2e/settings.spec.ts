@@ -87,13 +87,11 @@ test("emptying the slide cache warns about a deck on air, and a deck is read aga
   await expect(confirm).toContainText("Hay una presentación EN VIVO");
   await confirm.getByRole("button", { name: "Cancelar" }).click();
 
-  // Off the air, it is a plain question — and the cache really empties.
+  // Off the air nothing is lost, so nothing asks (2026-12-22), and the cache really empties.
   await closeSettings(settings);
   await app.liveColumn().getByRole("button", { name: "Sacar del aire" }).click();
   settings = await openSettings(app, "Diapositivas");
   await settings.getByRole("button", { name: "Vaciar caché" }).click();
-  await expect(confirm).not.toContainText("EN VIVO");
-  await confirm.getByRole("button", { name: "Vaciar caché" }).click();
   await expect(app.control.getByRole("status").filter({ hasText: "Se vació la caché de diapositivas" })).toBeVisible();
   await expect(settings.getByText(/Ninguna presentación con audio o video guardado/)).toBeVisible();
   await closeSettings(settings);

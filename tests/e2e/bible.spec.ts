@@ -183,7 +183,11 @@ test("the verse style edited from the Bible tab reaches the verse already on the
   await expect(stage).toContainText(JUAN_3_16);
 
   await settings.getByRole("button", { name: "Restaurar el estilo original" }).click();
-  await app.control.getByRole("dialog", { name: "¿Restaurar el estilo del versículo?" }).getByRole("button", { name: /Restaurar|Confirmar/ }).click();
+  await expect(stage).toContainText("Juan 3:16");
+  // At once, and taken back: the church's own look again (2026-12-22).
+  await toast(app, "Se restauró el estilo original").getByRole("button", { name: "Deshacer" }).click();
+  await expect(stage).not.toContainText(/juan 3:16/i);
+  await settings.getByRole("button", { name: "Restaurar el estilo original" }).click();
   await expect(stage).toContainText("Juan 3:16");
   // Restyled in place, never re-sent: still the same verse.
   await expect(stage).toContainText(JUAN_3_16);
@@ -283,7 +287,7 @@ test("a verse put in the order of service is projected from the saved program", 
   const dialog = control.getByRole("dialog", { name: "Programas" });
   await dialog.getByRole("textbox", { name: "Nombre" }).fill("Con versículo");
   await dialog.getByRole("button", { name: "Guardar", exact: true }).last().click();
-  await dialog.getByRole("button", { name: "Cerrar" }).click();
+  await expect(dialog).toHaveCount(0);
   await app.quit();
 
   const again = await relaunch(app);
@@ -398,7 +402,7 @@ async function saveProgramAs(app: WorshipApp, name: string) {
   await programs.getByRole("textbox", { name: "Nombre" }).fill(name);
   await programs.getByRole("button", { name: "Guardar", exact: true }).last().click();
   await expect(toast(app, `Se guardó «${name}»`)).toBeVisible();
-  await programs.getByRole("button", { name: "Cerrar" }).click();
+  await expect(programs).toHaveCount(0);
 }
 
 test("the reference finder reads Spanish abbreviations and whole references as the book they mean", async ({ app }) => {
@@ -611,7 +615,6 @@ test("a colour picked for the verse reaches the live verse at once and is kept a
   const again = await relaunch(app);
   expect((await again.invoke<Stored>("settings:get"))["bible.style"]?.text.color).toBe("#ffa92d");
   await (await openVerseStyle(again)).getByRole("button", { name: "Restaurar el estilo original" }).click();
-  await again.control.getByRole("dialog", { name: "¿Restaurar el estilo del versículo?" }).getByRole("button", { name: "Confirmar" }).click();
   await expect(toast(again, "Se restauró el estilo original")).toBeVisible();
   expect((await again.invoke<Stored>("settings:get"))["bible.style"]?.text.color).not.toBe("#ffa92d");
 });

@@ -509,11 +509,10 @@ function VersionRow({
             <IconButton
               aria-label={defaultLabel}
               aria-pressed={isDefault}
-              // Inert rather than hidden on the current default: there is
-              // always exactly one, so this is a state and not a missing
-              // control.
-              disabled={isDefault || busy}
-              onClick={onSetDefault}
+              // Inert, never disabled, on the current default: greyed out, the
+              // chosen version read as the one that is off (2026-12-22).
+              disabled={busy}
+              onClick={isDefault ? undefined : onSetDefault}
               size="xs"
               variant="ghost"
             >

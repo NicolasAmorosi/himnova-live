@@ -183,10 +183,9 @@ export function SongsBrowser() {
           if (value.trim() === "") setHits(null);
         }}
         // Enter previews the best match; Escape then Enter sends it live.
-        onSearchEnter={() => {
-          const first = rows[0];
-          if (first) previewSong(first.song.id);
-        }}
+        chosen={previewedId}
+        onChoose={previewSong}
+        results={rows.map(({ song }) => song)}
         onSelectView={selectSongView}
         onSortChange={setSongSort}
         query={query}
@@ -236,7 +235,7 @@ export function SongsBrowser() {
         ) : rows.length === 0 ? (
           <EmptyState icon="search" title={hits === null ? t("songs.searching") : t("songs.noResults")} />
         ) : (
-          <ul aria-label={t("songs.listLabel")} className="flex flex-col gap-0.5">
+          <ul aria-label={t("songs.listLabel")} className="@container/songs flex flex-col gap-0.5">
             {rows.map(({ snippet, song }) => (
               <ListRow
                 active={liveSongId === song.id}
@@ -254,7 +253,10 @@ export function SongsBrowser() {
                 onDragStart={(e) => setSongDrag(e, song.id)}
                 selected={previewedId === song.id}
                 trailing={
-                  song.authors ? <span className="max-w-32 truncate text-xs text-subtle">{song.authors}</span> : undefined
+                  // Narrow, the title keeps the room: two hymns told apart by its last word read the same.
+                  song.authors ? (
+                    <span className="max-w-32 truncate text-xs text-subtle @max-[24rem]/songs:max-w-16">{song.authors}</span>
+                  ) : undefined
                 }
               >
                 {snippet ? (

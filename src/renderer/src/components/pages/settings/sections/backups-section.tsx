@@ -13,12 +13,11 @@ import {
   FieldRow,
   LinearLoader,
 } from "@renderer/components/ui";
-import { ConfirmModal, Modal, ModalTitle } from "@renderer/components/shared/modal";
+import { Modal, ModalTitle } from "@renderer/components/shared/modal";
 import { quitRiskText, quitRisks } from "@renderer/effects/draft-autosave";
 import { backupWhen, createBackup, restoreBackup } from "@renderer/lib/actions/backups";
 import { api } from "@renderer/lib/api";
 import { toast } from "@renderer/lib/toast";
-import type { CloseGuardReasons } from "@renderer/stores/ui.store";
 
 const KIND_LABEL_KEYS: Record<BackupKind, MessageKey> = {
   daily: "settings.backupKinds.daily",
@@ -69,14 +68,15 @@ export function BackupsSection() {
   );
 }
 
-/** Every copy, newest first and the newest chosen, or a file picked anywhere else; «Restaurar y reiniciar»
- *  asks what a quit puts at risk first, as every quit does. */
+/** Every copy, newest first and the newest chosen, or a file picked anywhere else, with what a quit puts at risk, as
+ *  every quit says. */
 function RestoreDialog({ onOpenChange, open }: { onOpenChange: (open: boolean) => void; open: boolean }) {
   const t = useT();
   const [entries, setEntries] = useState<BackupEntry[] | null>(null);
   const [chosen, setChosen] = useState("");
   const [restoring, setRestoring] = useState(false);
-  const [risks, setRisks] = useState<CloseGuardReasons | null>(null);
+  // Said here, where the copy is chosen: it was a second dialog with the same button (2026-12-22 audit, UX-17).
+  const risks = open ? quitRisks() : null;
 
   useEffect(() => {
     if (!open) return;
@@ -109,12 +109,6 @@ function RestoreDialog({ onOpenChange, open }: { onOpenChange: (open: boolean) =
     setRestoring(false);
   }
 
-  function requestRestore() {
-    const found = quitRisks();
-    if (found) setRisks(found);
-    else void restore();
-  }
-
   const describe = (entry: BackupEntry) =>
     [
       t(KIND_LABEL_KEYS[entry.kind]),
@@ -125,56 +119,44 @@ function RestoreDialog({ onOpenChange, open }: { onOpenChange: (open: boolean) =
       .join(" · ");
 
   return (
-    <>
-      <Modal onOpenChange={onOpenChange} open={open} size="sm">
-        <DialogHeader>
-          <ModalTitle>{t("settings.restoreTitle")}</ModalTitle>
-        </DialogHeader>
-        <DialogContent className="flex flex-col gap-3">
-          <Callout tone="warning">{t("settings.restoreBody")}</Callout>
-          {entries === null ? (
-            <LinearLoader className="w-full bg-muted" />
-          ) : entries.length === 0 ? (
-            <Caption>{t("settings.restoreEmpty")}</Caption>
-          ) : (
-            <div className="max-h-72 overflow-y-auto">
-              <ChoiceGroup
-                columns={1}
-                label={t("settings.restoreTitle")}
-                onChange={setChosen}
-                options={entries.map((entry) => ({
-                  description: describe(entry),
-                  label: backupWhen(entry.takenAt),
-                  value: entry.path,
-                }))}
-                value={chosen}
-              />
-            </div>
-          )}
-        </DialogContent>
-        <DialogFooter>
-          <Button className="mr-auto" onClick={() => void pickFile()} variant="outline">
-            {t("settings.restorePick")}
-          </Button>
-          <Button onClick={() => onOpenChange(false)} variant="ghost">
-            {t("common.cancel")}
-          </Button>
-          <Button disabled={chosen === ""} loading={restoring} onClick={requestRestore} variant="primary">
-            {t("settings.restoreConfirm")}
-          </Button>
-        </DialogFooter>
-      </Modal>
-      <ConfirmModal
-        confirmLabel={t("settings.restoreConfirm")}
-        danger
-        description={quitRiskText(risks)}
-        onConfirm={restore}
-        onOpenChange={(next) => {
-          if (!next) setRisks(null);
-        }}
-        open={risks !== null}
-        title={t("settings.restoreRisksTitle")}
-      />
-    </>
+    <Modal onOpenChange={onOpenChange} open={open} size="sm">
+      <DialogHeader>
+        <ModalTitle>{t("settings.restoreTitle")}</ModalTitle>
+      </DialogHeader>
+      <DialogContent className="flex flex-col gap-3">
+        <Callout tone="warning">{t("settings.restoreBody")}</Callout>
+        {risks ? <Callout tone="danger">{quitRiskText(risks)}</Callout> : null}
+        {entries === null ? (
+          <LinearLoader className="w-full bg-muted" />
+        ) : entries.length === 0 ? (
+          <Caption>{t("settings.restoreEmpty")}</Caption>
+        ) : (
+          <div className="max-h-72 overflow-y-auto">
+            <ChoiceGroup
+              columns={1}
+              label={t("settings.restoreTitle")}
+              onChange={setChosen}
+              options={entries.map((entry) => ({
+                description: describe(entry),
+                label: backupWhen(entry.takenAt),
+                value: entry.path,
+              }))}
+              value={chosen}
+            />
+          </div>
+        )}
+      </DialogContent>
+      <DialogFooter>
+        <Button className="mr-auto" onClick={() => void pickFile()} variant="outline">
+          {t("settings.restorePick")}
+        </Button>
+        <Button onClick={() => onOpenChange(false)} variant="ghost">
+          {t("common.cancel")}
+        </Button>
+        <Button disabled={chosen === ""} loading={restoring} onClick={() => void restore()} variant={risks ? "danger" : "primary"}>
+          {t("settings.restoreConfirm")}
+        </Button>
+      </DialogFooter>
+    </Modal>
   );
 }

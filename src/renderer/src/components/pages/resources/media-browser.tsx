@@ -33,7 +33,6 @@ import { filterAssetsByName, folderName, sortAssets } from "@renderer/lib/media-
 import { AssetTile } from "./asset-tile";
 import { FolderRefreshButton, LibraryFilterBar } from "@renderer/components/shared/library-filter-bar";
 import { PanelProgressRow } from "./panel-progress-row";
-import { PrewarmConfirmModal } from "./prewarm-confirm-modal";
 import { PREWARM_VISIBLE_MAX, type AssetKind } from "@shared/constants";
 import type { DeckStatusSummary } from "@shared/types/deck";
 import { MEDIA_SORT_ORDERS, type MediaAsset, type MediaSortOrder } from "@shared/types/media";
@@ -48,11 +47,6 @@ const SORT_LABEL_KEY: Record<MediaSortOrder, MessageKey> = {
   "size-desc": "resources.sortOrders.size-desc",
   "size-asc": "resources.sortOrders.size-asc",
 };
-
-/** Rough estimate for the "this can take about N minutes" warning: a flat,
- *  slightly conservative per-deck figure. Reading a real deck took 0.2–0.5 s on
- *  the three systems (2026-11-03); the 8 s this was before was the old conversion's. */
-const PREWARM_FALLBACK_SECONDS_PER_DECK = 1;
 
 /** Grid geometry, in px, handed to `VirtualGrid` — it has to compute the
  *  column count itself, so these can't stay as Tailwind classes. They are the
@@ -118,9 +112,12 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
   // picked Z → A was shown "Himno 9 … Himno 1" — the tail of the new order,
   // which reads as an order that did nothing. Layout effect: the re-sorted
   // list is never painted at the old offset first.
+  /** The tile the search box's arrows took to PREVIEW, kept in view: off the window it is not even mounted. */
+  const [walkedTo, setWalkedTo] = useState<number | null>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     bodyRef.current?.scrollTo({ top: 0 });
+    setWalkedTo(null);
   }, [activeView, query, sortOrder]);
   // "Empty" and "not read yet" are different answers and the grid used to
   // give the same one for both — a linked folder with 600 files showed "no
@@ -137,7 +134,6 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
    *  needs converting from one whose status simply hasn't come back, and it
    *  would have to pick one of the two to show wrongly. */
   const [deckStatuses, setDeckStatuses] = useState<Record<number, DeckStatusSummary> | null>(null);
-  const [confirmPrewarmOpen, setConfirmPrewarmOpen] = useState(false);
   /** Index range currently mounted by the virtualized grid (`end` exclusive). */
   const [visibleRange, setVisibleRange] = useState({ start: 0, end: 0 });
 
@@ -268,17 +264,13 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
   // before the startup backfill has stamped its hash; `deck-statuses-changed`
   // bumps `readyEpoch` as that lands, which re-runs the fetch above.
   //
-  // The ids, not just the count — they are the same list, and they were not:
-  // the modal promised "N presentations aren't converted yet" and the batch it
-  // started was then handed EVERY asset in the view, missing files and
-  // already-converted decks included. Main skips those, so the progress bar
-  // counted to a total that never matched the number the operator had just
-  // agreed to.
+  // The ids the batch gets, and so the total its progress bar counts to: never
+  // every asset in the view, whose missing files and decks already read main
+  // skips.
   //
-  // Over `assets`, so a search narrows it too: the button says "this view"
-  // and the modal quotes a count back, so with a filter up it has to prepare
-  // the matches the operator can see rather than the thousand decks behind
-  // them.
+  // Over `assets`, so a search narrows it too: the button says "this view",
+  // so with a filter up it has to prepare the matches the operator can see
+  // rather than the thousand decks behind them.
   const pendingDeckAssetIds = useMemo(
     () =>
       kind !== "ppt" || deckStatuses === null
@@ -326,10 +318,16 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
             </IconButton>
           </Tooltip>
         }
+        chosen={selectedId}
+        onChoose={(id, index) => {
+          previewAsset(id, kind);
+          setWalkedTo(index);
+        }}
         onQueryChange={setQuery}
         onSelectView={(view) => selectMediaSourceView(kind, view)}
         onSortChange={(order) => setMediaSortOrder(kind, order)}
         query={query}
+        results={assets}
         searchLabel={t("resources.search")}
         sort={sortOrder}
         sortHint={t("resources.sortHint")}
@@ -399,6 +397,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
             items={assets}
             minItemWidth={TILE_MIN_WIDTH_PX}
             onVisibleRangeChange={handleVisibleRangeChange}
+            scrollToIndex={walkedTo}
             renderItem={(asset, _index, { tabIndex }) => (
               <AssetTile
                 asset={asset}
@@ -417,13 +416,6 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
           />
         )}
       </PanelBody>
-      <PrewarmConfirmModal
-        count={pendingDeckCount}
-        estimatedMinutes={Math.max(1, Math.ceil((pendingDeckCount * PREWARM_FALLBACK_SECONDS_PER_DECK) / 60))}
-        onConfirm={() => void startBatchPrewarm(pendingDeckAssetIds, t(`library.${kind}s`))}
-        onOpenChange={setConfirmPrewarmOpen}
-        open={confirmPrewarmOpen}
-      />
       <PanelFooter>
         {isFolderView ? <FolderRefreshButton onRefresh={refreshView} /> : null}
         {imports && imports.kind === kind ? (
@@ -467,7 +459,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
           <Tooltip content={t("prewarm.actionHint")}>
             <IconButton
               aria-label={t("prewarm.action")}
-              onClick={() => setConfirmPrewarmOpen(true)}
+              onClick={() => void startBatchPrewarm(pendingDeckAssetIds, t(`library.${kind}s`))}
               size="sm"
               variant="ghost"
             >

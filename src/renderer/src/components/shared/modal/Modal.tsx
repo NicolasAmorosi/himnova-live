@@ -126,6 +126,8 @@ export function Modal({ children, className, onOpenChange, open, size }: ModalPr
       // time this tries to focus into it. Without the restore, focus lands on
       // <body> and the next Tab starts over from the top of the document.
       if (opener?.isConnected) opener.focus();
+      // Gone with what the dialog did («Descartar»): the dialog under it, so its keys still answer.
+      else Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).at(-1)?.focus();
     };
   }, [open]);
 
@@ -156,7 +158,8 @@ export function Modal({ children, className, onOpenChange, open, size }: ModalPr
           <button
             aria-hidden="true"
             className="wa-backdrop-enter absolute inset-0 cursor-default bg-scrim backdrop-blur-sm"
-            onClick={() => onOpenChange(false)}
+            // Not the second click of the double click that opened it (2026-12-22 audit, UX-04).
+            onClick={(e) => e.detail < 2 && onOpenChange(false)}
             tabIndex={-1}
             type="button"
           />
