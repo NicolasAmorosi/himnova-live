@@ -445,8 +445,8 @@ and reads the saved plates again, whose pictures main moved (`followMerges`; lef
 2026-11-15). What is on the air keeps the id it went out with, so nothing the room sees remounts: the renderer compares
 a live id with a row's through `survivingAssetId`, and main serves a merged-away id's file through
 `MediaRepo.survivingId` (the protocol and the engine only, never the getters a write follows). The engine's list keeps
-a merged-away id (an engine pass drops only an id that merged into nothing), since the renderer hears of a merge only
-once the whole move is followed; the pin of a deck on air goes to the row it lives on as; and a merge is
+a merged-away id, since the renderer hears of a merge only once the whole move is followed, and the id of a file gone
+missing, which may still be on air or held on its last frame (an engine pass drops neither, 2026-12-24); the pin of a deck on air goes to the row it lives on as; and a merge is
 noted only once its transaction commits (one rolled back with a later move of `relocateMany` never happened).
 
 And no import accepts a `._x.pps` (the AppleDouble that
