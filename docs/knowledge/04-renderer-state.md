@@ -447,7 +447,7 @@ skipping keeps what was chosen and Escape does nothing.
 | Enter | sends the preview to the projector (`goLive()`), which empties PREVIEW; with PREVIEW empty it does nothing, BLACK/LOGO up or not (VIVO, B and L uncover) |
 | Space | pauses/resumes an auto-advancing deck — the shortcut you need to stop dead a PPT that advances by itself |
 | B (or «.») / L | BLACK / LOGO. «.» is a remote's blank-screen button |
-| Delete/Backspace | removes the selected item (library before program, then the song chosen in its tab). A program row's removal leaves the next one chosen (owner, 2026-12-22) |
+| Delete/Backspace | removes the selected item (library before program, then the song chosen in its tab, while that tab is open). A program row's removal leaves the next one chosen (owner, 2026-12-22), and «Deshacer» gives back one row at a time, each offering the one removed before it |
 | ⌘S / Ctrl+S | «Guardar», on the work screen as in every editor (`TopBar`) |
 | ⌘Z / Ctrl+Z | presses the newest «Deshacer» on screen (`toast.undoLast`, `ToastHost`), over a modal too; in a text field it undoes the typing |
 | Escape | in a text field, leaves it: the keys are the operator's again |

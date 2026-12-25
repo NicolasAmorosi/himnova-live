@@ -4,6 +4,7 @@ import { useT, type MessageKey } from "@renderer/lib/i18n/i18n-provider";
 import { TabPanel, TabPanels, Tabs, type IconName, type TabItem } from "@renderer/components/ui";
 import { markFirstStep } from "@renderer/effects/first-steps";
 import { useLibraryStore } from "@renderer/stores/library.store";
+import { useUiStore } from "@renderer/stores/ui.store";
 import { BibleBrowser } from "./bible-browser";
 import { FunctionsTabs } from "./functions-tabs";
 import { MediaTabs } from "./media-tabs";
@@ -78,6 +79,8 @@ export function ResourcePanel() {
     // was not even looking at. Coming BACK is `MediaTabs`' own job: it
     // is the one that knows which kind is open.
     if (value !== "media") selectAsset(null);
+    // A song stays in PREVIEW, and Delete leaves it alone.
+    useUiStore.setState({ songsOpen: value === "songs" });
     if (value === "songs") markFirstStep("song");
   }
 

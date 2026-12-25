@@ -22,6 +22,7 @@ import { useProjectionStore } from "@renderer/stores/projection.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { useSongStore } from "@renderer/stores/song.store";
 import { useToastStore } from "@renderer/stores/toast.store";
+import { useUiStore } from "@renderer/stores/ui.store";
 import { useUtilityStore } from "@renderer/stores/utility.store";
 import type { MediaAsset } from "@shared/types/media";
 import { DEFAULT_PLATE_STYLE, type Plate } from "@shared/types/overlay";
@@ -177,6 +178,21 @@ test("Delete held down removes the file once", async () => {
   await vi.waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
   const { invoke } = (window as unknown as { worship: { invoke: ReturnType<typeof vi.fn> } }).worship;
   expect(invoke.mock.calls.filter(([channel]) => channel === "library:remove")).toHaveLength(1);
+});
+
+test("Delete takes the chosen song out only with the Songs tab open: in PREVIEW it stays chosen under Bible or Media", async () => {
+  await loadSongs();
+  usePreviewStore.getState().setTarget({ kind: "song", songId: ID });
+  const { invoke } = (window as unknown as { worship: { invoke: ReturnType<typeof vi.fn> } }).worship;
+  const removals = () => invoke.mock.calls.filter(([channel]) => channel === "song:delete").length;
+  useUiStore.setState({ songsOpen: false });
+  removeSelected();
+  expect(removals()).toBe(0);
+  useUiStore.setState({ songsOpen: true });
+  removeSelected();
+  expect(removals()).toBe(1);
+  await vi.waitFor(() => expect(useToastStore.getState().toasts).toHaveLength(1));
+  await undoIt(() => inLibrary(useSongStore.getState().songs).length === 1);
 });
 
 test("a running countdown on the projector goes on counting when it is deleted", async () => {

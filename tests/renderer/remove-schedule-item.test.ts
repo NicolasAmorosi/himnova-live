@@ -12,7 +12,7 @@ import { useLibraryStore } from "@renderer/stores/library.store";
 import { useToastStore } from "@renderer/stores/toast.store";
 import { usePreviewStore } from "@renderer/stores/preview.store";
 import { toast } from "@renderer/lib/toast";
-import { clearSchedule, removeScheduleItem } from "@renderer/lib/actions/remove-selected";
+import { clearSchedule, removeScheduleItem, removeSelected } from "@renderer/lib/actions/remove-selected";
 import { clearBaseContent } from "@renderer/lib/actions/playback";
 import { previewAsset, previewScheduleItem } from "@renderer/lib/actions/preview";
 import type { ProgramDTO } from "@shared/types/program";
@@ -151,4 +151,35 @@ test("a row of a saved program taken out and put back leaves it saved", () => {
   clickUndo();
   expect(titles()).toEqual(["clip", "photo", "song"]);
   expect(useProgramStore.getState().dirty).toBe(false);
+});
+
+test("rows removed one after another come back one after another, each «Deshacer» offering the one before", () => {
+  useProgramStore.setState({ currentProgramId: 7, currentProgramName: "Culto", dirty: false });
+  previewScheduleItem(0);
+  // Backspace, believing a text field has focus: each one lands on the row that took the place.
+  for (let press = 0; press < 3; press += 1) removeSelected();
+  expect(titles()).toEqual([]);
+  expect(toast.undoLast()).toBe(true);
+  expect(titles()).toEqual(["song"]);
+  expect(toast.undoLast()).toBe(true);
+  expect(toast.undoLast()).toBe(true);
+  expect(titles()).toEqual(["clip", "photo", "song"]);
+  expect(useProgramStore.getState()).toMatchObject({ dirty: false, selectedIndex: 0 });
+  expect(toast.undoLast()).toBe(false);
+});
+
+test("a «Deshacer» already gone from the screen, or taken down by another edit, is not offered again", () => {
+  removeScheduleItem(0);
+  useToastStore.getState().dismiss(useToastStore.getState().toasts.at(-1)!.id);
+  removeScheduleItem(0);
+  expect(toast.undoLast()).toBe(true);
+  expect(titles()).toEqual(["photo", "song"]);
+  expect(toast.undoLast()).toBe(false);
+
+  removeScheduleItem(0);
+  useProgramStore.getState().addItem({ kind: "media", mediaAssetId: 4, title: "last" });
+  removeScheduleItem(0);
+  expect(toast.undoLast()).toBe(true);
+  expect(titles()).toEqual(["song", "last"]);
+  expect(toast.undoLast()).toBe(false);
 });

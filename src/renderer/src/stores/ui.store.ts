@@ -48,6 +48,8 @@ type UiStoreState = {
    *  `EditorScreen` counts itself in (`holdUnsavedEditor`), so a quit asks
    *  about them like it asks about the schedule (2026-11-06). */
   unsavedEditors: number;
+  /** The Songs tab is the one on screen (`ResourcePanel`): Delete reaches its chosen song only then. */
+  songsOpen: boolean;
 };
 
 /** Why closing needs a confirmation: work that is not saved — the schedule
@@ -72,6 +74,7 @@ export const useUiStore = create<UiStoreState>((set) => ({
   closeGuard: null,
   setCloseGuard: (closeGuard) => set({ closeGuard }),
   unsavedEditors: 0,
+  songsOpen: false,
 }));
 
 /** An editor with unsaved changes counts itself in; the returned function counts it out. */
