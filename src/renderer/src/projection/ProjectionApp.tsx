@@ -241,26 +241,27 @@ export function ProjectionApp() {
   // readiness) can push `display-content`/`audio-tracks` before these
   // listeners exist — a silent drop, not a queued delivery. Pulling main's
   // last known state once mounted closes that race without depending on any
-  // load-event timing. `sawPush` stops a late-arriving snapshot from
-  // clobbering a push that has since arrived.
+  // load-event timing. A late-arriving snapshot must not clobber a push that
+  // has since arrived, each its own: a track that ended meanwhile threw away
+  // the picture too, black until the next one went live (2026-12-25).
   useEffect(() => {
-    let sawPush = false;
+    let sawOutput = false;
+    let sawTracks = false;
     const offOutput = onIpc("display-content", (next) => {
-      sawPush = true;
+      sawOutput = true;
       setHasRealOutput(true);
       setOutput(next);
     });
     const offTracks = onIpc("audio-tracks", (next) => {
-      sawPush = true;
+      sawTracks = true;
       setTracks(next);
     });
     void api.projection.getSnapshot().then(({ output: snapshot, audioTracks }) => {
-      if (sawPush) return;
-      if (snapshot) {
+      if (snapshot && !sawOutput) {
         setHasRealOutput(true);
         setOutput(snapshot);
       }
-      setTracks(audioTracks);
+      if (!sawTracks) setTracks(audioTracks);
     });
     return () => {
       offOutput();

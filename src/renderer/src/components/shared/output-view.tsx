@@ -883,13 +883,18 @@ const SceneLayer = memo(function SceneLayer({
   // itself; the layer stays transparent so the slide leaving shows through
   // the bars still to come.
   const bars = role === "entering" && output.kind === "slide" && output.enter && isRandomBars(transition);
+  const style = transitionStyle(role, transition, 1, held, incomingCovers);
   return (
     <div
       className={cn("absolute inset-0 flex items-center justify-center", opaque && !bars && "bg-black")}
       onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget && role === "leaving") onLeaveComplete?.(seq);
+        // By name: the end of this layer's own ENTRY can arrive once it is already leaving, and dropping it then left
+        // the room black until the video coming in drew.
+        if (e.target === e.currentTarget && role === "leaving" && e.animationName === style.animationName) {
+          onLeaveComplete?.(seq);
+        }
       }}
-      style={transitionStyle(role, transition, 1, held, incomingCovers)}
+      style={style}
     >
       {bars && output.kind === "slide" && output.enter ? (
         <RandomBars
