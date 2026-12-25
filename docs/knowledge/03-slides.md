@@ -149,7 +149,10 @@ SlideView (React, components/shared/slide-view/) ◄── worship://deck/<id>/<
 - **In the renderer**: `lib/slide-models.ts` fetches a model once per window and hands it out only
   once the deck's embedded fonts are registered and its pictures decoded, so the projector never
   shows a fallback face or a picture arriving late; `OutputView`'s preload warms the neighbours
-  through it. `ModelSlide` fits the slide into its box the way `object-contain` fitted the image.
+  through it. The pictures of the last 8 slides asked for stay held (`HELD_SLIDES`): Chromium drops a picture nobody
+  holds, and its slide was then painted white first (one frame, on 2 of every 3 changes back to it, 2026-12-25). The
+  projector and NDI show no slide without its pictures (`peekWholeSlide`); monitors and tiles do not wait. A slide the window has not loaded (a deck sent live straight away) waits for its model under the
+  picture on screen, in the hold a new video uses (`nextLayers`): its layer is opaque, and empty until then. `ModelSlide` fits the slide into its box the way `object-contain` fitted the image.
   Faces a deck names but this machine lacks fall back to bundled metric twins (Carlito, Caladea,
   Liberation, `assets/fonts/slides/`); the open faces PowerPoint 365 fetches as cloud fonts (Open
   Sans, Montserrat, Source Sans Pro, with their per-weight family names) ship there as themselves.

@@ -79,6 +79,8 @@ test("emptying the slide cache warns about a deck on air, and a deck is read aga
   const tile1 = app.previewColumn().getByRole("list", { name: "Presentación" }).getByRole("button", { name: "1", exact: true });
   await expect(tile1).toBeVisible({ timeout: 60_000 });
   await app.goLive();
+  // GO LIVE looks at the file first: until it answers, no deck is on the air.
+  await expect(app.liveColumn().getByRole("button", { name: "Sacar del aire" })).toBeVisible();
 
   let settings = await openSettings(app, "Diapositivas");
   await expect(settings.getByText(/1 presentación con audio o video guardado/)).toBeVisible();

@@ -32,7 +32,7 @@ import {
   type LayerRole,
   type LayerTransition,
 } from "@renderer/lib/transition";
-import { loadSlideModel } from "@renderer/lib/slide-models";
+import { loadSlideModel, peekSlideModel, peekWholeSlide } from "@renderer/lib/slide-models";
 import { api } from "@renderer/lib/api";
 import { isEngineUrl, liveEngineFrameKey, previewEngineFrameKey } from "@shared/urls";
 import { ModelSlide } from "./slide-view/ModelSlide";
@@ -788,7 +788,7 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
           `seq`, see `OutputView`) on slide navigation is what avoids the
           white flash between slides. */}
       {output.kind === "slide" && output.modelUrl ? (
-        <ModelSlide onError={() => onImageError?.(output.modelUrl ?? output.url)} text={output.text} url={output.modelUrl} />
+        <ModelSlide onError={() => onImageError?.(output.modelUrl ?? output.url)} text={output.text} url={output.modelUrl} whole={mode === "live"} />
       ) : null}
       {output.kind === "slide" && !output.modelUrl ? (
         <StageImage
@@ -881,8 +881,8 @@ const SceneLayer = memo(function SceneLayer({
   );
   // A slide entering by random bars is drawn once per bar, each bar clipped to
   // itself; the layer stays transparent so the slide leaving shows through
-  // the bars still to come.
-  const bars = role === "entering" && output.kind === "slide" && output.enter && isRandomBars(transition);
+  // the bars still to come. Not while held: the bars would run on out of sight.
+  const bars = !held && role === "entering" && output.kind === "slide" && output.enter && isRandomBars(transition);
   const style = transitionStyle(role, transition, 1, held, incomingCovers);
   return (
     <div
@@ -1236,8 +1236,7 @@ export function OutputView({
     // reference does not, so navigating quickly through a long deck used to
     // leave dozens of downloads running, competing for bandwidth and decode
     // time with the one slide the operator is actually waiting for. An image
-    // that already finished is simply forgotten: it is in Chromium's cache
-    // (slide urls are served `immutable`), so re-warming it later is free.
+    // that already finished is simply forgotten.
     for (const [url, img] of warmed) {
       if (keep.has(url)) continue;
       if (!img.complete) img.src = "";
@@ -1306,6 +1305,10 @@ export function OutputView({
    * waits, nothing but that frame or the cap takes the picture on screen down:
    * not a push of the same scene (the LIVE fader, a plate), not a new scene
    * (audit A2: both used to leave the video's empty box on the projector).
+   *
+   * A slide whose model this window has not loaded, or whose pictures it has
+   * let go (`peekWholeSlide`), waits the same way: its layer is opaque and
+   * empty until then.
    */
   const [held, setHeld] = useState(false);
   const holdRef = useRef<LayerHold | null>(null);
@@ -1355,7 +1358,14 @@ export function OutputView({
     readyVideoEpochRef.current = epoch;
     // Committed now, in the frame that drew it: a render later the canvas has drawn the next frames out of
     // sight — a cut showed a clip from its third frame.
-    if (holdRef.current?.epoch === epoch) flushSync(releaseHold);
+    if (holdRef.current?.waitsFor === epoch) flushSync(releaseHold);
+  }
+
+  /** Loaded or not: a slide that cannot load goes on stage as it always did, and says so. */
+  function releaseWhenLoaded(url: string) {
+    void loadSlideModel(url).then(() => {
+      if (holdRef.current?.waitsFor === url) releaseHold();
+    });
   }
 
   // A LAYOUT effect, so the layers change in the same frame as the push. The
@@ -1371,6 +1381,7 @@ export function OutputView({
     const frozenFrame = pendingFrozenFrameRef.current;
     pendingFrozenFrameRef.current = null;
 
+    const peekSlide = mode === "live" ? peekWholeSlide : peekSlideModel;
     const step = nextLayers({
       layers: layersRef.current,
       hold: holdRef.current,
@@ -1382,6 +1393,7 @@ export function OutputView({
       animate: shouldAnimate,
       videoMounted,
       readyVideoEpoch: readyVideoEpochRef.current,
+      coldSlide: output.kind === "slide" && output.modelUrl && !peekSlide(output.modelUrl) ? output.modelUrl : null,
     });
     lastEpochRef.current = output.transition.epoch;
     lastEnterSeqRef.current = entryOf(output)?.seq ?? null;
@@ -1389,7 +1401,13 @@ export function OutputView({
     if (keepsLayers(layersRef.current, step)) layersRef.current = step.layers;
     else commitLayers(step.layers);
 
-    if (step.kind === "patch") return; // a fade or a hold in flight goes on as it was
+    const waited = holdRef.current?.waitsFor;
+    if (step.kind === "patch") {
+      // A fade or a hold in flight goes on as it was.
+      holdRef.current = step.hold;
+      if (typeof step.hold?.waitsFor === "string" && step.hold.waitsFor !== waited) releaseWhenLoaded(step.hold.waitsFor);
+      return;
+    }
     // Anything else replaces the scene an earlier hold was for.
     cancelHold();
     if (step.kind === "steady") {
@@ -1416,8 +1434,11 @@ export function OutputView({
     if (step.hold) {
       clearLeaveFallback();
       holdRef.current = step.hold;
-      holdTimerRef.current = setTimeout(releaseHold, VIDEO_READY_TIMEOUT_MS);
+      const { waitsFor } = step.hold;
+      // A model waits up to 3 s of its own for its fonts and pictures, once downloaded: this one is the longer.
+      holdTimerRef.current = setTimeout(releaseHold, VIDEO_READY_TIMEOUT_MS + (typeof waitsFor === "string" ? 1000 : 0));
       setHeld(true);
+      if (typeof waitsFor === "string") releaseWhenLoaded(waitsFor);
     } else {
       armLeaveFallback(step.layers[0].seq, step.transition.durationMs);
     }

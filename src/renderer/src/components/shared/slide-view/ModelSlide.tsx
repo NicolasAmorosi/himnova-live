@@ -14,9 +14,11 @@ import { SlideView } from "./SlideView";
  * `text` is the output's on a monitor and on the projector, which has no
  * settings; a grid or a library tile takes the control window's own, the
  * same value `App` mirrors into every output.
+ *
+ * `whole`, where the audience looks: it enters with its pictures or not yet.
  */
-export function ModelSlide({ onError, text, url }: { onError?: () => void; text?: SlideTextSettings; url: string }): ReactNode {
-  const shown = useSlideModel(url, onError);
+export function ModelSlide({ onError, text, url, whole }: { onError?: () => void; text?: SlideTextSettings; url: string; whole?: boolean }): ReactNode {
+  const shown = useSlideModel(url, onError, whole);
   const mirrored = useProjectionStore((s) => s.slideText);
   if (!shown) return null;
   const ratio = shown.model.width / shown.model.height;

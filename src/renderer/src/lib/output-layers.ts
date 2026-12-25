@@ -16,9 +16,10 @@ export type Layer = {
   frozenFrame?: HTMLCanvasElement | null;
 };
 
-/** A transition into a video, waiting at its first keyframe for that video's first frame. `seq` is the layer the room
- *  sees meanwhile: the outgoing one. */
-export type LayerHold = { epoch: number; seq: number; durationMs: number };
+/** A transition waiting at its first keyframe until what comes in can be drawn: a video's first frame (its epoch), or
+ *  a slide this window has not loaded, or not any more, whole (its model url). `seq` is the layer the room sees meanwhile: the outgoing
+ *  one. */
+export type LayerHold = { waitsFor: number | string; seq: number; durationMs: number };
 
 export type LayerPush = {
   /** On screen now, oldest first; the last one is the top. Never empty. */
@@ -38,15 +39,18 @@ export type LayerPush = {
   videoMounted: boolean;
   /** The video epoch whose first frame already arrived. */
   readyVideoEpoch: number | null;
+  /** The model url of `output`'s slide while this window has not loaded it whole: its layer would be an opaque black one. */
+  coldSlide: string | null;
 };
 
 export type LayerStep =
   /** The same scene while a fade or a hold is in flight: the top layer takes the push in place and the outgoing one
-   *  stays, so the fade, its fallback and the hold go on as they were. */
-  | { kind: "patch"; layers: [Layer, Layer] }
+   *  stays, so the fade, its fallback and the hold go on as they were (one that waited for a slide waits for the one
+   *  the deck moved to). */
+  | { kind: "patch"; layers: [Layer, Layer]; hold: LayerHold | null }
   /** One layer, nothing in flight: whatever was (its fallback, a hold) is over. */
   | { kind: "steady"; layers: [Layer] }
-  /** A new scene over the one leaving. With `hold`, it waits for the video's first frame; without, it runs now. */
+  /** A new scene over the one leaving. With `hold`, it waits for what comes in to have a picture; without, it runs now. */
   | { kind: "transition"; layers: [Layer, Layer]; transition: LayerTransition; hold: LayerHold | null };
 
 /** How a slide of the same scene arrives — a deck's slide by its file's own
@@ -116,7 +120,7 @@ export function withoutOutgoing(layers: Layer[], seq: number): Layer[] {
 export function nextLayers(push: LayerPush): LayerStep {
   const { layers, output, hold } = push;
   const top = layers[layers.length - 1]!;
-  // With a hold pending, `layers[0]` is the picture on screen and the top is a video with no frame yet.
+  // With a hold pending, `layers[0]` is the picture on screen and the top has nothing to draw yet.
   const onScreen = hold !== null ? layers[0] : undefined;
   const sameEpoch = push.lastEpoch === output.transition.epoch;
   const sameContent = sceneContentKey(top.output) === sceneContentKey(output);
@@ -135,20 +139,28 @@ export function nextLayers(push: LayerPush): LayerStep {
     incomingVideoEpoch !== undefined &&
     incomingVideoEpoch !== top.output.videoUnderlay?.epoch &&
     push.readyVideoEpoch !== incomingVideoEpoch;
+  // The same for a slide never loaded here (a deck sent live straight away): cut in, it was 60 to 100 ms of black, 10
+  // times of 10 with a heavy one (2026-12-25).
+  const waitsFor = holdsForVideo ? incomingVideoEpoch : push.coldSlide;
 
   const sameScene = sameContent || !layerTransition;
   const outgoingInFlight = layers.length === 2 ? layers[0] : undefined;
-  // A hold only goes on while what it waits for is still what is coming in.
-  const holdStands = hold === null || (output.kind === "video" && output.videoUnderlay?.epoch === hold.epoch);
+  // A hold only goes on while what it waits for is still what is coming in, or another slide with no model either.
+  const comingIn = output.kind === "video" ? output.videoUnderlay?.epoch : output.kind === "slide" ? output.modelUrl : null;
+  const holdStands = hold === null || comingIn === hold.waitsFor || push.coldSlide !== null;
   // In a fade, only a push that leaves the picture as it is (a level, a pause, a plate) lets it run: one that moves the
   // slide, the verse or the song's line is the cut it always was, as going back must be (owner, 2026-10-26). Through
   // black, a step back mid-fade dipped the slide it went back to into black.
   const keepsPicture = hold !== null || pictureKey(top.output) === pictureKey(output);
   if (push.animate && sameScene && outgoingInFlight && holdStands && keepsPicture) {
-    return { kind: "patch", layers: [outgoingInFlight, { seq: top.seq, output }] };
+    return {
+      kind: "patch",
+      layers: [outgoingInFlight, { seq: top.seq, output }],
+      hold: hold && push.coldSlide ? { ...hold, waitsFor: push.coldSlide } : hold,
+    };
   }
 
-  if (!push.animate || sameScene || (!isAnimatable(layerTransition) && !holdsForVideo)) {
+  if (!push.animate || sameScene || (!isAnimatable(layerTransition) && waitsFor === null)) {
     // Content-only refresh: same layer, same key, no animation. This is
     // what keeps navigating within a live deck/verse, a pause toggle, or
     // an overlay's own `covered` prop an instant, un-keyed swap — exactly
@@ -163,7 +175,7 @@ export function nextLayers(push: LayerPush): LayerStep {
   // transition that arrives mid-flight replaces the pair outright (the
   // older of the two is dropped without waiting for its own animation),
   // rather than growing a queue. During a hold the one that leaves is the
-  // picture still on screen, as it is: the video under it never drew, so
+  // picture still on screen, as it is: what was coming in never drew, so
   // this push's frame of it is nothing.
   // The frame only belongs to a layer that WAS the video: the element also
   // unmounts when an overlay's own scene is replaced, and that layer paints
@@ -176,8 +188,6 @@ export function nextLayers(push: LayerPush): LayerStep {
     kind: "transition",
     layers: [outgoing, { seq: push.nextSeq, output }],
     transition: layerTransition,
-    hold: holdsForVideo
-      ? { epoch: incomingVideoEpoch, seq: outgoing.seq, durationMs: layerTransition.durationMs }
-      : null,
+    hold: waitsFor === null ? null : { waitsFor, seq: outgoing.seq, durationMs: layerTransition.durationMs },
   };
 }

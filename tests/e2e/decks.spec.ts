@@ -774,6 +774,70 @@ test("a deck that won't open says why â€” in its panel, on PREVIEW, at EN VIVO â
   await expect(app.control.getByText(/LibreOffice|soffice/i)).toHaveCount(0);
 });
 
+// Loaded ahead and then let go by Chromium, a slide's picture was fetched again after the slide's first paint: the room
+// saw one white frame on 2 of every 3 changes back to a slide (Windows, 2026-12-25).
+test("a slide never reaches the projector before its picture, however long ago it was loaded", async ({ app }) => {
+  const file = path.join(app.profile, "fotos.pptx");
+  // Red, green and blue: which slide a frame shows, and whether it shows its picture.
+  const pictures = await app.electron.evaluate(({ nativeImage }) =>
+    [[0, 0, 200], [0, 200, 0], [200, 0, 0]].map((bgr) =>
+      nativeImage.createFromBitmap(Buffer.alloc(1920 * 1080 * 4, Buffer.from([...bgr, 255])), { width: 1920, height: 1080 }).toPNG().toString("base64"),
+    ),
+  );
+  const whole = '<a:xfrm><a:off x="0" y="0"/><a:ext cx="10080000" cy="5670000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>';
+  const slides = [1, 2, 3].map((n) => ({
+    shapes: `<p:pic><p:nvPicPr><p:cNvPr id="3" name="Foto"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${whole}</p:spPr></p:pic>`,
+    rels: `<Relationship Id="rIdImg" Type="${REL}/image" Target="../media/foto${n}.png"/>`,
+  }));
+  fs.writeFileSync(file, buildPptx(slides, Object.fromEntries(pictures.map((png, i) => [`ppt/media/foto${i + 1}.png`, Buffer.from(png, "base64")]))));
+  await app.invoke<MediaAsset[]>("library:add", { kind: "ppt", paths: [file] });
+  // A cut: a frame of the fade into slide 1 is neither slide. The control window reads it when it loads.
+  await app.invoke("settings:set", { "projection.transition.style": "none" });
+  await app.control.reload();
+  await expect(app.control.getByRole("button", { name: "EN VIVO", exact: true })).toBeVisible();
+  await app.previewFile("Presentaciones", "fotos");
+  await expect(slideTile(app, 3)).toBeVisible({ timeout: 30_000 });
+  await app.goLive();
+  const projector = await app.projector();
+  await expect.poll(() => projectedSlide(projector)).toBe(1);
+
+  // Every frame the projector presents, by the colour of its centre and of its right edge: a picture that arrived after
+  // its slide could also stay there without its last sixth, white, until the next slide.
+  await app.electron.evaluate(({ BrowserWindow }) => {
+    const seen = ((globalThis as unknown as { seenFrames: string[] }).seenFrames = []) as string[];
+    const win = BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().endsWith("/projection.html"))!;
+    win.webContents.beginFrameSubscription(false, (image) => {
+      const { width, height } = image.getSize();
+      const [centre, edge] = [0.5, 0.98].map((x) => {
+        const [b = 0, g = 0, r = 0] = image.crop({ x: Math.floor(width * x), y: Math.floor(height / 2), width: 1, height: 1 }).toBitmap();
+        const lit = [r, g, b].map((channel) => channel > 120);
+        return lit.every(Boolean) ? "white" : lit.filter(Boolean).length === 1 ? `slide ${lit.indexOf(true) + 1}` : `rgb ${r} ${g} ${b}`;
+      });
+      const shows = centre === edge ? centre! : `${centre}, ${edge} at the edge`;
+      if (seen.at(-1) !== shows) seen.push(shows);
+    });
+  });
+  const seenFrames = () => app.electron.evaluate(() => (globalThis as unknown as { seenFrames: string[] }).seenFrames.slice());
+  await expect.poll(seenFrames, { message: "the projector's frames arrive" }).toContain("slide 1");
+  const cdp = await projector.context().newCDPSession(projector);
+  // The subscription says nothing of some changes (2026-12-27), each time with the right slide on screen: 8 of 120 by
+  // Windows' own capture of the window, 5 of 120 by the compositor's on a Mac. Half of them are enough.
+  let before = 1;
+  let told = 0;
+  for (const [key, slide] of [["ArrowRight", 2], ["ArrowRight", 3], ["ArrowLeft", 2], ["ArrowLeft", 1], ["ArrowRight", 2], ["ArrowRight", 3]] as const) {
+    // What the time between two slides of a service does by itself.
+    await cdp.send("HeapProfiler.collectGarbage");
+    await app.electron.evaluate(() => void (globalThis as unknown as { seenFrames: string[] }).seenFrames.splice(0));
+    await app.control.locator("body").press(key);
+    const arrived = await expect.poll(seenFrames, { timeout: 5_000 }).toContain(`slide ${slide}`).then(() => true, () => false);
+    expect((await seenFrames()).filter((shows) => shows !== `slide ${before}`), `from slide ${before} to ${slide}`).toEqual(arrived ? [`slide ${slide}`] : []);
+    expect(await projectedSlide(projector)).toBe(slide);
+    told += Number(arrived);
+    before = slide;
+  }
+  expect(told, "changes whose frame arrived").toBeGreaterThanOrEqual(3);
+});
+
 test("a slide whose part won't parse is drawn without it, and only the control window says so", async ({ app }) => {
   const verses = [1, 2, 3].map((n) => ({
     text: { paragraphs: [{ text: `Estrofa ${n}`, size: 44 }], box: [2 * CM, 5 * CM, 24 * CM, 6 * CM] as [number, number, number, number] },
