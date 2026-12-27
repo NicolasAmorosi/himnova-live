@@ -18,6 +18,7 @@ import { quitRiskText, quitRisks } from "@renderer/effects/draft-autosave";
 import { backupWhen, createBackup, restoreBackup } from "@renderer/lib/actions/backups";
 import { api } from "@renderer/lib/api";
 import { toast } from "@renderer/lib/toast";
+import type { CloseGuardReasons } from "@renderer/stores/ui.store";
 
 const KIND_LABEL_KEYS: Record<BackupKind, MessageKey> = {
   daily: "settings.backupKinds.daily",
@@ -76,11 +77,12 @@ function RestoreDialog({ onOpenChange, open }: { onOpenChange: (open: boolean) =
   const [chosen, setChosen] = useState("");
   const [restoring, setRestoring] = useState(false);
   // Said here, where the copy is chosen: it was a second dialog with the same button (2026-12-22 audit, UX-17).
-  const risks = open ? quitRisks() : null;
+  const [risks, setRisks] = useState<CloseGuardReasons | null>(null);
 
   useEffect(() => {
     if (!open) return;
     let alive = true;
+    setRisks(quitRisks());
     setEntries(null);
     void api.backups
       .list()
@@ -103,6 +105,9 @@ function RestoreDialog({ onOpenChange, open }: { onOpenChange: (open: boolean) =
   }
 
   async function restore() {
+    // Something may have gone live, from a remote say, with this open: said first, and the next press restores.
+    const now = quitRisks();
+    if (now && quitRiskText(now) !== quitRiskText(risks)) return setRisks(now);
     setRestoring(true);
     // The app restarts; only a refusal comes back.
     await restoreBackup(chosen);

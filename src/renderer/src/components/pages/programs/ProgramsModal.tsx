@@ -362,10 +362,11 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
   const savesSchedule = pending?.kind === "schedule" || (pending?.kind === "leave" && pending.schedule === true);
   const canSavePending =
     (pending?.kind === "leave" || pending?.kind === "schedule") &&
-    (row === null || (row.kind === "saved" && canSave && metaOf(row.draft).name === row.program.name)) &&
+    // `!dirty`: its details were saved and the schedule then was not, which is still there to save.
+    (row === null || !dirty || (row.kind === "saved" && canSave && metaOf(row.draft).name === row.program.name)) &&
     (!savesSchedule || currentProgramId !== null);
   async function savePending(): Promise<boolean> {
-    if (row?.kind === "saved") {
+    if (row?.kind === "saved" && dirty) {
       const saved = await updateProgramMeta(row.program.id, metaOf(row.draft));
       if (!saved) return false;
       setEditing(savedEditing(saved));
