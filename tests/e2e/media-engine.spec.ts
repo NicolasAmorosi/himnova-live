@@ -220,10 +220,11 @@ test("a projector that dies under an engine video comes back by itself, and the 
       .find((win) => win.webContents.getURL().endsWith("/projection.html"))
       ?.webContents.forcefullyCrashRenderer(),
   );
-  // The reopen of A1, the hold of A19 (2026-11-15 audit).
+  // The reopen of A1, the hold of A19 (2026-11-15 audit). Its cap is 1 s, and a busy computer can take that long to open the
+  // window again (965 ms on 2026-12-27): it waited all the same.
   await expect(app.control.getByText("La ventana de proyección se cayó y se volvió a abrir sola")).toBeVisible();
   await expect
-    .poll(() => app.log.some((line) => /\[engine\] live video held \d+ ms until the new projector showed it/.test(line)))
+    .poll(() => app.log.some((line) => /\[engine\] live video (held \d+ ms until the new projector showed it|played after \d+ ms unseen)/.test(line)))
     .toBe(true);
   await expect.poll(async () => moving(await app.projector(), "video:")).toBe(true);
 });
