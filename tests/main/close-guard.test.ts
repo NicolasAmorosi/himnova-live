@@ -94,10 +94,14 @@ function openWindow(): void {
   const listeners = new Map<string, () => void>();
   const state = { crashed: false, destroyed: false, emit: (name: string) => listeners.get(name)?.() };
   page = state;
+  const contents = {
+    isCrashed: () => state.crashed,
+    on: (name: string, listener: () => void) => listeners.set(name, listener),
+  };
   win = {
-    webContents: {
-      isCrashed: () => state.crashed,
-      on: (name: string, listener: () => void) => listeners.set(name, listener),
+    get webContents() {
+      if (state.destroyed) throw new TypeError("Object has been destroyed");
+      return contents;
     },
     isDestroyed: () => state.destroyed,
     on: (name: string, listener: typeof onClose) => {
@@ -163,6 +167,13 @@ test("the page that had the question dies or reloads: the app stays up, and clos
     expect(h.done).toEqual(["close-requested", "shown"]);
   }
   vi.useRealTimers();
+});
+
+test("a page coming back as the window closes says so once the window is gone: nothing breaks", () => {
+  page.emit("render-process-gone");
+  page.destroyed = true;
+  // Fails if the guard looks for the page in the window: the error's box kept the app from ever ending (2026-12-27).
+  expect(() => page.emit("did-navigate")).not.toThrow();
 });
 
 test("with the page still coming back and the projector up, main asks; that box outlives the page's return", async () => {

@@ -91,11 +91,13 @@ export function installCloseGuard(win: BrowserWindow): void {
   });
   // The page that was asked took the question with it: kept waiting, the app could never be closed again, and with the
   // grace still running everything went off with nobody asked (2026-12-23). A box of main's own stays (`asksPage`).
+  // Held here: a page reloading as the window closes still navigates after it, and the window no longer gives its page.
+  const page = win.webContents;
   const pageGone = (): void => {
-    if (listening.delete(win.webContents) && gate.asksPage) gate.resolve("cancel");
+    if (listening.delete(page) && gate.asksPage) gate.resolve("cancel");
   };
-  win.webContents.on("render-process-gone", pageGone);
-  win.webContents.on("did-navigate", pageGone);
+  page.on("render-process-gone", pageGone);
+  page.on("did-navigate", pageGone);
 }
 
 /** The control page's effects are on (`window:keepLiveCopy`, the last thing its start does): from here it can ask. */
