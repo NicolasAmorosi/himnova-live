@@ -248,6 +248,18 @@ test("the slide's own clip is reported, and never with the time of the one befor
   expect(reports.at(-1)).toMatchObject({ epoch: store().slideVideoEpoch, currentTimeSeconds: 1 });
 });
 
+test("a slide's clip starts when its slide shows, not under the picture before it (review 2026-12-27)", async () => {
+  let playing = false;
+  HTMLMediaElement.prototype.play = () => Promise.resolve(void (playing = true));
+  HTMLMediaElement.prototype.pause = () => void (playing = false);
+  goPhoto(1);
+  goDeck([1]);
+  expect(clip(), "mounted, to load meanwhile").not.toBeNull();
+  expect(playing || clip()!.autoplay).toBe(false);
+  await answer(1);
+  expect(playing).toBe(true);
+});
+
 test("a slide that cannot load goes in all the same, and waits again once it is repaired", async () => {
   goPhoto(1);
   goDeck();

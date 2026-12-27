@@ -1774,7 +1774,8 @@ export function OutputView({
           full-screen video above. */}
       {output.slideVideo && videoMounted ? (
         <SlideVideoLayer
-          covered={output.kind !== "slide"}
+          // Its slide still waits for its pictures (`held`): played now, the clip's start was over before anyone saw it.
+          covered={output.kind !== "slide" || (held && slideVideoRole === "entering")}
           held={held}
           incomingCovers={incomingCovers}
           key={`${output.slideVideo.epoch}:${output.slideVideo.url}`}
