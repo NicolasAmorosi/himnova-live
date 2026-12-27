@@ -209,7 +209,8 @@ INTO THE SAME ROWS (`SongsRepo.syncFile`), each song finding its row by title an
 its id, theme and the programs using it survive — and what the file's format cannot hold (`fromFile`: a ChordPro
 file's notes) stays the app's. A file that reads as no song for a moment (emptied by an editor before it writes, a
 broken XML) keeps its rows; the rows of a file no longer there go, and so do a folder's once it is unlinked (at the
-next launch, `purgeRemoved`: until then «Deshacer» links it again with every theme and translation). A row its file let go but a saved program sings becomes a library song, untied and saveable
+next launch, `purgeRemoved`: until then «Deshacer» links it again with every theme and translation; one edited meanwhile,
+in a program, is untied and saved in the app, its file left alone: `saveSong`). A row its file let go but a saved program sings becomes a library song, untied and saveable
 (owner, 2026-11-06), never «changed outside» forever — and so does one the unsaved order of service sings
 (`DraftRepo.songIds`: no foreign key reaches into the draft's JSON, review 2026-11-06). A text that is no song this app reads (Lyrix's dashes for a
 title, another program's XML) is never listed — nor overwritten.

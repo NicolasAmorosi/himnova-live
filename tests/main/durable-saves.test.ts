@@ -11,7 +11,7 @@ import type { IpcMainInvokeEvent } from "electron";
 import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { openDatabase } from "../../src/main/db/client";
 import { runMigrations } from "../../src/main/db/migrate";
-import { initRepos } from "../../src/main/services/repos";
+import { getSettingsRepo, initRepos } from "../../src/main/services/repos";
 import { listSongFolder } from "../../src/main/services/song-files";
 import { DEFAULT_PLATE_STYLE } from "../../src/shared/types/overlay";
 import { DEFAULT_SONG_THEME, type SongUpsert } from "../../src/shared/types/song";
@@ -106,6 +106,7 @@ describe("an explicit save syncs to disk", () => {
     const folder = path.join(tmpDir, "songbook");
     fs.mkdirSync(folder);
     fs.writeFileSync(path.join(folder, "libro.cho"), "{title: Uno}\n{start_of_verse}\nLetra uno\n{end_of_verse}\n");
+    getSettingsRepo().setMany({ "songs.linkedFolders": [folder] });
     const [uno] = await listSongFolder(folder);
     sqlite.exec("DELETE FROM seen");
     await songsHandlers["song:update"]({ ...song("Uno (2)"), id: uno!.id }, event);

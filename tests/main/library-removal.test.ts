@@ -21,14 +21,14 @@ import {
   getUtilityRepo,
   initRepos,
 } from "../../src/main/services/repos";
-import { listSongFolder } from "../../src/main/services/song-files";
+import { listSongFolder, saveSong } from "../../src/main/services/song-files";
 import { importSongFiles } from "../../src/main/services/song-import";
 import { DEFAULT_PLATE_STYLE } from "../../src/shared/types/overlay";
 import { defaultUtilityScenes } from "../../src/shared/types/utility";
 import mainEs from "../../src/main/i18n/messages/es";
 import type { ProgramItemUpsert } from "../../src/shared/types/program";
 import { parseLyrics } from "../../src/shared/song-text";
-import { DEFAULT_SONG_THEME } from "../../src/shared/types/song";
+import { DEFAULT_SONG_THEME, type Song } from "../../src/shared/types/song";
 
 vi.mock("../../src/main/songs/song-db-worker?nodeWorker", () => import("./support/song-db-worker-in-process"));
 
@@ -146,6 +146,25 @@ test("an unlinked folder's songs keep their theme until a launch: «Deshacer» l
   getSettingsRepo().setMany({ "songs.linkedFolders": [] });
   purgeRemoved();
   expect(getSongsRepo().get(song!.id)).toBeNull();
+});
+
+test("a program's song edited after its folder was unlinked is saved in the app, and the folder's file is left alone (review 2026-12-27)", async () => {
+  const folder = path.join(dir, "desvinculada");
+  fs.mkdirSync(folder);
+  const file = path.join(folder, "a.cho");
+  const words = "{title: Del programa}\n{start_of_verse}\nUna\n{end_of_verse}\n";
+  const edit = (song: Song) => ({ ...song, sections: parseLyrics("[Coro]\nOtra", "es").sections });
+  for (const there of [true, false]) {
+    fs.writeFileSync(file, words);
+    getSettingsRepo().setMany({ "songs.linkedFolders": [folder] });
+    const [song] = await listSongFolder(folder);
+    getProgramsRepo().save({ name: "Culto", items: [{ kind: "song", songId: song!.id, title: null }] });
+    getSettingsRepo().setMany({ "songs.linkedFolders": [] });
+    if (!there) fs.rmSync(file);
+
+    expect(await saveSong(song!.id, edit(song!))).toMatchObject({ id: song!.id, sourceFolder: null, sections: edit(song!).sections });
+    if (there) expect(fs.readFileSync(file, "utf8")).toBe(words);
+  }
 });
 
 test("a file taken out leaves the grid, not its program nor the plate drawn with it; back, it is where it was", () => {

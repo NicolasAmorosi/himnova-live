@@ -68,7 +68,8 @@ against a real EasyWorship 7 database.
   slow disk.
 - **Left open by the review of 2.17.0** (2026-12-27):
   - A slide's clip that the engine plays (a WMV) starts with the push, not when its slide shows: main does not know the
-    projector is waiting for the pictures (`held`). Chromium's clips do wait. On a Mac it is 80 ms with one 13 MP photo
+    projector is waiting for the pictures (`held`). Chromium's clips do wait, except after a jump in the grid to a slide of
+    the same deck not loaded yet: there is no hold there, and the clip plays over the slide before. On a Mac it is 80 ms with one 13 MP photo
     on the slide and up to half a second with six.
   - A picture taken out of the library that only a look uses (LOGO, the verse, a song theme, a time scene, a plate) is not
     swept (`MediaRepo.sweep`), so it is never marked missing. No look's editor reads that mark today: showing it there
