@@ -123,8 +123,9 @@ export async function saveSong(input: SongUpsert): Promise<Song | null> {
       input.id === undefined ? await api.songs.create(input) : await api.songs.update({ ...input, id: input.id });
     await loadSongs();
     await refreshLiveSong(song.id);
-    // A library song whose file is gone was saved in the app and untied.
-    if (before?.file && song.file === null) toast.warning(t("songs.fileUntied", { file: before.file }));
+    // A library song whose file is gone was saved in the app and untied. A folder's song is untied only once the
+    // operator unlinked the folder: its file is not missing, and nobody asks for it any more.
+    if (before?.file && before.sourceFolder === null && song.file === null) toast.warning(t("songs.fileUntied", { file: before.file }));
     return song;
   } catch (error) {
     console.warn("[songs] could not save the song", error);

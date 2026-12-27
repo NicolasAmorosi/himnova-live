@@ -9,7 +9,7 @@ import { removeLinkedFolder } from "@renderer/lib/actions/library-folders";
 import { goLive } from "@renderer/lib/actions/playback";
 import { removeAsset } from "@renderer/lib/actions/remove-asset";
 import { removeSelected } from "@renderer/lib/actions/remove-selected";
-import { deleteSong, loadSongs, songView, unlinkSongFolder } from "@renderer/lib/actions/songs";
+import { deleteSong, loadSongs, saveSong, songView, unlinkSongFolder } from "@renderer/lib/actions/songs";
 import { deleteScene, loadScenes } from "@renderer/lib/actions/utility";
 import { inLibrary } from "@renderer/lib/named-list";
 import { useAudioStore } from "@renderer/stores/audio.store";
@@ -271,4 +271,16 @@ test("a linked folder is unlinked at once, and «Deshacer» puts it back where i
   await vi.waitFor(() => expect(songView()).toBe("/x"));
   expect(useSettingsStore.getState().settings["songs.linkedFolders"]).toEqual(["/x", "/y"]);
   useSettingsStore.setState(initialSettings, true);
+});
+
+test.each([
+  ["a library song's file is gone", null, 1],
+  ["its folder was unlinked", "/x", 0],
+])("a song saved in the app only, because %s: said only when the file is missing", async (_, sourceFolder, said) => {
+  useSongStore.setState({ songs: [{ ...song, sourceFolder, file: "/x/a.cho" }] });
+  (window as unknown as { worship: unknown }).worship = {
+    invoke: (channel: string) => Promise.resolve({ ok: true, data: channel === "song:update" ? song : [song] }),
+  };
+  expect(await saveSong({ ...song, id: ID })).toMatchObject({ file: null });
+  expect(useToastStore.getState().toasts).toHaveLength(said);
 });

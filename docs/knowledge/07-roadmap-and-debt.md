@@ -77,6 +77,11 @@ against a real EasyWorship 7 database.
   - «Deshacer» on the verse look's reset brings the whole earlier look back, with what was changed after the reset lost.
     Taking the notice down at the next change would be worse: the church's own look would have no way back.
   - The same file cut twice within a minute is said once (`unreadable-file.ts`).
+  - One song of a songbook edited between unlinking its folder and that notice's «Deshacer» is saved in the library, and
+    the songbook's own is missing from the folder's view until its file changes: the other songs kept their `sourceMtime`,
+    so the file is not read again.
+  - A song's save stuck behind another file's (`inSaveOrder`) when its folder is unlinked, and the song saved again: the
+    older save ends last.
 - **Settings screen**: its categories are `SettingsSection` (`stores/ui.store.ts`), with theme,
   language, `media.volume`, the per-type folders (`files.defaultFolders`) and the `slides.*` keys
   already exposed.
