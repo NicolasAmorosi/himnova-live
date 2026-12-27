@@ -17,6 +17,8 @@ vi.hoisted(() => {
 });
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+// Every photo already in memory: none waits for its file (`cold-slide-waits.test.ts`).
+Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
 
 const store = () => useProjectionStore.getState();
 

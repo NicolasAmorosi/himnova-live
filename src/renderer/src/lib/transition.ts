@@ -123,7 +123,7 @@ export function transitionStyle(
   incomingCovers = false,
 ): CSSProperties {
   if (role === "steady" || !isAnimatable(transition)) {
-    // A cut held for a video's first frame or a slide's model: what enters stays out of sight until then.
+    // A cut held for a video's first frame or a picture's file: what enters stays out of sight until then.
     return { zIndex: LAYER_Z[role], opacity: held && role === "entering" ? 0 : restOpacity };
   }
   // Random bars: the entering side reveals itself bar by bar (`SceneLayer`),

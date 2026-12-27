@@ -17,8 +17,8 @@ export type Layer = {
 };
 
 /** A transition waiting at its first keyframe until what comes in can be drawn: a video's first frame (its epoch), or
- *  a slide this window has not loaded, or not any more, whole (its model url). `seq` is the layer the room sees meanwhile: the outgoing
- *  one. */
+ *  a slide or a photo this window has not loaded, or not any more, whole (its `pictureUrl`). `seq` is the layer the room
+ *  sees meanwhile: the outgoing one. `durationMs`: 0 for a cut. */
 export type LayerHold = { waitsFor: number | string; seq: number; durationMs: number };
 
 export type LayerPush = {
@@ -39,19 +39,25 @@ export type LayerPush = {
   videoMounted: boolean;
   /** The video epoch whose first frame already arrived. */
   readyVideoEpoch: number | null;
-  /** The model url of `output`'s slide while this window has not loaded it whole: its layer would be an opaque black one. */
-  coldSlide: string | null;
+  /** `pictureUrl(output)` while this window has not loaded it whole: its layer would be an opaque black one. */
+  cold: string | null;
 };
 
 export type LayerStep =
   /** The same scene while a fade or a hold is in flight: the top layer takes the push in place and the outgoing one
-   *  stays, so the fade, its fallback and the hold go on as they were (one that waited for a slide waits for the one
-   *  the deck moved to). */
+   *  stays, so the fade, its fallback and the hold go on as they were (one that waited for a picture waits
+   *  for the one that took its place). */
   | { kind: "patch"; layers: [Layer, Layer]; hold: LayerHold | null }
   /** One layer, nothing in flight: whatever was (its fallback, a hold) is over. */
   | { kind: "steady"; layers: [Layer] }
   /** A new scene over the one leaving. With `hold`, it waits for what comes in to have a picture; without, it runs now. */
   | { kind: "transition"; layers: [Layer, Layer]; transition: LayerTransition; hold: LayerHold | null };
+
+/** The file `output`'s layer waits for: a slide's model or page, a photo. Not the logo: it is a cover, and covers at once. */
+export function pictureUrl(output: ProjectionOutput): string | null {
+  if (output.kind === "slide") return output.modelUrl ?? output.url;
+  return output.kind === "image" ? output.url : null;
+}
 
 /** How a slide of the same scene arrives — a deck's slide by its file's own
  *  transition, a song's by its theme's fade. */
@@ -139,15 +145,15 @@ export function nextLayers(push: LayerPush): LayerStep {
     incomingVideoEpoch !== undefined &&
     incomingVideoEpoch !== top.output.videoUnderlay?.epoch &&
     push.readyVideoEpoch !== incomingVideoEpoch;
-  // The same for a slide never loaded here (a deck sent live straight away): cut in, it was 60 to 100 ms of black, 10
-  // times of 10 with a heavy one (2026-12-25).
-  const waitsFor = holdsForVideo ? incomingVideoEpoch : push.coldSlide;
+  // The same for a slide or a photo never loaded here (sent live straight away): cut in, a heavy slide was 60 to 100 ms
+  // of black, 10 times of 10, and a photo after a deck about 40, 8 of 10 (2026-12-25).
+  const waitsFor = holdsForVideo ? incomingVideoEpoch : push.cold;
 
   const sameScene = sameContent || !layerTransition;
   const outgoingInFlight = layers.length === 2 ? layers[0] : undefined;
-  // A hold only goes on while what it waits for is still what is coming in, or another slide with no model either.
-  const comingIn = output.kind === "video" ? output.videoUnderlay?.epoch : output.kind === "slide" ? output.modelUrl : null;
-  const holdStands = hold === null || comingIn === hold.waitsFor || push.coldSlide !== null;
+  // A hold only goes on while what it waits for is still what is coming in, or another picture not loaded either.
+  const comingIn = output.kind === "video" ? output.videoUnderlay?.epoch : pictureUrl(output);
+  const holdStands = hold === null || comingIn === hold.waitsFor || push.cold !== null;
   // In a fade, only a push that leaves the picture as it is (a level, a pause, a plate) lets it run: one that moves the
   // slide, the verse or the song's line is the cut it always was, as going back must be (owner, 2026-10-26). Through
   // black, a step back mid-fade dipped the slide it went back to into black.
@@ -156,7 +162,7 @@ export function nextLayers(push: LayerPush): LayerStep {
     return {
       kind: "patch",
       layers: [outgoingInFlight, { seq: top.seq, output }],
-      hold: hold && push.coldSlide ? { ...hold, waitsFor: push.coldSlide } : hold,
+      hold: hold && push.cold ? { ...hold, waitsFor: push.cold } : hold,
     };
   }
 
@@ -188,6 +194,6 @@ export function nextLayers(push: LayerPush): LayerStep {
     kind: "transition",
     layers: [outgoing, { seq: push.nextSeq, output }],
     transition: layerTransition,
-    hold: waitsFor === null ? null : { waitsFor, seq: outgoing.seq, durationMs: layerTransition.durationMs },
+    hold: waitsFor === null ? null : { waitsFor, seq: outgoing.seq, durationMs: isAnimatable(layerTransition) ? layerTransition.durationMs : 0 },
   };
 }

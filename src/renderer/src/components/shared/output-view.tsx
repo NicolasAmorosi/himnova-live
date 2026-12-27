@@ -19,6 +19,7 @@ import {
   entryOf,
   keepsLayers,
   nextLayers,
+  pictureUrl,
   withoutOutgoing,
   type Layer,
   type LayerHold,
@@ -66,6 +67,13 @@ const MONITOR_DRIFT_THRESHOLD_SECONDS = 0.35;
  *  the new one has a frame, never black in between — at 1 s, every engine
  *  start on the owner's Windows PC (~1.45 s) faded to black first. */
 const VIDEO_READY_TIMEOUT_MS = 3000;
+
+/** The picture at `url`, asked for: `complete` at once when an element of this window already holds it. */
+function pictureOf(url: string): HTMLImageElement {
+  const picture = new Image();
+  picture.src = url;
+  return picture;
+}
 
 export type OutputViewMode = "live" | "preview" | "monitor";
 
@@ -1308,7 +1316,7 @@ export function OutputView({
    *
    * A slide whose model this window has not loaded, or whose pictures it has
    * let go (`peekWholeSlide`), waits the same way: its layer is opaque and
-   * empty until then.
+   * empty until then. So does a photo or a PDF's page not loaded here.
    */
   const [held, setHeld] = useState(false);
   const holdRef = useRef<LayerHold | null>(null);
@@ -1350,8 +1358,10 @@ export function OutputView({
     const hold = holdRef.current;
     if (!hold) return;
     cancelHold();
+    // A cut to a picture is over as it shows: what it covered goes in the same commit, with nothing to animate.
+    if (hold.durationMs === 0 && typeof hold.waitsFor === "string") commitLayers(withoutOutgoing(layersRef.current, hold.seq));
     // From the release, not from the push: the animation only starts now.
-    armLeaveFallback(hold.seq, hold.durationMs);
+    else armLeaveFallback(hold.seq, hold.durationMs);
   }
 
   function handleVideoFirstFrame(epoch: number) {
@@ -1361,9 +1371,10 @@ export function OutputView({
     if (holdRef.current?.waitsFor === epoch) flushSync(releaseHold);
   }
 
-  /** Loaded or not: a slide that cannot load goes on stage as it always did, and says so. */
+  /** Loaded or not: a picture that cannot load goes on stage as it always did, and says so. */
   function releaseWhenLoaded(url: string) {
-    void loadSlideModel(url).then(() => {
+    const loading = output.kind === "slide" && output.modelUrl ? loadSlideModel(url) : pictureOf(url).decode().catch(() => undefined);
+    void loading.then(() => {
       if (holdRef.current?.waitsFor === url) releaseHold();
     });
   }
@@ -1381,7 +1392,12 @@ export function OutputView({
     const frozenFrame = pendingFrozenFrameRef.current;
     pendingFrozenFrameRef.current = null;
 
+    const enterSeq = entryOf(output)?.seq ?? null;
+    // Only a push that can open a scene or move a wait asks whether its picture is here: not a plate, nor a level.
+    const asks = shouldAnimate && (holdRef.current !== null || output.transition.epoch !== lastEpochRef.current || enterSeq !== lastEnterSeqRef.current);
+    const url = asks ? pictureUrl(output) : null;
     const peekSlide = mode === "live" ? peekWholeSlide : peekSlideModel;
+    const loaded = output.kind === "slide" && output.modelUrl ? peekSlide : (picture: string) => pictureOf(picture).complete;
     const step = nextLayers({
       layers: layersRef.current,
       hold: holdRef.current,
@@ -1393,10 +1409,10 @@ export function OutputView({
       animate: shouldAnimate,
       videoMounted,
       readyVideoEpoch: readyVideoEpochRef.current,
-      coldSlide: output.kind === "slide" && output.modelUrl && !peekSlide(output.modelUrl) ? output.modelUrl : null,
+      cold: url !== null && !loaded(url) ? url : null,
     });
     lastEpochRef.current = output.transition.epoch;
-    lastEnterSeqRef.current = entryOf(output)?.seq ?? null;
+    lastEnterSeqRef.current = enterSeq;
     // The same picture: the ref follows the push, the stage is not drawn again (R22).
     if (keepsLayers(layersRef.current, step)) layersRef.current = step.layers;
     else commitLayers(step.layers);

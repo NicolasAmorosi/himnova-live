@@ -2,13 +2,14 @@
  * A deck sent live before the projector had its slide's model came in as an empty opaque layer: cut in, the room saw
  * 60 to 100 ms of black (measured 2026-12-25, 10 times of 10 with a heavy slide). Its layer waits for the model under
  * the picture on screen (`nextLayers`), and only the layer: held back whole, the push reached the projector's clip,
- * plates and reports late. Mounted through `ProjectionApp`, which is where the reports come from.
+ * plates and reports late. A photo and a PDF's page wait for their file the same way. Mounted through `ProjectionApp`, which is where the reports come from.
  */
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { OutputView } from "@renderer/components/shared/output-view";
 import { ProjectionApp } from "@renderer/projection/ProjectionApp";
+import { pictureUrl } from "@renderer/lib/output-layers";
 import { selectOutput, useProjectionStore } from "@renderer/stores/projection.store";
 import { DEFAULT_PLATE_STYLE } from "@shared/types/overlay";
 import { assetUrl, slideModelUrl, slideUrl } from "@shared/urls";
@@ -24,6 +25,9 @@ let host: HTMLDivElement;
 let root: Root;
 let listeners: Map<string, (payload: unknown) => void>;
 let reports: { target: { kind: string }; epoch: number; currentTimeSeconds: number }[];
+/** Every picture is in memory, or none is until `decode` answers. */
+let photosLoaded: boolean;
+let looked: number;
 /** Each model asked for, waiting to be answered. */
 let asked: Map<string, (ok: boolean) => void>;
 let deckId = 900;
@@ -40,6 +44,9 @@ beforeEach(async () => {
   deckId += 1; // models are kept per window: each test needs a deck it never loaded
   reports = [];
   asked = new Map();
+  photosLoaded = true;
+  looked = 0;
+  Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => (looked++, photosLoaded) });
   listeners = new Map();
   useProjectionStore.setState(initialState, true);
   store().setTransitionSettings("none", 0);
@@ -87,7 +94,7 @@ const goSlide = (slideIndex: number) => {
   store().setOverlay("none");
   push();
 };
-const goDeck = (clips: number[] = []) => {
+const goDeck = (clips: number[] = [], pdf = false) => {
   store().beginScene();
   store().setLiveDeck({
     assetId: 7, deckId, soundtrack: null, sounds: [], cumulativeMs: Array<number>(10).fill(0), autoAdvance: false,
@@ -95,7 +102,7 @@ const goDeck = (clips: number[] = []) => {
       slideIndex, url: `worship://deck-video/${deckId}${slideIndex}`, rect: { x: 0, y: 0, width: 1, height: 1 }, aspectRatio: 1, loop: false, volume: 1,
     })),
     slides: Array.from({ length: 9 }, (_, i) => ({
-      index: i + 1, url: slideUrl(deckId, i + 1), thumbUrl: "", modelUrl: slideModelUrl(deckId, i + 1), advanceAfterMs: null, transition: null,
+      index: i + 1, url: slideUrl(deckId, i + 1), thumbUrl: "", modelUrl: pdf ? null : slideModelUrl(deckId, i + 1), advanceAfterMs: null, transition: null,
     })),
   } as never);
   goSlide(1);
@@ -103,8 +110,8 @@ const goDeck = (clips: number[] = []) => {
 const photo = (assetId = 1) => host.querySelector(`img[src="${assetUrl(assetId)}"]`) !== null;
 const clip = () => host.querySelector("video");
 const slide = () => host.querySelector<HTMLElement>("[data-slide-model]");
-/** What the room sees of the slide's layer: out of sight while it waits. */
-const slideLayer = () => host.querySelector<HTMLElement>('div[style*="z-index: 2"]');
+/** What the room sees of the slide's layer: out of sight while it waits, and the only one once a cut is over. */
+const slideLayer = () => host.querySelector<HTMLElement>('div[style*="z-index: 2"]') ?? host.querySelector<HTMLElement>('div[style*="z-index: 1"]');
 const tick = (element: HTMLVideoElement, currentTime: number) => {
   Object.defineProperty(element, "currentTime", { value: currentTime, configurable: true, writable: true });
   act(() => void element.dispatchEvent(new Event("timeupdate")));
@@ -128,6 +135,7 @@ test("cut: the picture stays, whole and on top, until the slide is drawn", async
   expect(slide()).not.toBeNull();
   expect(slideLayer()!.style.opacity).toBe("1");
   expect(black).toEqual([]);
+  expect(photo(2), "a cut leaves nothing under it").toBe(false);
 });
 
 test("crossfade: it does not start until there is something to fade in", async () => {
@@ -164,6 +172,42 @@ test("the deck moved while it waits: the slide it moved to is what lets the pict
   await answer(5);
   expect(slideLayer()!.style.opacity).toBe("1");
   expect(slide()!.dataset["slideModel"]).toBe(slideModelUrl(deckId, 5));
+});
+
+test("a photo waits for its file under the slide on screen; a file that is broken goes in all the same", async () => {
+  goDeck();
+  await answer(1);
+  photosLoaded = false;
+  let answerPhoto!: { ok: () => void; broken: () => void };
+  HTMLImageElement.prototype.decode = () => new Promise((resolve, reject) => (answerPhoto = { ok: () => resolve(), broken: () => reject(new Error()) }));
+  goPhoto(1);
+  expect([slide() !== null, photo(1), slideLayer()!.style.opacity]).toEqual([true, true, "0"]);
+  await settle(() => answerPhoto.ok());
+  expect(slideLayer()!.style.opacity).toBe("1");
+  looked = 0;
+  store().showPlate({ id: 1, name: "P", kind: "lower-third", position: "bottom-left", title: "T", subtitle: "", imageAssetId: null, style: DEFAULT_PLATE_STYLE });
+  push();
+  expect(looked, "a plate over a photo asks for nothing").toBe(0);
+
+  goPhoto(2);
+  expect([photo(1), slideLayer()!.style.opacity]).toEqual([true, "0"]);
+  await settle(() => answerPhoto.broken());
+  expect(slideLayer()!.style.opacity).toBe("1");
+});
+
+test("a PDF's page waits for its file; the logo covers at once", async () => {
+  goPhoto(1);
+  photosLoaded = false;
+  let drawn!: () => void;
+  HTMLImageElement.prototype.decode = () => new Promise((resolve) => (drawn = resolve));
+  goDeck([], true);
+  expect([photo(1), slideLayer()!.style.opacity]).toEqual([true, "0"]);
+  await settle(() => drawn());
+  expect(slideLayer()!.style.opacity).toBe("1");
+  expect(asked.size, "a page has no model").toBe(0);
+
+  const logo = { kind: "logo", url: assetUrl(9), scene: "logo", backgroundUrl: null } as never;
+  expect(pictureUrl(logo)).toBeNull();
 });
 
 test("a slide already loaded does not wait", async () => {

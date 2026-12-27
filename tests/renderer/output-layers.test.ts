@@ -7,9 +7,9 @@
  * on the projector; a new scene used to replace the held picture with the video that never drew.
  */
 import { beforeEach, describe, expect, test } from "vitest";
-import { entryOf, keepsLayers, nextLayers, type Layer, type LayerHold, type LayerStep } from "@renderer/lib/output-layers";
+import { entryOf, keepsLayers, nextLayers, pictureUrl, type Layer, type LayerHold, type LayerStep } from "@renderer/lib/output-layers";
 import { buildCumulativeMs, selectOutput, useProjectionStore, type LiveDeck } from "@renderer/stores/projection.store";
-import { slideModelUrl, slideUrl } from "@shared/urls";
+import { assetUrl, slideModelUrl, slideUrl } from "@shared/urls";
 import type { DeckSlide } from "@shared/types/deck";
 import { DEFAULT_PLATE_STYLE, type Plate } from "@shared/types/overlay";
 import type { ProjectionOutput } from "@shared/types/projection";
@@ -47,7 +47,7 @@ const PLATE: Plate = {
 };
 
 /** What `OutputView` keeps between pushes, and what it does with each step's hold. */
-function stage(options: { animate?: boolean; videoMounted?: boolean } = {}) {
+function stage(options: { animate?: boolean; videoMounted?: boolean; coldPhotos?: boolean } = {}) {
   const first = out();
   let layers: Layer[] = [{ seq: 0, output: first }];
   let hold: LayerHold | null = null;
@@ -56,6 +56,10 @@ function stage(options: { animate?: boolean; videoMounted?: boolean } = {}) {
   let seq = 0;
   let ready: number | null = null;
   const loaded = new Set<string>();
+  const cold = (output: ProjectionOutput) => {
+    const url = output.kind === "slide" ? output.modelUrl : options.coldPhotos ? pictureUrl(output) : null;
+    return url !== null && !loaded.has(url) ? url : null;
+  };
   return {
     push(frozenFrame: HTMLCanvasElement | null = null): LayerStep {
       const output = out();
@@ -70,7 +74,7 @@ function stage(options: { animate?: boolean; videoMounted?: boolean } = {}) {
         animate: options.animate ?? true,
         videoMounted: options.videoMounted ?? true,
         readyVideoEpoch: ready,
-        coldSlide: output.kind === "slide" && output.modelUrl && !loaded.has(output.modelUrl) ? output.modelUrl : null,
+        cold: cold(output),
       });
       lastEpoch = output.transition.epoch;
       lastEnterSeq = entryOf(output)?.seq ?? null;
@@ -87,7 +91,7 @@ function stage(options: { animate?: boolean; videoMounted?: boolean } = {}) {
       ready = epoch;
       if (hold?.waitsFor === epoch) hold = null;
     },
-    slideLoaded(url: string) {
+    pictureLoaded(url: string) {
       loaded.add(url);
       if (hold?.waitsFor === url) hold = null;
     },
@@ -262,7 +266,7 @@ describe("a slide this window has not loaded holds the picture on screen, as a v
     expect([step.kind, kinds(step)]).toEqual(["transition", ["image", "slide"]]);
     expect(view.hold).toMatchObject({ waitsFor: url(1), seq: step.layers[0].seq });
 
-    view.slideLoaded(url(1));
+    view.pictureLoaded(url(1));
     goImage(1);
     view.push();
     goDeck(1);
@@ -286,13 +290,25 @@ describe("a slide this window has not loaded holds the picture on screen, as a v
     const view = stage();
     goDeck(1);
     const [image] = view.push().layers;
-    view.slideLoaded(url(3));
+    view.pictureLoaded(url(3));
     store().setBase({ kind: "deck", assetId: 9, slideIndex: 2 });
     expect([view.push().kind, view.layers[0]]).toEqual(["patch", image]);
     expect(view.hold?.waitsFor).toBe(url(2));
     store().setBase({ kind: "deck", assetId: 9, slideIndex: 3 });
     expect(kinds(view.push())).toEqual(["slide"]);
     expect(view.hold).toBeNull();
+  });
+
+  test("a photo waits for its file as a slide does for its model, and the one after it takes its place", () => {
+    goDeck(1);
+    const view = stage({ coldPhotos: true });
+    goImage(1);
+    const step = view.push();
+    expect([step.kind, kinds(step), view.hold?.waitsFor]).toEqual(["transition", ["slide", "image"], assetUrl(1)]);
+    goImage(2);
+    expect([kinds(view.push()), view.hold?.waitsFor]).toEqual([["slide", "image"], assetUrl(2)]);
+    store().showPlate(PLATE);
+    expect([view.push().kind, view.hold?.waitsFor]).toEqual(["patch", assetUrl(2)]);
   });
 
   test("BLACK and another picture do not wait for it", () => {
@@ -318,7 +334,7 @@ describe("a slide this window has not loaded holds the picture on screen, as a v
   test("within the deck, a slide with its file's own way in waits; one without swaps in place, over the last slide", () => {
     goDeck(1);
     const view = stage();
-    view.slideLoaded(url(1));
+    view.pictureLoaded(url(1));
     store().setBase({ kind: "deck", assetId: 9, slideIndex: 3 });
     expect(view.push().kind).toBe("steady");
 
