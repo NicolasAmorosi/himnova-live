@@ -138,6 +138,34 @@ test("looking up another passage leaves the live verse its chapter: ← and → 
   expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 3:20" });
 });
 
+test("the live verse's version deleted: ← and → stop there, never on without the version's name (review 2026-12-27)", async () => {
+  const deleted = (left: number) =>
+    vi.spyOn(window.worship, "invoke").mockImplementation((channel: string) =>
+      Promise.resolve({ ok: true, data: channel === "bible:versions" ? [{ id: left, name: `V${left}` }] : [] }) as never,
+    );
+  await useBibleStore.getState().setVersion(1);
+  await useBibleStore.getState().setBookAndChapter(43, 3);
+  projectVerse(3);
+  await useBibleStore.getState().setBookAndChapter(45, 8);
+  await useBibleStore.getState().setVersion(2);
+
+  // Another version deleted: nothing of the live one moves.
+  const both = vi.spyOn(window.worship, "invoke").mockImplementation((channel: string) =>
+    Promise.resolve({ ok: true, data: channel === "bible:versions" ? [{ id: 1, name: "V1" }, { id: 2, name: "V2" }] : [] }) as never,
+  );
+  await useBibleStore.getState().loadVersions();
+  expect(useBibleStore.getState().live).toMatchObject({ versionId: 1, index: 3 });
+  both.mockRestore();
+
+  const spy = deleted(2);
+  await useBibleStore.getState().loadVersions();
+  expect(useBibleStore.getState().live).toBeNull();
+  const shown = useProjectionStore.getState().base;
+  advanceVerse(1);
+  expect(useProjectionStore.getState().base).toBe(shown);
+  spy.mockRestore();
+});
+
 test("clearing PREVIEW leaves the live verse's ← and → alone", async () => {
   await useBibleStore.getState().setVersion(1);
   await useBibleStore.getState().setBookAndChapter(43, 3);

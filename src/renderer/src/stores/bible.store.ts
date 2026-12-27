@@ -218,17 +218,18 @@ export const useBibleStore = create<BibleStoreState>((set, get) => ({
 
     const current = get().versionId;
     // The parallel may be the version just deleted, or the one just imported.
-    if (current !== null && versions.some((version) => version.id === current)) return get().refreshParallel();
-
     const defaultId = useSettingsStore.getState().settings["bible.defaultVersionId"];
     const next = versions.find((version) => version.id === defaultId) ?? versions[0];
-    if (next) {
-      await get().setVersion(next.id);
-      return;
-    }
+    if (current !== null && versions.some((version) => version.id === current)) await get().refreshParallel();
+    else if (next) await get().setVersion(next.id);
     // Every version was deleted: the browser has to empty out rather than keep
     // showing the chapter of a bible that is gone.
-    set(noChapter(null, []));
+    else set(noChapter(null, []));
+
+    // The live verse's own version deleted, and not followed into another (`setVersion`): it stays on the projector, and
+    // ←/→ stop there instead of going on without the version's name.
+    const { live } = get();
+    if (live && live.versionId !== null && !versions.some((version) => version.id === live.versionId)) set({ live: null });
   },
 
   /**
