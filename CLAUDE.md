@@ -277,7 +277,7 @@ that confirms something destructive; the teal fill means a state (toggled), neve
 variant any more and `IconButton` has only `ghost`/`outline`. One verb, one icon: ✕ closes or removes from a list,
 `offAir` takes something off the projector («Sacar del aire»), the pencil edits the chosen thing. Discarding unsaved
 work always asks with the small `ConfirmModal`, never a toast with an action; whatever «Deshacer» brings back whole is
-done at once and never asked («Quitar» anywhere, «Vaciar», the verse's look reset; owner, 2026-12-22). Empty states carry no buttons — the
+done at once and never asked («Quitar» anywhere, «Vaciar», the verse's look reset; owner, 2026-12-22). Empty states carry no buttons: the
 action is in the panel's footer. Focus is the `outline` of the `focus-ring` utility (or `focus-ring-inset` inside
 something that clips), **never** `ring-offset-*`: its gap is painted white, and in the dark theme it
 drew a white halo around every focused control.
