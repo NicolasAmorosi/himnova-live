@@ -62,6 +62,10 @@ against a real EasyWorship 7 database.
   preview drawn by the same `OutputView` as the projector, and it's saved instantly: `App`
   mirrors it to `projection.store`, which recomputes `selectOutput` **without** touching
   `sceneEpoch`, so editing what's LIVE is an in-place patch and not a transition.
+- **Two rare ways a slide still shows black** (review of 2026-12-27, both reproduced in jsdom). A jump to a slide out of
+  the 8 held ones while another slide's random bars run is black until its pictures decode. And a deck moved to
+  another slide while it waits keeps the first one's 4 s cap: at 3.9 s, the new slide has 0.1 s to load. It takes a very
+  slow disk.
 - **Settings screen**: its categories are `SettingsSection` (`stores/ui.store.ts`), with theme,
   language, `media.volume`, the per-type folders (`files.defaultFolders`) and the `slides.*` keys
   already exposed.
