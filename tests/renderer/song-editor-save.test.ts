@@ -26,6 +26,7 @@ vi.mock("@renderer/lib/song-fit", async (original) => ({
 
 const { I18nProvider } = await import("@renderer/lib/i18n/i18n-provider");
 const { SongEditorModal } = await import("@renderer/components/pages/songs/SongEditorModal");
+const { useSettingsStore } = await import("@renderer/stores/settings.store");
 const { useSongStore } = await import("@renderer/stores/song.store");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -174,4 +175,16 @@ test("«Descartar» while a save is in flight takes what was saved, not the text
   await answer(0, { ...SONG, title: "Uno A", updatedAt: 2 });
   expect(name.value).toBe("Uno A");
   expect(document.body.textContent).not.toContain("Editado");
+});
+
+test.each([
+  ["says so while its folder is linked", ["/x"], true],
+  ["no longer does once it is unlinked", [], false],
+])("the editor of a song that saves into its file %s", async (_, linked, said) => {
+  const { settings } = useSettingsStore.getState();
+  useSettingsStore.setState({ settings: { ...settings, "songs.linkedFolders": linked } });
+  useSongStore.setState({ songs: [{ ...SONG, sourceFolder: "/x", file: "/x/uno.cho" }] });
+  await openEditor();
+  expect(document.body.textContent?.includes("guardar también escribe")).toBe(said);
+  useSettingsStore.setState({ settings });
 });

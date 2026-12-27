@@ -324,6 +324,19 @@ export class SongsRepo {
       .run();
   }
 
+  /** A song edited after its folder was unlinked: a library song from now on. The file's other songs are set to be read
+   *  again: with every one at the file's `mtime`, the folder linked once more would not read it, and list it without
+   *  this song (review 2026-12-27). */
+  leaveFolder(id: number): void {
+    const row = this.db.select().from(songs).where(eq(songs.id, id)).get();
+    if (!row || row.sourceFolder === null || row.sourceFile === null) return;
+    const sameFile = and(eq(songs.sourceFolder, row.sourceFolder), eq(songs.sourceFile, row.sourceFile));
+    this.sqlite.transaction(() => {
+      this.db.update(songs).set({ sourceMtime: 0 }).where(sameFile).run();
+      this.untieFile(id);
+    })();
+  }
+
   /** The songs the unsaved order of service sings (`program_draft`): no
    *  foreign key guards them, as one guards a saved program's. */
   private drafted(): ReadonlySet<number> {

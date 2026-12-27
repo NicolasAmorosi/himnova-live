@@ -85,6 +85,7 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
   const themes = useSongStore((s) => s.themes);
   const defaultThemeId = useSettingsStore((s) => s.settings["songs.defaultThemeId"]);
   const license = useSettingsStore((s) => s.settings["songs.ccliLicense"]);
+  const linkedFolders = useSettingsStore((s) => s.settings["songs.linkedFolders"]);
   const [currentId, setCurrentId] = useState<number | null>(songId);
   const [draft, setDraft] = useState<SongDraft>(emptySongDraft);
   const [baseline, setBaseline] = useState<SongDraft>(emptySongDraft);
@@ -308,8 +309,10 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
    *  never deletes a file of the operator's. A duplicate is a library song. */
   const current = findSong(songs, currentId);
   const sourceFolder = current?.sourceFolder ?? null;
+  // The file saving writes: none once its folder was unlinked (main's `saveSong`).
+  const file = sourceFolder === null || linkedFolders.includes(sourceFolder) ? (current?.file ?? null) : null;
   // What saving never puts in the file (owner, 2026-11-06: «keep + warn»).
-  const fileLimits = current?.file ? songFileLimits(current.file) : [];
+  const fileLimits = file ? songFileLimits(file) : [];
   const menuOptions: MenuOption<"duplicate" | "delete">[] = [
     { disabled: currentId === null, label: t("common.duplicate"), value: "duplicate" },
     ...(sourceFolder === null
@@ -374,9 +377,9 @@ export function SongEditorModal({ onOpenChange, onSaved, open, songId }: SongEdi
             ) : null}
 
             <InspectorSection id="data" title={t("songs.groups.data")}>
-              {current?.file ? (
+              {file ? (
                 <Callout className="py-2 break-all" role="note" tone="info">
-                  {t("songs.fileSaveHint", { file: current.file })}
+                  {t("songs.fileSaveHint", { file })}
                   {fileLimits.length > 0
                     ? ` ${t("songs.fileLimits", {
                         fields: new Intl.ListFormat(locale, { type: "conjunction" }).format(

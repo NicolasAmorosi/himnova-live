@@ -335,7 +335,7 @@ export function saveSong(id: number, song: ReadSong): Song | Promise<Song> {
   // Unlinked, its folder's file is no longer the app's: the song, kept until the next launch for «Deshacer»
   // (`purgeRemoved`), lives in the app from this edit on.
   const folder = repo.source(id)?.folder ?? null;
-  if (folder !== null && !getSettingsRepo().get("songs.linkedFolders").includes(folder)) repo.untieFile(id);
+  if (folder !== null && !getSettingsRepo().get("songs.linkedFolders").includes(folder)) repo.leaveFolder(id);
   if (repo.source(id) === null) return update();
   return inSaveOrder(async () => {
     await writeSongFile(id, song);

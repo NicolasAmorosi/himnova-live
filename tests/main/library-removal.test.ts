@@ -167,6 +167,27 @@ test("a program's song edited after its folder was unlinked is saved in the app,
   }
 });
 
+test("a songbook linked again after one of its songs was edited in the app lists them all, with their themes (review 2026-12-27)", async () => {
+  const folder = path.join(dir, "cancionero");
+  fs.mkdirSync(folder);
+  const block = (title: string) => `{title: ${title}}\n{start_of_verse}\n${title} letra\n{end_of_verse}\n`;
+  fs.writeFileSync(path.join(folder, "libro.cho"), `${block("Uno")}{new_song}\n${block("Dos")}`);
+  getSettingsRepo().setMany({ "songs.linkedFolders": [folder] });
+  const [uno, dos] = await listSongFolder(folder);
+  const theme = getSongsRepo().createTheme("Del cancionero", DEFAULT_SONG_THEME);
+  getSongsRepo().update(dos!.id, { ...dos!, themeId: theme.id });
+  getProgramsRepo().save({ name: "Culto", items: [{ kind: "song", songId: uno!.id, title: null }] });
+
+  getSettingsRepo().setMany({ "songs.linkedFolders": [] });
+  await saveSong(uno!.id, { ...uno!, sections: parseLyrics("[Coro]\nOtra", "es").sections });
+  getSettingsRepo().setMany({ "songs.linkedFolders": [folder] });
+  const again = await listSongFolder(folder);
+  expect(again.map((s) => s.title)).toEqual(["Uno", "Dos"]);
+  expect(again[1]).toMatchObject({ id: dos!.id, themeId: theme.id });
+  // The edited one stays in the library, the program's still.
+  expect(getSongsRepo().get(uno!.id)).toMatchObject({ sourceFolder: null, file: null });
+});
+
 test("a file taken out leaves the grid, not its program nor the plate drawn with it; back, it is where it was", () => {
   const media = getMediaRepo();
   const logo = addImage("logo.png");
