@@ -9,22 +9,26 @@ import path from "node:path";
 import { afterAll, beforeAll, expect, test, vi } from "vitest";
 import { openDatabase } from "../../src/main/db/client";
 import { runMigrations } from "../../src/main/db/migrate";
+import { songsHandlers } from "../../src/main/ipc/handlers/songs";
 import { purgeRemoved } from "../../src/main/services/removal";
 import {
   getDraftRepo,
   getMediaRepo,
   getOverlaysRepo,
   getProgramsRepo,
+  getSettingsRepo,
   getSongsRepo,
   getUtilityRepo,
   initRepos,
 } from "../../src/main/services/repos";
+import { listSongFolder } from "../../src/main/services/song-files";
 import { importSongFiles } from "../../src/main/services/song-import";
 import { DEFAULT_PLATE_STYLE } from "../../src/shared/types/overlay";
 import { defaultUtilityScenes } from "../../src/shared/types/utility";
 import mainEs from "../../src/main/i18n/messages/es";
 import type { ProgramItemUpsert } from "../../src/shared/types/program";
 import { parseLyrics } from "../../src/shared/song-text";
+import { DEFAULT_SONG_THEME } from "../../src/shared/types/song";
 
 vi.mock("../../src/main/songs/song-db-worker?nodeWorker", () => import("./support/song-db-worker-in-process"));
 
@@ -121,6 +125,27 @@ test.each(Object.entries(KINDS))("a removed %s: a launch deletes it only once no
   expect(kind.get(saved)).toBeNull();
   expect(kind.get(drafted)).toBeNull();
   expect(kind.get(kept)).not.toBeNull();
+});
+
+test("an unlinked folder's songs keep their theme until a launch: «Deshacer» links it again as it was (review 2026-12-27)", async () => {
+  const folder = path.join(dir, "canciones");
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, "a.cho"), "{title: Con estilo}\n{start_of_verse}\nUna\n{end_of_verse}\n");
+  const [song] = await listSongFolder(folder);
+  const theme = getSongsRepo().createTheme("Mío", DEFAULT_SONG_THEME);
+  getSongsRepo().update(song!.id, { ...song!, themeId: theme.id });
+
+  // Unlinked, and another song's change lists them all again while its toast is up.
+  getSettingsRepo().setMany({ "songs.linkedFolders": [] });
+  await songsHandlers["song:list"](undefined, undefined as never);
+  expect((await listSongFolder(folder))[0]).toMatchObject({ id: song!.id, themeId: theme.id });
+
+  getSettingsRepo().setMany({ "songs.linkedFolders": [folder] });
+  purgeRemoved();
+  expect(getSongsRepo().get(song!.id)).toMatchObject({ themeId: theme.id });
+  getSettingsRepo().setMany({ "songs.linkedFolders": [] });
+  purgeRemoved();
+  expect(getSongsRepo().get(song!.id)).toBeNull();
 });
 
 test("a file taken out leaves the grid, not its program nor the plate drawn with it; back, it is where it was", () => {

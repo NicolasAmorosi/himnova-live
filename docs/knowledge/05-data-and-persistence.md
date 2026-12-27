@@ -208,8 +208,8 @@ INTO THE SAME ROWS (`SongsRepo.syncFile`), each song finding its row by title an
 (`matchRows`: a song removed above it outside the app must not shift the others, nor a saved program's song), so
 its id, theme and the programs using it survive — and what the file's format cannot hold (`fromFile`: a ChordPro
 file's notes) stays the app's. A file that reads as no song for a moment (emptied by an editor before it writes, a
-broken XML) keeps its rows; the rows of a file no longer there go, and so do a folder's once it is unlinked (on the
-next `song:list`). A row its file let go but a saved program sings becomes a library song, untied and saveable
+broken XML) keeps its rows; the rows of a file no longer there go, and so do a folder's once it is unlinked (at the
+next launch, `purgeRemoved`: until then «Deshacer» links it again with every theme and translation). A row its file let go but a saved program sings becomes a library song, untied and saveable
 (owner, 2026-11-06), never «changed outside» forever — and so does one the unsaved order of service sings
 (`DraftRepo.songIds`: no foreign key reaches into the draft's JSON, review 2026-11-06). A text that is no song this app reads (Lyrix's dashes for a
 title, another program's XML) is never listed — nor overwritten.
@@ -437,8 +437,8 @@ songs tied to a file, and the LOGO's picture (`logo.path`, since 2026-11-15, aud
 its library row, `relocate`, since the same day, audit D1). A path changes **only when its old place is gone and its twin is there**, so nothing that still
 works is touched and nothing points at a file that does not exist. Paths are split on either separator, so a Windows
 profile opened on a Mac or Linux follows too. The stats are asynchronous and in chunks (a gone drive answers slowly);
-the rows move in one transaction (`relocateMany`). Song rows move before the settings: `song:list` lets go of the songs
-of a folder no longer linked. A folder linked by hand at the new place keeps its own songs and is not linked twice.
+the rows move in one transaction (`relocateMany`). Song rows move before the settings: the launch lets go of the songs
+of a folder no longer linked (`purgeRemoved`). A folder linked by hand at the new place keeps its own songs and is not linked twice.
 A merge deletes the twin, and the open order of service is not SQL: `relocate` names each pair, both channels return
 them (`merged`), and the renderer moves the schedule rows, PREVIEW and the library's selection to the row that stays
 and reads the saved plates again, whose pictures main moved (`followMerges`; left on the dead id, «Guardar» failed its foreign key and the draft dropped the rows, audit D4,

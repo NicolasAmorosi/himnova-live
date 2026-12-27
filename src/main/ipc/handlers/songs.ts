@@ -62,13 +62,7 @@ export const songsHandlers: Pick<
   | "songTheme:update"
   | "songTheme:delete"
 > = {
-  // The songs of a folder no longer linked go first (the tab only lets go of
-  // the setting): a saved program's, or the unsaved order of service's, become
-  // library songs.
-  "song:list": () => {
-    getSongsRepo().forgetFolders(getSettingsRepo().get("songs.linkedFolders"));
-    return getSongsRepo().list();
-  },
+  "song:list": () => getSongsRepo().list(),
   "song:create": (input) => writeDurably(getDbHandle().sqlite, () => getSongsRepo().create(assertValid(input))),
   // A song tied to a file writes the file first: refused there, nothing changes.
   "song:update": (input) => {

@@ -1,4 +1,4 @@
-import { getDbHandle, getDraftRepo } from "./repos";
+import { getDbHandle, getDraftRepo, getSettingsRepo, getSongsRepo } from "./repos";
 
 /**
  * Taking something out of the library never takes it out of a program (owner, 2026-12-22): its row is only marked
@@ -7,9 +7,11 @@ import { getDbHandle, getDraftRepo } from "./repos";
  *
  * This is where the marked rows no program holds any more go for good. At launch only, before any window: while the
  * app runs one may be on the air, in PREVIEW or a «Deshacer» away, and main knows none of the three. A file's row is
- * not here (`MediaRepo.setInLibrary`).
+ * not here (`MediaRepo.setInLibrary`). The songs of a folder no longer linked go here for the same reason: its toast
+ * links it again, and their theme and translation are only in their rows.
  */
 export function purgeRemoved(): void {
+  getSongsRepo().forgetFolders(getSettingsRepo().get("songs.linkedFolders"));
   const { sqlite } = getDbHandle();
   const drafted = getDraftRepo().refs();
   for (const [table, column, kept] of [
