@@ -178,6 +178,11 @@ test("NEGRO pauses an engine video where it is, and uncovering resumes it", asyn
   expect(Number(await position.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(coveredAt);
 });
 
+/** A reopened projector's video waited to be seen: until the window showed it, or its whole second (`SHOWN_CAP_MS`), which
+ *  a busy computer reaches (2.6 s to open the window on 2026-12-27, the published 2.16.0 too). GO LIVE can say the
+ *  second one as well: only the lines after the projector went count. */
+const WAITED = /\[engine\] live video (held \d+ ms until the new projector showed it|played after \d+ ms unseen)/;
+
 test("a projector closed from outside pauses the engine, and «Reabrir» goes on from there", async ({ app }) => {
   const [avi] = await app.addMedia("video", "long-xvid.avi");
   if (!avi) throw new Error("import failed");
@@ -188,6 +193,7 @@ test("a projector closed from outside pauses the engine, and «Reabrir» goes on
   const position = app.liveColumn().getByRole("slider", { name: "Posición de long-xvid" });
   await expect.poll(async () => Number(await position.getAttribute("aria-valuenow"))).toBeGreaterThan(2);
 
+  const before = app.log.length;
   await first.close();
   const notice = app.control.getByRole("status").filter({ hasText: "Se cerró la ventana de proyección" });
   await expect(notice).toBeVisible();
@@ -201,7 +207,7 @@ test("a projector closed from outside pauses the engine, and «Reabrir» goes on
   expect(Number(await position.getAttribute("aria-valuenow"))).toBeGreaterThanOrEqual(closedAt);
   // Held paused until the new window showed it: told to play as the window was made, the room heard it before it
   // could see it (2026-11-15 audit, A19). How long it waited is how long it used to sound unseen.
-  const held = app.log.find((line) => /\[engine\] live video held \d+ ms until the new projector showed it/.test(line));
+  const held = app.log.slice(before).find((line) => WAITED.test(line));
   console.log(`[media-engine] A19: ${held?.replace(/.*\[engine\]/, "[engine]") ?? "never held"}`);
   expect(held, "the reopened projector's video waited to be seen").toBeDefined();
 });
@@ -215,17 +221,15 @@ test("a projector that dies under an engine video comes back by itself, and the 
   await app.goLive();
   const first = await app.projector();
   await expect.poll(() => moving(first, "video:")).toBe(true);
+  const before = app.log.length;
   await app.electron.evaluate(({ BrowserWindow }) =>
     BrowserWindow.getAllWindows()
       .find((win) => win.webContents.getURL().endsWith("/projection.html"))
       ?.webContents.forcefullyCrashRenderer(),
   );
-  // The reopen of A1, the hold of A19 (2026-11-15 audit). Its cap is 1 s, and a busy computer can take that long to open the
-  // window again (965 ms on 2026-12-27): it waited all the same.
+  // The reopen of A1, the hold of A19 (2026-11-15 audit).
   await expect(app.control.getByText("La ventana de proyección se cayó y se volvió a abrir sola")).toBeVisible();
-  await expect
-    .poll(() => app.log.some((line) => /\[engine\] live video (held \d+ ms until the new projector showed it|played after \d+ ms unseen)/.test(line)))
-    .toBe(true);
+  await expect.poll(() => app.log.slice(before).some((line) => WAITED.test(line))).toBe(true);
   await expect.poll(async () => moving(await app.projector(), "video:")).toBe(true);
 });
 

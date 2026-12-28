@@ -79,6 +79,12 @@ against a real EasyWorship 7 database.
   - The same file cut twice within a minute is said once (`unreadable-file.ts`).
   - A song's save stuck behind another file's (`inSaveOrder`) when its folder is unlinked, and the song saved again: the
     older save ends last.
+  - A linked folder moved elsewhere, its new place linked by hand and unlinked, and then «Buscar la carpeta…» on the old one
+    pointing there, all in one session: the rows left at the new place stop the old ones from moving (`relocateSources`),
+    their themes are lost and a program's songs save in the app only. `followMove` would have to let those rows go first.
+  - A songbook both imported and in a folder, the folder unlinked, one of its songs edited from a program and another from
+    the library, and the folder linked again: the first is missing from it. `wroteFile` would have to keep a `sourceMtime`
+    of 0 as it is.
 - **Settings screen**: its categories are `SettingsSection` (`stores/ui.store.ts`), with theme,
   language, `media.volume`, the per-type folders (`files.defaultFolders`) and the `slides.*` keys
   already exposed.
