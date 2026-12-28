@@ -164,7 +164,9 @@ test("the row under PREVIEW and the row under LIVE line up, whatever is on them"
       "verse",
       async () => {
         await app.openChapter("Juan 3");
-        await app.control.getByRole("listitem").filter({ hasText: /Porque de tal manera amó Dios/ }).click();
+        // LIVE's own grid lists the chapter too, once it is on the air.
+        const tab = app.control.getByRole("tabpanel", { name: "Biblia" });
+        await tab.getByRole("listitem").filter({ hasText: /Porque de tal manera amó Dios/ }).click();
       },
     ],
   ];

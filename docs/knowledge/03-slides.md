@@ -149,7 +149,10 @@ SlideView (React, components/shared/slide-view/) ◄── worship://deck/<id>/<
 - **In the renderer**: `lib/slide-models.ts` fetches a model once per window and hands it out only
   once the deck's embedded fonts are registered and its pictures decoded, so the projector never
   shows a fallback face or a picture arriving late; `OutputView`'s preload warms the neighbours
-  through it. `ModelSlide` fits the slide into its box the way `object-contain` fitted the image.
+  through it. The pictures of the last 8 slides asked for stay held (`HELD_SLIDES`): Chromium drops a picture nobody
+  holds, and its slide was then painted white first (one frame, on 2 of every 3 changes back to it, 2026-12-25). The
+  projector and NDI show no slide without its pictures (`peekWholeSlide`); monitors and tiles do not wait. A slide the window has not loaded (a deck sent live straight away) waits for its model under the
+  picture on screen, in the hold a new video uses (`nextLayers`): its layer is opaque, and empty until then. A photo and a PDF's page wait the same way for their file (`pictureUrl`); the logo is a cover and does not. `ModelSlide` fits the slide into its box the way `object-contain` fitted the image.
   Faces a deck names but this machine lacks fall back to bundled metric twins (Carlito, Caladea,
   Liberation, `assets/fonts/slides/`); the open faces PowerPoint 365 fetches as cloud fonts (Open
   Sans, Montserrat, Source Sans Pro, with their per-weight family names) ship there as themselves.
@@ -260,7 +263,7 @@ narrower than it looks — see
 
 ## A deck that won't open
 
-When every reader declines a file (the worker threw on it or died reading it, or all its slides are hidden),
+When every reader declines a file (the worker threw on it or died reading it, or it read no slide at all),
 `sniffUnreadableDeck` (`ppt-binary.ts`, pure, tested in `tests/main/container-kind.test.ts`) looks
 at its bytes to say what the operator can do, and the deck fails with that `SlideError` code and a
 localized reason (main's `mt()`):
@@ -270,6 +273,7 @@ localized reason (main's `mt()`):
 | `DECK_PASSWORD` | an OLE file with `EncryptionInfo`/`EncryptedPackage` (an encrypted `.pptx`), or a PowerPoint 97 deck with an `EncryptedSummary` stream or the encrypted `CurrentUserAtom.headerToken` | remove the password in PowerPoint and save again |
 | `DECK_OLD_FORMAT` | a `PP40` stream and no `PowerPoint Document` (PowerPoint 4), or a `Current User` too short to be the 97 atom (PowerPoint 95) | open it in a newer PowerPoint and save it as `.pptx` |
 | `NOT_A_PRESENTATION` | anything else | it may be damaged or not a presentation; try saving it again from PowerPoint |
+| `DECK_ALL_HIDDEN` | not asked of the bytes: it was read well and every slide in it is hidden (2026-12-22) | unhide them in PowerPoint and save it again |
 
 The answer is remembered by path and `(size, mtime)` (`unreadableStamp`), so a bad file isn't read
 again on every open and an edited one is. `DECK_TOO_SLOW` is remembered the same way (owner, 2026-11-17): «Retry» reads
@@ -543,6 +547,9 @@ semantics** (206 + `Content-Range`, `Accept-Ranges: bytes`, 416, streaming with
 forwarding the headers, which left all video/audio **without seek** and broke playback with
 `PIPELINE_ERROR_DECODE (-12909)` from misaligned data — see
 [`.claude/knowledge/worship-protocol-range-and-video-lifecycle.md`](../../.claude/knowledge/worship-protocol-range-and-video-lifecycle.md).
+A file it had opened and can no longer read (the `stat` of a later range, or an error halfway through a stream; never a
+cancelled one) goes to the control window as `media-read-failed`: see «A live file that can no longer be read» in
+`04-renderer-state.md`.
 
 ### The copy of the deck on air
 

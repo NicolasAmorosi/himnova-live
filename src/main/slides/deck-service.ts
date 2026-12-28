@@ -335,8 +335,9 @@ async function recordNativeDeck(assetId: number, sourcePath: string, stat: fs.St
 // Model decks — drawn from their model (SlideView), nothing rasterized
 // ---------------------------------------------------------------------------
 
-/** Why a deck failed to open: what `sniffUnreadableDeck` says of the file, or the worker's clock stopped it. */
-type FailedDeckReason = UnreadableDeckReason | "DECK_TOO_SLOW";
+/** Why a deck failed to open: what `sniffUnreadableDeck` says of the file, the worker's clock stopped it, or there is
+ *  nothing in it to show. */
+type FailedDeckReason = UnreadableDeckReason | "DECK_ALL_HIDDEN" | "DECK_TOO_SLOW";
 
 /** Decks no reader could open, by path, with the `(size, mtime)` they were
  *  tried at and why: not re-read on every open, and read again once edited.
@@ -347,6 +348,7 @@ const unreadableStamp = new Map<string, { stamp: string; reason: FailedDeckReaso
 const UNREADABLE_MESSAGE = {
   DECK_PASSWORD: "slides.deckPassword",
   DECK_OLD_FORMAT: "slides.deckOldFormat",
+  DECK_ALL_HIDDEN: "slides.deckAllHidden",
   NOT_A_PRESENTATION: "slides.notAPresentation",
   DECK_TOO_SLOW: "slides.deckTooSlow",
 } as const satisfies Record<FailedDeckReason, string>;
@@ -470,8 +472,14 @@ async function modelDeck(assetId: number, source: Source, force: boolean, job: {
 
   const read = await readPptx(sourcePath, job.lane);
   if (read === TOO_SLOW || !read || read.slides.every((slide) => slide.hidden)) {
-    // Cut by the clock is no damage: said as it is, never as a file to save again (owner, 2026-11-17).
-    const reason = read === TOO_SLOW ? "DECK_TOO_SLOW" : await unreadableReason(sourcePath, job.lane);
+    // Cut by the clock, or all hidden, is no damage: said as it is, never as a file to save again (owner, 2026-11-17).
+    // No slide at all is what a `.docx` read as a deck gives.
+    const reason =
+      read === TOO_SLOW
+        ? "DECK_TOO_SLOW"
+        : read && read.slides.length > 0
+          ? "DECK_ALL_HIDDEN"
+          : await unreadableReason(sourcePath, job.lane);
     // The hymnal's clock on why says nothing of the file: told as too slow, and not remembered.
     if (reason === TOO_SLOW) return failUnreadable(assetId, "DECK_TOO_SLOW");
     unreadableStamp.set(sourcePath, { stamp: stampOf(stat), reason });

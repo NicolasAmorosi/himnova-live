@@ -139,8 +139,8 @@ export async function followMove(
     if (found) media.setLinkedAudio(row.id, found.after);
   }
 
-  // Before the settings: `song:list` lets go of the songs of a folder no
-  // longer linked, which the old folder would be once the setting moves.
+  // Before the settings: a launch lets go of the songs of a folder no longer
+  // linked (`purgeRemoved`), which the old folder would be once the setting moves.
   const afterOf = (found: Found) => new Map([...found].map(([before, { after }]) => [before, after]));
   songs.relocateSources(afterOf(folders), afterOf(files));
 

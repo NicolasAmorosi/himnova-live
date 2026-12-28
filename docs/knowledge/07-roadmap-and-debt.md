@@ -62,6 +62,29 @@ against a real EasyWorship 7 database.
   preview drawn by the same `OutputView` as the projector, and it's saved instantly: `App`
   mirrors it to `projection.store`, which recomputes `selectOutput` **without** touching
   `sceneEpoch`, so editing what's LIVE is an in-place patch and not a transition.
+- **Two rare ways a slide still shows black** (review of 2026-12-27, both reproduced in jsdom). A jump to a slide out of
+  the 8 held ones while another slide's random bars run is black until its pictures decode. And a deck moved to
+  another slide while it waits keeps the first one's 4 s cap: at 3.9 s, the new slide has 0.1 s to load. It takes a very
+  slow disk.
+- **Left open by the review of 2.17.0** (2026-12-27):
+  - A slide's clip that the engine plays (a WMV) starts with the push, not when its slide shows: main does not know the
+    projector is waiting for the pictures (`held`). Chromium's clips do wait, except after a jump in the grid to a slide of
+    the same deck not loaded yet: there is no hold there, and the clip plays over the slide before. On a Mac it is 80 ms with one 13 MP photo
+    on the slide and up to half a second with six.
+  - A picture taken out of the library that only a look uses (LOGO, the verse, a song theme, a time scene, a plate) is not
+    swept (`MediaRepo.sweep`), so it is never marked missing. No look's editor reads that mark today: showing it there
+    comes first.
+  - «Deshacer» on the verse look's reset brings the whole earlier look back, with what was changed after the reset lost.
+    Taking the notice down at the next change would be worse: the church's own look would have no way back.
+  - The same file cut twice within a minute is said once (`unreadable-file.ts`).
+  - A song's save stuck behind another file's (`inSaveOrder`) when its folder is unlinked, and the song saved again: the
+    older save ends last.
+  - A linked folder moved elsewhere, its new place linked by hand and unlinked, and then «Buscar la carpeta…» on the old one
+    pointing there, all in one session: the rows left at the new place stop the old ones from moving (`relocateSources`),
+    their themes are lost and a program's songs save in the app only. `followMove` would have to let those rows go first.
+  - A songbook both imported and in a folder, the folder unlinked, one of its songs edited from a program and another from
+    the library, and the folder linked again: the first is missing from it. `wroteFile` would have to keep a `sourceMtime`
+    of 0 as it is.
 - **Settings screen**: its categories are `SettingsSection` (`stores/ui.store.ts`), with theme,
   language, `media.volume`, the per-type folders (`files.defaultFolders`) and the `slides.*` keys
   already exposed.

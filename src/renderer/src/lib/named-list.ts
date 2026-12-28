@@ -39,3 +39,9 @@ export function copyName(name: string, max: number, fill: (name: string) => stri
   if (overflow <= 0) return fill(name);
   return fill(name.slice(0, Math.max(0, name.length - overflow)).replace(/[\uD800-\uDBFF]$/, "").trimEnd());
 }
+
+/** What the library's lists show of a store's rows, which hold as well what was taken out of it and a program still
+ *  shows (`UtilityScene.removed`). A new array each time: memo it. */
+export function inLibrary<T extends { removed?: true }>(rows: readonly T[]): T[] {
+  return rows.filter((row) => !row.removed);
+}

@@ -1,7 +1,6 @@
 import type { Handlers } from "../register";
-import { getDbHandle, getOverlaysRepo, getProgramsRepo } from "../../services/repos";
+import { getDbHandle, getOverlaysRepo } from "../../services/repos";
 import { writeDurably } from "../../db/client";
-import { removeOverlayPlate } from "../../services/removal";
 import { IpcError } from "@shared/ipc/result";
 import { isPlateName, isPlateUpsert } from "@shared/overlay-validators";
 import type { Plate } from "@shared/types/overlay";
@@ -24,7 +23,7 @@ export const overlaysHandlers: Pick<
   | "overlay:update"
   | "overlay:duplicate"
   | "overlay:delete"
-  | "overlay:usages"
+  | "overlay:restore"
   | "overlay:reorder"
 > = {
   "overlay:list": () => getOverlaysRepo().list(),
@@ -37,9 +36,7 @@ export const overlaysHandlers: Pick<
     }
     return getOverlaysRepo().duplicate(id, name.trim());
   },
-  "overlay:delete": ({ id, force }) => {
-    removeOverlayPlate(id, force ?? false);
-  },
-  "overlay:usages": ({ id }) => getProgramsRepo().findPlateUsages(id),
+  "overlay:delete": ({ id }) => getOverlaysRepo().setRemoved(id, true),
+  "overlay:restore": ({ id }) => getOverlaysRepo().setRemoved(id, false),
   "overlay:reorder": ({ ids }) => getOverlaysRepo().reorder(ids),
 };

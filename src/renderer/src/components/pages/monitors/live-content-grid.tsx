@@ -26,8 +26,7 @@ export function LiveContentGrid() {
   const t = useT();
   const base = useProjectionStore((s) => s.base);
   const liveDeck = useProjectionStore((s) => s.liveDeck);
-  const verses = useBibleStore((s) => s.verses);
-  const currentVerseIndex = useBibleStore((s) => s.currentVerseIndex);
+  const chapter = useBibleStore((s) => s.live);
 
   if (base?.kind === "deck" && liveDeck) {
     const liveSlideIndex = base.slideIndex;
@@ -60,24 +59,23 @@ export function LiveContentGrid() {
     );
   }
 
-  // Only when the live verse actually belongs to the chapter loaded in the
-  // Bible browser (see playback.ts) do we have a passage to walk — otherwise
-  // it's a single scheduled reference, same as the centre column's fallback.
-  if (base?.kind === "bible" && currentVerseIndex !== null && verses.length > 0) {
-    const liveVerseIndex = currentVerseIndex;
+  // The live verse's own chapter, wherever the Bible tab is browsing. A
+  // schedule row whose version is gone has none: its text alone, below.
+  if (base?.kind === "bible" && chapter) {
+    const liveVerseIndex = chapter.index;
     return (
       <VirtualGrid
         aria-label={t("bible.title")}
         gap={SLIDE_GRID_GAP_PX}
         itemHeight={(columnWidth) => thumbTileHeight(columnWidth, { label: false })}
         itemKey={(verse) => verse.id}
-        items={verses}
+        items={chapter.verses}
         minItemWidth={VERSE_TILE_MIN_WIDTH_PX}
         renderItem={(verse, index, { tabIndex }) => (
           <ThumbTile
             index={verse.verse}
             live={liveVerseIndex === index}
-            onClick={() => projectVerse(index)}
+            onClick={() => projectVerse(index, chapter)}
             selected={liveVerseIndex === index}
             tabIndex={tabIndex}
             text={verse.text}
@@ -107,7 +105,7 @@ export function LiveContentGrid() {
   if (base?.kind === "bible") {
     return (
       <SlideGrid>
-        <ThumbTile label={base.reference} selected text={base.text} />
+        <ThumbTile label={base.reference} live selected text={base.text} />
       </SlideGrid>
     );
   }

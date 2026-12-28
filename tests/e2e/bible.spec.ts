@@ -183,7 +183,11 @@ test("the verse style edited from the Bible tab reaches the verse already on the
   await expect(stage).toContainText(JUAN_3_16);
 
   await settings.getByRole("button", { name: "Restaurar el estilo original" }).click();
-  await app.control.getByRole("dialog", { name: "¿Restaurar el estilo del versículo?" }).getByRole("button", { name: /Restaurar|Confirmar/ }).click();
+  await expect(stage).toContainText("Juan 3:16");
+  // At once, and taken back: the church's own look again (2026-12-22).
+  await toast(app, "Se restauró el estilo original").getByRole("button", { name: "Deshacer" }).click();
+  await expect(stage).not.toContainText(/juan 3:16/i);
+  await settings.getByRole("button", { name: "Restaurar el estilo original" }).click();
   await expect(stage).toContainText("Juan 3:16");
   // Restyled in place, never re-sent: still the same verse.
   await expect(stage).toContainText(JUAN_3_16);
@@ -250,6 +254,27 @@ test("a verse sent leaves PREVIEW, so ↓ and Enter do nothing; the LIVE transpo
   await expect(live.getByText("16/36", { exact: true })).toBeVisible();
 });
 
+test("another passage looked up while a verse is live: ← and →, the LIVE grid and its transport stay on the live chapter (owner, 2026-12-22)", async ({
+  app,
+}) => {
+  const projector = await verseLive(app);
+  const live = app.liveColumn();
+  await app.openChapter("Salmos 23");
+  await bibleTab(app).getByRole("listitem").filter({ hasText: "JEHOVA es mi pastor" }).click();
+  await expect(live.getByText("16/36", { exact: true })).toBeVisible();
+
+  await app.control.keyboard.press("ArrowRight");
+  await expect(projector.getByText(JUAN_3_17, { exact: false })).toBeVisible();
+  await expect(live.getByText("17/36", { exact: true })).toBeVisible();
+  await live.getByRole("list", { name: "Biblia" }).getByRole("button", { name: / 16$/ }).click();
+  await expect(projector.getByText(JUAN_3_16, { exact: false })).toBeVisible();
+  // The psalm looked up is still what waits in PREVIEW, and Enter sends it: from then on it is the one walked.
+  await expect(app.previewColumn().getByText("Salmos 23:1", { exact: true }).first()).toBeVisible();
+  await app.control.keyboard.press("Enter");
+  await expect(projector.getByText("JEHOVA es mi pastor", { exact: false })).toBeVisible();
+  await expect(live.getByText("1/6", { exact: true })).toBeVisible();
+});
+
 test("a verse put in the order of service is projected from the saved program", async ({ app }) => {
   const { control } = app;
   await app.openChapter("Juan 3");
@@ -262,7 +287,7 @@ test("a verse put in the order of service is projected from the saved program", 
   const dialog = control.getByRole("dialog", { name: "Programas" });
   await dialog.getByRole("textbox", { name: "Nombre" }).fill("Con versículo");
   await dialog.getByRole("button", { name: "Guardar", exact: true }).last().click();
-  await dialog.getByRole("button", { name: "Cerrar" }).click();
+  await expect(dialog).toHaveCount(0);
   await app.quit();
 
   const again = await relaunch(app);
@@ -377,7 +402,7 @@ async function saveProgramAs(app: WorshipApp, name: string) {
   await programs.getByRole("textbox", { name: "Nombre" }).fill(name);
   await programs.getByRole("button", { name: "Guardar", exact: true }).last().click();
   await expect(toast(app, `Se guardó «${name}»`)).toBeVisible();
-  await programs.getByRole("button", { name: "Cerrar" }).click();
+  await expect(programs).toHaveCount(0);
 }
 
 test("the reference finder reads Spanish abbreviations and whole references as the book they mean", async ({ app }) => {
@@ -590,7 +615,6 @@ test("a colour picked for the verse reaches the live verse at once and is kept a
   const again = await relaunch(app);
   expect((await again.invoke<Stored>("settings:get"))["bible.style"]?.text.color).toBe("#ffa92d");
   await (await openVerseStyle(again)).getByRole("button", { name: "Restaurar el estilo original" }).click();
-  await again.control.getByRole("dialog", { name: "¿Restaurar el estilo del versículo?" }).getByRole("button", { name: "Confirmar" }).click();
   await expect(toast(again, "Se restauró el estilo original")).toBeVisible();
   expect((await again.invoke<Stored>("settings:get"))["bible.style"]?.text.color).not.toBe("#ffa92d");
 });

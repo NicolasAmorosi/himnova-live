@@ -131,7 +131,7 @@ describe("the output", () => {
 
   test("the musicians' screen shows the verse in its own version only", () => {
     useProjectionStore.getState().setBase({ kind: "bible", text: "Jesús lloró.", reference: "Juan 11:35", versionLabel: null, parallel: JOHN });
-    const next = { verses: [verse(43, 35), verse(43, 36)], currentVerseIndex: 0 };
+    const next = { verses: [verse(43, 35), verse(43, 36)], index: 0 };
     const stage = stageOutputFor(useProjectionStore.getState(), next, null, {
       countdown: null,
       message: null,
@@ -180,7 +180,7 @@ describe("the Bible tab", () => {
       parallel: { text: "143:16", reference: "John 3:16", versionLabel: "English" },
     });
     // A verse the parallel lacks goes out alone — and nothing awaited.
-    useBibleStore.getState().setCurrentVerseIndex(1);
+    projectVerse(1);
     advanceVerse(1);
     expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 3:3", parallel: null });
   });
@@ -260,6 +260,18 @@ describe("a schedule row", () => {
       parallel: { text: "For God so loved the world.", reference: "John 3:16" },
     });
     expect(useProjectionStore.getState().sceneEpoch).toBe(epoch);
+  });
+
+  test("a parallel chosen with the tab on another chapter is what → brings to the live verse", async () => {
+    await useBibleStore.getState().setBookAndChapter(43, 3);
+    projectVerse(15);
+    await useBibleStore.getState().setBookAndChapter(43, 4);
+    await chooseParallelVersion(2);
+    advanceVerse(1);
+    expect(useProjectionStore.getState().base).toMatchObject({
+      reference: "Juan 3:17",
+      parallel: { reference: "John 3:17" },
+    });
   });
 
   test("a verse sent while the new parallel is looked up keeps its own", async () => {

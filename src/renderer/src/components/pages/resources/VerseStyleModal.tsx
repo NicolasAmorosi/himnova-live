@@ -12,7 +12,6 @@ import {
   Segmented,
   Switch,
 } from "@renderer/components/ui";
-import { ConfirmModal } from "@renderer/components/shared/modal";
 import { EditorScreen, EditorStage } from "@renderer/components/shared/editor-screen";
 import {
   BackgroundFields,
@@ -23,6 +22,7 @@ import {
 } from "@renderer/components/shared/style-fields";
 import { api } from "@renderer/lib/api";
 import { toast } from "@renderer/lib/toast";
+import { offerUndo } from "@renderer/lib/actions/library-undo";
 import { useEditorLibrary } from "@renderer/lib/hooks/use-editor-library";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import {
@@ -117,7 +117,6 @@ export function VerseStyleModal({ onOpenChange, open }: { onOpenChange: (open: b
   const update = useSettingsStore((s) => s.update);
   const [longPreview, setLongPreview] = useState(false);
   const images = useEditorLibrary(open, "image", "bible");
-  const [confirmingReset, setConfirmingReset] = useState(false);
   // «Image» picked before an image: shown here, never saved — a save is
   // immediate, and an image background with no image is one main refuses.
   const [pendingImage, setPendingImage] = useState<Extract<SceneBackground, { kind: "image" }> | null>(null);
@@ -131,6 +130,20 @@ export function VerseStyleModal({ onOpenChange, open }: { onOpenChange: (open: b
   // reverted whatever was changed meanwhile. A style main refuses has already
   // snapped back (`update` re-reads the settings); the operator is told which
   // change did not take, not the generic «unexpected error».
+  /** At once, a live verse too, like every knob here; «Deshacer» brings the church's own look back. */
+  async function reset() {
+    const before = useSettingsStore.getState().settings["bible.style"];
+    try {
+      const factory = await api.settings.factoryVerseStyle();
+      setPendingImage(null);
+      await update({ "bible.style": factory });
+      offerUndo(t("settings.verse.resetDone"), () => update({ "bible.style": before }));
+    } catch (error) {
+      console.warn("[verse] could not restore the look", error);
+      toast.danger(t("settings.verse.saveError"));
+    }
+  }
+
   const patch = (next: Partial<BibleStyle>) =>
     void update({ "bible.style": { ...useSettingsStore.getState().settings["bible.style"], ...next } }).catch(
       (error: unknown) => {
@@ -148,197 +161,183 @@ export function VerseStyleModal({ onOpenChange, open }: { onOpenChange: (open: b
   }
 
   return (
-    <>
-      <EditorScreen
-        inspector={
-          <Inspector id="verseStyle" label={t("bible.styleTitle")}>
-            <InspectorSection id="background" title={t("style.groups.background")}>
-              <BackgroundFields
-                addingImages={images.adding}
-                imageAssets={images.assets}
-                onAddImages={() => void handleAddImages()}
-                onChange={(background) => {
-                  const noImageYet = background.kind === "image" && background.assetId === 0;
-                  setPendingImage(noImageYet ? background : null);
-                  if (!noImageYet) patch({ background });
-                }}
-                value={pendingImage ?? style.background}
-              />
-            </InspectorSection>
-
-            <InspectorSection id="layout" title={t("settings.verse.groups.layout")}>
-              <VerticalAlignField onChange={(verticalAlign) => patch({ verticalAlign })} value={style.verticalAlign} />
-              <FieldRow label={t("settings.verse.textAlign")}>
-                <Select
-                  onChange={(align) => patch({ textAlign: align as TextAlign })}
-                  options={TEXT_ALIGNS.map((align) => ({ label: t(ALIGN_LABEL[align]), value: align }))}
-                  value={style.textAlign}
-                />
-              </FieldRow>
-              <FieldRow description={t("settings.verse.lineHeightHint")} label={t("settings.verse.lineHeight")}>
-                <Slider
-                  format={(value) => value.toFixed(2)}
-                  label={t("settings.verse.lineHeight")}
-                  max={BIBLE_LINE_HEIGHT_MAX}
-                  min={BIBLE_LINE_HEIGHT_MIN}
-                  // 0.01, not 0.05: 0.8–3.0 in twentieths is 44 stops for the one
-                  // control that decides whether a two-line verse reads as one
-                  // sentence, and the default (1.375) is not even on that grid.
-                  onChange={(lineHeight) => patch({ lineHeight: Number(lineHeight.toFixed(2)) })}
-                  step={0.01}
-                  value={style.lineHeight}
-                />
-              </FieldRow>
-              <FieldRow description={t("settings.verse.maxWidthHint")} label={t("settings.verse.maxWidth")}>
-                <Slider
-                  label={t("settings.verse.maxWidth")}
-                  max={BIBLE_MAX_WIDTH_MAX_CQW}
-                  min={BIBLE_MAX_WIDTH_MIN_CQW}
-                  onChange={(maxWidthCqw) => patch({ maxWidthCqw })}
-                  step={1}
-                  unit="%"
-                  value={style.maxWidthCqw}
-                />
-              </FieldRow>
-            </InspectorSection>
-
-            {/* The font with the text it dresses: a section of its own held
-                that one row (2026-11-05 review). */}
-            <InspectorSection id="verse" title={t("settings.verse.groups.verse")}>
-              <FontFamilyFields onChange={(fontFamily) => patch({ fontFamily })} value={style.fontFamily} />
-              <TextStyleFields
-                onChange={(text) => patch({ text })}
-                sizeRange={VERSE_SIZE_RANGE}
-                t={t}
-                value={style.text}
-              />
-            </InspectorSection>
-
-            <InspectorSection id="autoFit" title={t("settings.verse.groups.autoFit")}>
-              <FieldRow description={t("settings.verse.autoFitHint")} label={t("settings.verse.autoFit")}>
-                <Switch
-                  checked={style.autoFit.enabled}
-                  onChange={(e) => patch({ autoFit: { ...style.autoFit, enabled: e.target.checked } })}
-                />
-              </FieldRow>
-              <FieldRow description={t("settings.verse.autoFitMinHint")} label={t("settings.verse.autoFitMin")}>
-                <Slider
-                  disabled={!style.autoFit.enabled}
-                  label={t("settings.verse.autoFitMin")}
-                  // Its own ceiling is the verse's size: "shrink to something
-                  // bigger" is not a thing, and the renderer resolves it by taking
-                  // the smaller of the two anyway (`useFittedTextSize`). Capping the
-                  // control is what keeps the operator from reaching a setting that
-                  // silently means "off".
-                  max={style.text.sizeCqw}
-                  min={BIBLE_AUTOFIT_MIN_CQW}
-                  onChange={(minSizeCqw) =>
-                    patch({ autoFit: { ...style.autoFit, minSizeCqw: Number(minSizeCqw.toFixed(1)) } })
-                  }
-                  // Matches the verse size slider's own step: this floor is read
-                  // against that number, and two controls describing the same
-                  // quantity at different resolutions is how the operator ends up
-                  // with a floor they cannot actually reach.
-                  step={0.1}
-                  unit="%"
-                  value={Math.min(style.autoFit.minSizeCqw, style.text.sizeCqw)}
-                />
-              </FieldRow>
-            </InspectorSection>
-
-            <InspectorSection id="reference" title={t("settings.verse.groups.reference")}>
-              <FieldRow description={t("settings.verse.showReferenceHint")} label={t("settings.verse.showReference")}>
-                <Switch checked={style.showReference} onChange={(e) => patch({ showReference: e.target.checked })} />
-              </FieldRow>
-              {/* Everything below describes a line that is not drawn while the
-                  switch above is off: dimmed, never hidden (owner, 2026-11-05). */}
-              <DependentFields enabled={style.showReference}>
-                <FieldRow label={t("settings.verse.referencePosition")}>
-                  <Select
-                    onChange={(position) => patch({ referencePosition: position as ReferencePosition })}
-                    options={REFERENCE_POSITIONS.map((position) => ({
-                      label: t(POSITION_LABEL[position]),
-                      value: position,
-                    }))}
-                    value={style.referencePosition}
-                  />
-                </FieldRow>
-                <FieldRow label={t("settings.verse.referenceCase")}>
-                  <Select
-                    onChange={(next) => patch({ referenceCase: next as TextCase })}
-                    options={TEXT_CASES.map((next) => ({ label: t(CASE_LABEL[next]), value: next }))}
-                    value={style.referenceCase}
-                  />
-                </FieldRow>
-                <FieldRow
-                  description={t("settings.verse.versionDisplayHint")}
-                  label={t("settings.verse.versionDisplay")}
-                >
-                  <Select
-                    onChange={(next) => patch({ versionDisplay: next as VersionDisplay })}
-                    options={VERSION_DISPLAYS.map((next) => ({
-                      label: t(VERSION_DISPLAY_LABEL[next]),
-                      value: next,
-                    }))}
-                    value={style.versionDisplay}
-                  />
-                </FieldRow>
-                <TextStyleFields
-                  onChange={(reference) => patch({ reference })}
-                  sizeRange={REFERENCE_SIZE_RANGE}
-                  t={t}
-                  value={style.reference}
-                />
-              </DependentFields>
-            </InspectorSection>
-
-            {/* Not a section: one button, last, away from every knob above. */}
-            <div className="p-4">
-              <Button
-                className="w-full"
-                onClick={() => setConfirmingReset(true)}
-                title={t("settings.verse.resetDesc")}
-                variant="outline"
-              >
-                <Icon name="restart" />
-                {t("settings.verse.reset")}
-              </Button>
-            </div>
-          </Inspector>
-        }
-        onClose={() => onOpenChange(false)}
-        open={open}
-        title={t("bible.styleTitle")}
-      >
-        <EditorStage
-          below={
-            // A long verse is how the automatic fit is checked.
-            <Segmented
-              label={t("settings.verse.sample")}
-              onChange={(sample) => setLongPreview(sample === "long")}
-              options={[
-                { label: t("settings.verse.sampleShortLabel"), value: "short" },
-                { label: t("settings.verse.sampleLongLabel"), value: "long" },
-              ]}
-              value={longPreview ? "long" : "short"}
+    <EditorScreen
+      inspector={
+        <Inspector id="verseStyle" label={t("bible.styleTitle")}>
+          <InspectorSection id="background" title={t("style.groups.background")}>
+            <BackgroundFields
+              addingImages={images.adding}
+              imageAssets={images.assets}
+              onAddImages={() => void handleAddImages()}
+              onChange={(background) => {
+                const noImageYet = background.kind === "image" && background.assetId === 0;
+                setPendingImage(noImageYet ? background : null);
+                if (!noImageYet) patch({ background });
+              }}
+              value={pendingImage ?? style.background}
             />
-          }
-        >
-          <VersePreview long={longPreview} style={style} />
-        </EditorStage>
-      </EditorScreen>
+          </InspectorSection>
 
-      <ConfirmModal
-        description={t("settings.verse.resetBody")}
-        onConfirm={async () => {
-          setPendingImage(null);
-          await update({ "bible.style": await api.settings.factoryVerseStyle() });
-          toast.success(t("settings.verse.resetDone"));
-        }}
-        onOpenChange={setConfirmingReset}
-        open={confirmingReset}
-        title={t("settings.verse.resetTitle")}
-      />
-    </>
+          <InspectorSection id="layout" title={t("settings.verse.groups.layout")}>
+            <VerticalAlignField onChange={(verticalAlign) => patch({ verticalAlign })} value={style.verticalAlign} />
+            <FieldRow label={t("settings.verse.textAlign")}>
+              <Select
+                onChange={(align) => patch({ textAlign: align as TextAlign })}
+                options={TEXT_ALIGNS.map((align) => ({ label: t(ALIGN_LABEL[align]), value: align }))}
+                value={style.textAlign}
+              />
+            </FieldRow>
+            <FieldRow description={t("settings.verse.lineHeightHint")} label={t("settings.verse.lineHeight")}>
+              <Slider
+                format={(value) => value.toFixed(2)}
+                label={t("settings.verse.lineHeight")}
+                max={BIBLE_LINE_HEIGHT_MAX}
+                min={BIBLE_LINE_HEIGHT_MIN}
+                // 0.01, not 0.05: 0.8–3.0 in twentieths is 44 stops for the one
+                // control that decides whether a two-line verse reads as one
+                // sentence, and the default (1.375) is not even on that grid.
+                onChange={(lineHeight) => patch({ lineHeight: Number(lineHeight.toFixed(2)) })}
+                step={0.01}
+                value={style.lineHeight}
+              />
+            </FieldRow>
+            <FieldRow description={t("settings.verse.maxWidthHint")} label={t("settings.verse.maxWidth")}>
+              <Slider
+                label={t("settings.verse.maxWidth")}
+                max={BIBLE_MAX_WIDTH_MAX_CQW}
+                min={BIBLE_MAX_WIDTH_MIN_CQW}
+                onChange={(maxWidthCqw) => patch({ maxWidthCqw })}
+                step={1}
+                unit="%"
+                value={style.maxWidthCqw}
+              />
+            </FieldRow>
+          </InspectorSection>
+
+          {/* The font with the text it dresses: a section of its own held
+              that one row (2026-11-05 review). */}
+          <InspectorSection id="verse" title={t("settings.verse.groups.verse")}>
+            <FontFamilyFields onChange={(fontFamily) => patch({ fontFamily })} value={style.fontFamily} />
+            <TextStyleFields
+              onChange={(text) => patch({ text })}
+              sizeRange={VERSE_SIZE_RANGE}
+              t={t}
+              value={style.text}
+            />
+          </InspectorSection>
+
+          <InspectorSection id="autoFit" title={t("settings.verse.groups.autoFit")}>
+            <FieldRow description={t("settings.verse.autoFitHint")} label={t("settings.verse.autoFit")}>
+              <Switch
+                checked={style.autoFit.enabled}
+                onChange={(e) => patch({ autoFit: { ...style.autoFit, enabled: e.target.checked } })}
+              />
+            </FieldRow>
+            <FieldRow description={t("settings.verse.autoFitMinHint")} label={t("settings.verse.autoFitMin")}>
+              <Slider
+                disabled={!style.autoFit.enabled}
+                label={t("settings.verse.autoFitMin")}
+                // Its own ceiling is the verse's size: "shrink to something
+                // bigger" is not a thing, and the renderer resolves it by taking
+                // the smaller of the two anyway (`useFittedTextSize`). Capping the
+                // control is what keeps the operator from reaching a setting that
+                // silently means "off".
+                max={style.text.sizeCqw}
+                min={BIBLE_AUTOFIT_MIN_CQW}
+                onChange={(minSizeCqw) =>
+                  patch({ autoFit: { ...style.autoFit, minSizeCqw: Number(minSizeCqw.toFixed(1)) } })
+                }
+                // Matches the verse size slider's own step: this floor is read
+                // against that number, and two controls describing the same
+                // quantity at different resolutions is how the operator ends up
+                // with a floor they cannot actually reach.
+                step={0.1}
+                unit="%"
+                value={Math.min(style.autoFit.minSizeCqw, style.text.sizeCqw)}
+              />
+            </FieldRow>
+          </InspectorSection>
+
+          <InspectorSection id="reference" title={t("settings.verse.groups.reference")}>
+            <FieldRow description={t("settings.verse.showReferenceHint")} label={t("settings.verse.showReference")}>
+              <Switch checked={style.showReference} onChange={(e) => patch({ showReference: e.target.checked })} />
+            </FieldRow>
+            {/* Everything below describes a line that is not drawn while the
+                switch above is off: dimmed, never hidden (owner, 2026-11-05). */}
+            <DependentFields enabled={style.showReference}>
+              <FieldRow label={t("settings.verse.referencePosition")}>
+                <Select
+                  onChange={(position) => patch({ referencePosition: position as ReferencePosition })}
+                  options={REFERENCE_POSITIONS.map((position) => ({
+                    label: t(POSITION_LABEL[position]),
+                    value: position,
+                  }))}
+                  value={style.referencePosition}
+                />
+              </FieldRow>
+              <FieldRow label={t("settings.verse.referenceCase")}>
+                <Select
+                  onChange={(next) => patch({ referenceCase: next as TextCase })}
+                  options={TEXT_CASES.map((next) => ({ label: t(CASE_LABEL[next]), value: next }))}
+                  value={style.referenceCase}
+                />
+              </FieldRow>
+              <FieldRow
+                description={t("settings.verse.versionDisplayHint")}
+                label={t("settings.verse.versionDisplay")}
+              >
+                <Select
+                  onChange={(next) => patch({ versionDisplay: next as VersionDisplay })}
+                  options={VERSION_DISPLAYS.map((next) => ({
+                    label: t(VERSION_DISPLAY_LABEL[next]),
+                    value: next,
+                  }))}
+                  value={style.versionDisplay}
+                />
+              </FieldRow>
+              <TextStyleFields
+                onChange={(reference) => patch({ reference })}
+                sizeRange={REFERENCE_SIZE_RANGE}
+                t={t}
+                value={style.reference}
+              />
+            </DependentFields>
+          </InspectorSection>
+
+          {/* Not a section: one button, last, away from every knob above. */}
+          <div className="p-4">
+            <Button
+              className="w-full"
+              onClick={() => void reset()}
+              title={t("settings.verse.resetDesc")}
+              variant="outline"
+            >
+              <Icon name="restart" />
+              {t("settings.verse.reset")}
+            </Button>
+          </div>
+        </Inspector>
+      }
+      onClose={() => onOpenChange(false)}
+      open={open}
+      title={t("bible.styleTitle")}
+    >
+      <EditorStage
+        below={
+          // A long verse is how the automatic fit is checked.
+          <Segmented
+            label={t("settings.verse.sample")}
+            onChange={(sample) => setLongPreview(sample === "long")}
+            options={[
+              { label: t("settings.verse.sampleShortLabel"), value: "short" },
+              { label: t("settings.verse.sampleLongLabel"), value: "long" },
+            ]}
+            value={longPreview ? "long" : "short"}
+          />
+        }
+      >
+        <VersePreview long={longPreview} style={style} />
+      </EditorStage>
+    </EditorScreen>
   );
 }

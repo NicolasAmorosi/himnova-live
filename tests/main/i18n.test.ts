@@ -3,7 +3,7 @@
  * reading of an OS language tag.
  */
 import { describe, expect, test } from "vitest";
-import { interpolate } from "../../src/shared/i18n";
+import { interpolate, resolveKey } from "../../src/shared/i18n";
 import { toLocale } from "../../src/main/i18n";
 import mainEs from "../../src/main/i18n/messages/es";
 import mainEn from "../../src/main/i18n/messages/en";
@@ -88,4 +88,30 @@ describe("dictionaries", () => {
       expect(found.map(([key, value]) => `${key}: ${value}`)).toEqual([]);
     },
   );
+});
+
+// A toast is one line until «Leer todo» (owner, 2026-12-24). Of what the operator sees most with a file's name in it,
+// what happened has to fit beside the name cut to its shortest: about 28 characters (172 px in the smallest window,
+// where «ya no está en esta pestaña.» is 3 px over).
+test.each([
+  ["es", es],
+  ["en", en],
+  ["it", it],
+  ["pt", pt],
+] as const)("a toast's one line says what happened to the file it names (%s)", (_locale, dictionary) => {
+  const said = ["deck.liveFailed", "library.removeUndo", "resources.folderRemoved"].map(
+    (key) => resolveKey(dictionary!, key).replace(/[«“].*?[»”]/, "").split(/(?<=\.) /)[0]!,
+  );
+  expect(said.filter((text) => text.length > 28)).toEqual([]);
+});
+
+// The one a second press of «Guardar» makes true, and only its toast says it: what is lost goes first, inside the
+// line's 34 characters (214 px in the smallest window).
+test.each([
+  ["es", mainEs],
+  ["en", mainEn],
+  ["it", mainIt],
+  ["pt", mainPt],
+] as const)("a song's file about to be replaced is said in the toast's one line (%s)", (_locale, main) => {
+  expect(resolveKey(main, "songs.fileChanged").slice(0, 34)).toMatch(/reemplaza|replaces|sostituisci|troca/);
 });

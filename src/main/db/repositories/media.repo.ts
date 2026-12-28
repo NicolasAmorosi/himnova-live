@@ -1,13 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 import { eq, and, inArray, sql } from "drizzle-orm";
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import type { Db } from "../client";
 import { mediaAssets } from "../schema";
+import { DraftRepo } from "./draft.repo";
 import { LINKED_AUDIO_RESOLVER_VERSION, type AssetKind } from "@shared/constants";
 import type { MediaAsset, MergedAsset } from "@shared/types/media";
 import { resolveLinkedAudio } from "../../slides/linked-audio";
-import { IpcError } from "@shared/ipc/result";
 import { backgroundStat, operatorStat } from "../../services/background-files";
 
 /** One `IN (...)` binds one parameter per id, and SQLite refuses the
@@ -47,11 +47,12 @@ export class MediaRepo {
     private readonly sqlite: Database.Database,
   ) {}
 
-  list(kind: AssetKind): MediaAsset[] {
+  /** The library's files of `kind`; `everywhere`, also the ones only a program, a look or a linked folder holds. */
+  list(kind: AssetKind, everywhere = false): MediaAsset[] {
     return this.db
       .select()
       .from(mediaAssets)
-      .where(and(eq(mediaAssets.kind, kind), eq(mediaAssets.inLibrary, 1)))
+      .where(and(eq(mediaAssets.kind, kind), everywhere ? undefined : eq(mediaAssets.inLibrary, 1)))
       .all()
       .map(toDTO);
   }
@@ -169,26 +170,13 @@ export class MediaRepo {
     return run();
   }
 
-  /** Throws `IpcError("MEDIA_ASSET_IN_USE")` when the asset is still referenced
-   *  by a program item (`onDelete: "restrict"` in the schema) — a saved
-   *  program's history must not silently lose an item.
-   *
-   *  SQLite reports a RESTRICT violation as `SQLITE_CONSTRAINT_TRIGGER`, not
-   *  `SQLITE_CONSTRAINT_FOREIGNKEY` (that code is only for an immediate FK
-   *  check, e.g. an insert with a bad reference) — RESTRICT is implemented
-   *  internally as a trigger, so the message is the one stable signal. */
-  remove(id: number): void {
-    try {
-      this.db.delete(mediaAssets).where(eq(mediaAssets.id, id)).run();
-    } catch (error) {
-      if (error instanceof Database.SqliteError && error.message.includes("FOREIGN KEY constraint failed")) {
-        throw new IpcError({
-          code: "MEDIA_ASSET_IN_USE",
-          message: `Media asset ${id} is still referenced by a program item`,
-        });
-      }
-      throw error;
-    }
+  /** Out of the library, or back in it. The row stays, like a linked folder's: the programs, the looks drawn over it
+   *  and what is on the air go on with the file (owner, 2026-12-22), and adding it again brings the same row back
+   *  (`upsertBatch`).
+   *  shortcut: the row of a file nothing uses any more is never deleted, a few hundred bytes each; prune them if a
+   *  library ever turns over by the thousands. */
+  setInLibrary(id: number, inLibrary: boolean): void {
+    this.db.update(mediaAssets).set({ inLibrary: inLibrary ? 1 : 0 }).where(eq(mediaAssets.id, id)).run();
   }
 
   /**
@@ -381,8 +369,9 @@ export class MediaRepo {
     }
   }
 
-  /** Re-stats every in-library row — and every linked-folder row a saved
-   *  program uses: without those, a schedule item from a linked folder never
+  /** Re-stats every in-library row, and every other one a saved program or
+   *  the open schedule uses (a linked folder's, or one taken out of the
+   *  library): without those, such a schedule item never
    *  got `missingSince`, so its «Locate…» panel never appeared and it
    *  failed later, on GO LIVE — marking newly-missing files and clearing
    *  the flag on ones that reappeared (e.g. a reconnected drive). Never
@@ -396,8 +385,9 @@ export class MediaRepo {
       .select()
       .from(mediaAssets)
       .where(
-        sql`${mediaAssets.inLibrary} = 1 OR ${mediaAssets.id} IN
-              (SELECT media_asset_id FROM program_items WHERE media_asset_id IS NOT NULL)`,
+        sql`${mediaAssets.inLibrary} = 1
+              OR ${mediaAssets.id} IN (SELECT media_asset_id FROM program_items WHERE media_asset_id IS NOT NULL)
+              OR ${mediaAssets.id} IN (SELECT value FROM json_each(${JSON.stringify([...new DraftRepo(this.db).refs().assets])}))`,
       )
       .all();
     const changedKinds = new Set<AssetKind>();

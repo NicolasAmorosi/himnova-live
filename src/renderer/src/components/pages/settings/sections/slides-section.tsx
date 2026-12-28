@@ -45,10 +45,15 @@ export function SlidesSection({ active }: { active: boolean }) {
     if (active) void refresh();
   }, [active, refresh]);
 
+  /** What it deletes is taken out of the decks again on its own, so only a deck on the air asks (2026-12-22). */
   async function clearCache() {
-    const next = await api.deck.clearCache();
-    setStats(next);
-    toast.success(t("settings.slidesCacheCleared"));
+    try {
+      setStats(await api.deck.clearCache());
+      toast.success(t("settings.slidesCacheCleared"));
+    } catch (error) {
+      console.warn("[slides] could not clear the cache", error);
+      toast.danger(t("app.unexpectedError"));
+    }
   }
 
   return (
@@ -91,7 +96,7 @@ export function SlidesSection({ active }: { active: boolean }) {
           }
           label={t("settings.slidesCacheUsage")}
         >
-          <Button disabled={!stats || stats.deckCount === 0} onClick={() => setConfirmClear(true)} variant="outline">
+          <Button disabled={!stats || stats.deckCount === 0} onClick={() => (liveDeckAssetId === null ? void clearCache() : setConfirmClear(true))} variant="outline">
             {t("settings.slidesCacheClear")}
           </Button>
         </FieldRow>
@@ -100,11 +105,7 @@ export function SlidesSection({ active }: { active: boolean }) {
       <ConfirmModal
         confirmLabel={t("settings.slidesCacheClear")}
         danger
-        description={
-          liveDeckAssetId !== null
-            ? t("settings.slidesCacheClearLiveBody")
-            : t("settings.slidesCacheClearBody", { decks: stats?.deckCount ?? 0 })
-        }
+        description={t("settings.slidesCacheClearLiveBody")}
         onConfirm={clearCache}
         onOpenChange={setConfirmClear}
         open={confirmClear}

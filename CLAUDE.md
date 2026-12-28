@@ -276,7 +276,8 @@ secondary (`Button outline`: inside content, Settings, under a canvas, «Add to 
 that confirms something destructive; the teal fill means a state (toggled), never an action. There is no `secondary`
 variant any more and `IconButton` has only `ghost`/`outline`. One verb, one icon: ✕ closes or removes from a list,
 `offAir` takes something off the projector («Sacar del aire»), the pencil edits the chosen thing. Discarding unsaved
-work always asks with the small `ConfirmModal`, never a toast with an action. Empty states carry no buttons — the
+work always asks with the small `ConfirmModal`, never a toast with an action; whatever «Deshacer» brings back whole is
+done at once and never asked («Quitar» anywhere, «Vaciar», the verse's look reset; owner, 2026-12-22). Empty states carry no buttons: the
 action is in the panel's footer. Focus is the `outline` of the `focus-ring` utility (or `focus-ring-inset` inside
 something that clips), **never** `ring-offset-*`: its gap is painted white, and in the dark theme it
 drew a white halo around every focused control.
@@ -461,10 +462,14 @@ npm run package:win|mac|linux  # build + electron-builder for that platform
   draft with a debounce and `App` recovers it on startup; it was the only user data without a
   backup. Main **never** infers whether there's unsaved work or what's on air:
   `windows/close-guard.ts` vetoes the first `close`, emits `close-requested` and waits for a
-  `window:closeDecision`, with a 4 s grace period so a hung renderer can't make the app unclosable.
-  The control window asks for two reasons: unsaved changes, or something on the projector (content,
-  overlays, BLACK/LOGO), because an accidental ⌘Q mid-service can't turn off the screen without
-  asking. A quit is held ENTIRELY in `before-quit` (`holdQuitUntilAnswered`), before any window
+  `window:closeDecision`, with a 4 s grace period so a hung renderer can't make the app unclosable: a page
+  that does not answer in time (or hung with its question up, and closing is asked again) is closed if nothing
+  is up, and with the projector, the stage or the NDI output up main asks in a box of its own (it only looks at
+  whether they exist, never at what is live). A page that comes back late has no say: `window:closeDecision`
+  answers `false` and it puts up no question (2026-12-24).
+  The control window asks for two reasons: unsaved changes, or something on air (content, overlays,
+  BLACK/LOGO, on the projector or, with it closed, over NDI), because an accidental ⌘Q mid-service can't
+  turn off the screen without asking. A quit is held ENTIRELY in `before-quit` (`holdQuitUntilAnswered`), before any window
   closes: vetoing only the control window's `close` came too late, Electron had already closed the
   projection window and «Cancel» left the app alive and the projector off. Resuming it is
   `app.quit()` and not `win.close()`; diagnosis in

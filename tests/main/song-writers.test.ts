@@ -10,7 +10,7 @@ import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { realMissing, realPath } from "../fixtures/real-material";
 import { decodeText, encodeText, readText } from "../../src/main/decode-text";
-import { readOpenLyrics, readOpenLyricsFiles } from "../../src/main/songs/openlp";
+import { isOpenLyrics, readOpenLyrics, readOpenLyricsFiles } from "../../src/main/songs/openlp";
 import {
   rewriteChordPro,
   rewriteOpenLyrics,
@@ -302,6 +302,21 @@ describe("an edit written back survives in every format, for what the format hol
     const plainSlides = { ...EDITED, order: [], sections: EDITED.sections.map((s) => ({ ...s, slides: s.slides.map((sl) => ({ lines: sl.lines })) })) };
     expect(fields(readSongSelect(writeSongSelect(plainSlides), "es"))).toEqual({ ...plainSlides, sections: flat(plainSlides.sections) });
   });
+});
+
+test("a section that opens with «Coro:» keeps it as words in ChordPro (2026-12-22, RB-06)", () => {
+  const base = song("[Verse 1]\nSublime gracia");
+  const sections = base.sections.map((section) => ({ ...section, slides: [{ lines: ["Coro:", "todos juntos"] }] }));
+  const opening = { ...base, sections };
+  expect(fields(readChordPro(writeChordPro([opening]), "file", "es")[0])).toEqual(opening);
+});
+
+test("an XML with a pile of comments above another root is told apart at once (2026-12-22, RB-02)", () => {
+  const comments = "<!-- a -->\n".repeat(40);
+  const started = performance.now();
+  expect(isOpenLyrics(`<?xml version="1.0"?>\n${comments}<other/>`)).toBe(false);
+  expect(performance.now() - started).toBeLessThan(1000);
+  expect(isOpenLyrics(`<?xml version="1.0"?>\n${comments}<song xmlns="x">`)).toBe(true);
 });
 
 describe("a slide of chords alone and an empty line inside a slide (review 2026-11-06)", () => {

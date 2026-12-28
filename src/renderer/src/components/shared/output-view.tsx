@@ -19,6 +19,7 @@ import {
   entryOf,
   keepsLayers,
   nextLayers,
+  pictureUrl,
   withoutOutgoing,
   type Layer,
   type LayerHold,
@@ -32,7 +33,7 @@ import {
   type LayerRole,
   type LayerTransition,
 } from "@renderer/lib/transition";
-import { loadSlideModel } from "@renderer/lib/slide-models";
+import { loadSlideModel, peekSlideModel, peekWholeSlide } from "@renderer/lib/slide-models";
 import { api } from "@renderer/lib/api";
 import { isEngineUrl, liveEngineFrameKey, previewEngineFrameKey } from "@shared/urls";
 import { ModelSlide } from "./slide-view/ModelSlide";
@@ -66,6 +67,13 @@ const MONITOR_DRIFT_THRESHOLD_SECONDS = 0.35;
  *  the new one has a frame, never black in between — at 1 s, every engine
  *  start on the owner's Windows PC (~1.45 s) faded to black first. */
 const VIDEO_READY_TIMEOUT_MS = 3000;
+
+/** The picture at `url`, asked for: `complete` at once when an element of this window already holds it. */
+function pictureOf(url: string): HTMLImageElement {
+  const picture = new Image();
+  picture.src = url;
+  return picture;
+}
 
 export type OutputViewMode = "live" | "preview" | "monitor";
 
@@ -788,7 +796,7 @@ function OutputScene({ frozenFrame, mode, onImageError, output, posterUrl, video
           `seq`, see `OutputView`) on slide navigation is what avoids the
           white flash between slides. */}
       {output.kind === "slide" && output.modelUrl ? (
-        <ModelSlide onError={() => onImageError?.(output.modelUrl ?? output.url)} text={output.text} url={output.modelUrl} />
+        <ModelSlide onError={() => onImageError?.(output.modelUrl ?? output.url)} text={output.text} url={output.modelUrl} whole={mode === "live"} />
       ) : null}
       {output.kind === "slide" && !output.modelUrl ? (
         <StageImage
@@ -881,15 +889,20 @@ const SceneLayer = memo(function SceneLayer({
   );
   // A slide entering by random bars is drawn once per bar, each bar clipped to
   // itself; the layer stays transparent so the slide leaving shows through
-  // the bars still to come.
-  const bars = role === "entering" && output.kind === "slide" && output.enter && isRandomBars(transition);
+  // the bars still to come. Not while held: the bars would run on out of sight.
+  const bars = !held && role === "entering" && output.kind === "slide" && output.enter && isRandomBars(transition);
+  const style = transitionStyle(role, transition, 1, held, incomingCovers);
   return (
     <div
       className={cn("absolute inset-0 flex items-center justify-center", opaque && !bars && "bg-black")}
       onAnimationEnd={(e) => {
-        if (e.target === e.currentTarget && role === "leaving") onLeaveComplete?.(seq);
+        // By name: the end of this layer's own ENTRY can arrive once it is already leaving, and dropping it then left
+        // the room black until the video coming in drew.
+        if (e.target === e.currentTarget && role === "leaving" && e.animationName === style.animationName) {
+          onLeaveComplete?.(seq);
+        }
       }}
-      style={transitionStyle(role, transition, 1, held, incomingCovers)}
+      style={style}
     >
       {bars && output.kind === "slide" && output.enter ? (
         <RandomBars
@@ -1231,8 +1244,7 @@ export function OutputView({
     // reference does not, so navigating quickly through a long deck used to
     // leave dozens of downloads running, competing for bandwidth and decode
     // time with the one slide the operator is actually waiting for. An image
-    // that already finished is simply forgotten: it is in Chromium's cache
-    // (slide urls are served `immutable`), so re-warming it later is free.
+    // that already finished is simply forgotten.
     for (const [url, img] of warmed) {
       if (keep.has(url)) continue;
       if (!img.complete) img.src = "";
@@ -1301,6 +1313,10 @@ export function OutputView({
    * waits, nothing but that frame or the cap takes the picture on screen down:
    * not a push of the same scene (the LIVE fader, a plate), not a new scene
    * (audit A2: both used to leave the video's empty box on the projector).
+   *
+   * A slide whose model this window has not loaded, or whose pictures it has
+   * let go (`peekWholeSlide`), waits the same way: its layer is opaque and
+   * empty until then. So does a photo or a PDF's page not loaded here.
    */
   const [held, setHeld] = useState(false);
   const holdRef = useRef<LayerHold | null>(null);
@@ -1342,15 +1358,25 @@ export function OutputView({
     const hold = holdRef.current;
     if (!hold) return;
     cancelHold();
+    // A cut to a picture is over as it shows: what it covered goes in the same commit, with nothing to animate.
+    if (hold.durationMs === 0 && typeof hold.waitsFor === "string") commitLayers(withoutOutgoing(layersRef.current, hold.seq));
     // From the release, not from the push: the animation only starts now.
-    armLeaveFallback(hold.seq, hold.durationMs);
+    else armLeaveFallback(hold.seq, hold.durationMs);
   }
 
   function handleVideoFirstFrame(epoch: number) {
     readyVideoEpochRef.current = epoch;
     // Committed now, in the frame that drew it: a render later the canvas has drawn the next frames out of
     // sight — a cut showed a clip from its third frame.
-    if (holdRef.current?.epoch === epoch) flushSync(releaseHold);
+    if (holdRef.current?.waitsFor === epoch) flushSync(releaseHold);
+  }
+
+  /** Loaded or not: a picture that cannot load goes on stage as it always did, and says so. */
+  function releaseWhenLoaded(url: string) {
+    const loading = output.kind === "slide" && output.modelUrl ? loadSlideModel(url) : pictureOf(url).decode().catch(() => undefined);
+    void loading.then(() => {
+      if (holdRef.current?.waitsFor === url) releaseHold();
+    });
   }
 
   // A LAYOUT effect, so the layers change in the same frame as the push. The
@@ -1366,6 +1392,12 @@ export function OutputView({
     const frozenFrame = pendingFrozenFrameRef.current;
     pendingFrozenFrameRef.current = null;
 
+    const enterSeq = entryOf(output)?.seq ?? null;
+    // Only a push that can open a scene or move a wait asks whether its picture is here: not a plate, nor a level.
+    const asks = shouldAnimate && (holdRef.current !== null || output.transition.epoch !== lastEpochRef.current || enterSeq !== lastEnterSeqRef.current);
+    const url = asks ? pictureUrl(output) : null;
+    const peekSlide = mode === "live" ? peekWholeSlide : peekSlideModel;
+    const loaded = output.kind === "slide" && output.modelUrl ? peekSlide : (picture: string) => pictureOf(picture).complete;
     const step = nextLayers({
       layers: layersRef.current,
       hold: holdRef.current,
@@ -1377,14 +1409,21 @@ export function OutputView({
       animate: shouldAnimate,
       videoMounted,
       readyVideoEpoch: readyVideoEpochRef.current,
+      cold: url !== null && !loaded(url) ? url : null,
     });
     lastEpochRef.current = output.transition.epoch;
-    lastEnterSeqRef.current = entryOf(output)?.seq ?? null;
+    lastEnterSeqRef.current = enterSeq;
     // The same picture: the ref follows the push, the stage is not drawn again (R22).
     if (keepsLayers(layersRef.current, step)) layersRef.current = step.layers;
     else commitLayers(step.layers);
 
-    if (step.kind === "patch") return; // a fade or a hold in flight goes on as it was
+    const waited = holdRef.current?.waitsFor;
+    if (step.kind === "patch") {
+      // A fade or a hold in flight goes on as it was.
+      holdRef.current = step.hold;
+      if (typeof step.hold?.waitsFor === "string" && step.hold.waitsFor !== waited) releaseWhenLoaded(step.hold.waitsFor);
+      return;
+    }
     // Anything else replaces the scene an earlier hold was for.
     cancelHold();
     if (step.kind === "steady") {
@@ -1411,8 +1450,11 @@ export function OutputView({
     if (step.hold) {
       clearLeaveFallback();
       holdRef.current = step.hold;
-      holdTimerRef.current = setTimeout(releaseHold, VIDEO_READY_TIMEOUT_MS);
+      const { waitsFor } = step.hold;
+      // A model waits up to 3 s of its own for its fonts and pictures, once downloaded: this one is the longer.
+      holdTimerRef.current = setTimeout(releaseHold, VIDEO_READY_TIMEOUT_MS + (typeof waitsFor === "string" ? 1000 : 0));
       setHeld(true);
+      if (typeof waitsFor === "string") releaseWhenLoaded(waitsFor);
     } else {
       armLeaveFallback(step.layers[0].seq, step.transition.durationMs);
     }
@@ -1732,7 +1774,8 @@ export function OutputView({
           full-screen video above. */}
       {output.slideVideo && videoMounted ? (
         <SlideVideoLayer
-          covered={output.kind !== "slide"}
+          // Its slide still waits for its pictures (`held`): played now, the clip's start was over before anyone saw it.
+          covered={output.kind !== "slide" || (held && slideVideoRole === "entering")}
           held={held}
           incomingCovers={incomingCovers}
           key={`${output.slideVideo.epoch}:${output.slideVideo.url}`}

@@ -54,19 +54,16 @@ unedited. That row is its own setting, `settings["programs.liveRow"]` (its posit
 since ids change at every launch), written by the same `startOpenProgramMemory` whenever the row on air changes and
 `null` when nothing of the schedule is. Main clears it on a clean close only (`forgetLiveRow`): the control window's
 page answering «close», or the update's or a restore's quit, which the page asked about first. Never from the window's
-`closed`, which a hung page's window also reaches when the close guard's grace shuts it. So a mark found at launch means
+`closed`, which a hung page's window also reaches when the close guard's grace, or main's own box, shuts it. So a mark found at launch means
 a crash, a killed process, a power cut, a hung or dead page closed anyway. `App` then puts that row in PREVIEW, as a
 click on it would, after the draft or the program is back (`restoreLiveRow`: at its place, else the only row like it,
 else nothing); never on air (owner, 2026-11-23, DU-6). A setting and not a table: settings are never exported, and a
 copy of the database (`backups/`) carries it like it carries the draft, so restoring one made mid-service may open with
 a row in PREVIEW.
 
-Its items are a **JSON blob**, not `program_items` rows, and that's deliberate: a draft has to be
-able to reference an asset the operator is about to delete, which is exactly what that table's FK
-`onDelete: "restrict"` exists to forbid — a draft can never be what blocks a delete.
-`DraftRepo.load()` filters out on read the items whose target no longer exists —an asset deleted
-from the library, a timer scene deleted from the editor—, on main's side, which is the only one
-that can answer that without one IPC round-trip per item.
+Its items are a **JSON blob**, not `program_items` rows: no FK guards them, so `purgeRemoved` (below) reads them
+through `DraftRepo.refs()`, and `DraftRepo.load()` filters out on read the items whose target no longer exists, on
+main's side, which is the only one that can answer that without one IPC round-trip per item.
 
 `editor_drafts` (`0025`) is the same safety net for the five editors with «Guardar» (song, song theme, plate,
 scene, program): **one row per editor** (`editor` is the key), its form as the renderer's JSON (`EditorDraft`: which
@@ -93,17 +90,29 @@ accepts, silently losing the FK's `ON DELETE restrict` and leaving the `CHECK` u
 kind. The full diagnosis is in
 [`sqlite-table-rename-must-alter-not-recreate.md`](../../.claude/knowledge/sqlite-table-rename-must-alter-not-recreate.md).
 
-`utility_scene_id` is `ON DELETE restrict` for the same reason as `media_asset_id`: deleting a scene
-that a saved program uses is the operator's decision (`utility:usages` names the programs and
-«Delete anyway» deletes the items and the scene in one transaction), never a row that disappears on
-its own. `overlay_plate_id` repeats the same deal with `overlay:usages`.
+`media_asset_id`, `utility_scene_id`, `overlay_plate_id` and `song_id` are all `ON DELETE restrict`: a row of a
+program never disappears because of something done elsewhere.
 
-A library file can also be drawn by a look no FK protects — the LOGO's and the verse's backgrounds
-(settings), a song theme's, a time scene's (`style_json`), a bug plate's picture (`image_asset_id`,
-`set null`) —, so `library:usages` (`ProgramsRepo.findUsages`) answers those too, as `looks` beside
-`programs`, and removing the file asks first, naming them (owner, 2026-11-06). A confirmed removal leaves
-the look pointing at the gone file, reported by the projector like any missing picture. Deleting a time
-scene or a plate that is in the OPEN schedule (a draft: no FK) says so in its confirmation too.
+### Out of the library is not out of a program (owner, 2026-12-22)
+
+The library (the bottom panel) and the order of service are two things. «Quitar» on a file, a song, a time scene or a
+plate asks nothing, is done at once and offers «Deshacer» in its toast; the saved programs, the open schedule, PREVIEW,
+what is live and the looks drawn over a file go on with it. It used to refuse with a notice, ask again, and then take
+the item out of every program too. So **main only marks the row**: `media_assets.in_library = 0` (what a linked
+folder's files already were) and `removed = 1` on `songs`, `utility_scenes` and `overlay_plates` (`0026`).
+«Deshacer» (`library:restore`, `song:restore`, `utility:restore`, `overlay:restore`) takes the mark off: same id, same
+place in the list.
+
+- `library:list` answers only what is in the library. `song:list`, `utility:list` and `overlay:list` answer the marked
+  rows too, with `removed: true`, because the schedule, PREVIEW and LIVE find them by id in those stores: **whatever
+  LISTS them filters with `inLibrary()`** (`lib/named-list.ts`), and song search leaves them out in SQL.
+- Adding the same file again, or importing the same song again, brings the marked row back, never a second one.
+- The marked songs, scenes and plates that no saved program and no draft holds are deleted for good at launch
+  (`purgeRemoved`, `main/services/removal.ts`), before any window: while the app runs one may be live, in PREVIEW or a
+  «Deshacer» away, and main knows none of the three. A file's row stays.
+- Editing is still shared: a program row points at the scene or song, it is no copy.
+- What is deleted for good, and asked first, is what has no such row to go back to: a Bible version, a song theme, a
+  saved program.
 
 ## `utility_scenes` — `tool` in a column, the rest in JSON, and a seed that happens ONCE
 
@@ -188,7 +197,7 @@ A slide holds up to 200 lines (2026-11-06: a whole song pasted as one block is s
 pieces, see «Songs» in `04-renderer-state.md`). `lyrics_text` is every line flattened,
 only for `songs_fts` (FTS5 external content over title, number, authors and lyrics, `remove_diacritics
 2`, kept by triggers like the Bible's; `bm25` weighs the title most). `theme_id` is `set null`;
-`program_items.song_id` is `restrict`, answered by `song:usages` and «Delete anyway».
+`program_items.song_id` is `restrict`; ✕ only marks the song (`removed`, see «Out of the library» above).
 
 **Linked folders** (`0022`, owner 2026-11-05: «las carpetas de la computadora, como en Media»): a song read from
 a file of a folder linked in the Songs tab is a row of `songs` with `source_folder`, `source_file`, `source_index`
@@ -199,8 +208,9 @@ INTO THE SAME ROWS (`SongsRepo.syncFile`), each song finding its row by title an
 (`matchRows`: a song removed above it outside the app must not shift the others, nor a saved program's song), so
 its id, theme and the programs using it survive — and what the file's format cannot hold (`fromFile`: a ChordPro
 file's notes) stays the app's. A file that reads as no song for a moment (emptied by an editor before it writes, a
-broken XML) keeps its rows; the rows of a file no longer there go, and so do a folder's once it is unlinked (on the
-next `song:list`). A row its file let go but a saved program sings becomes a library song, untied and saveable
+broken XML) keeps its rows; the rows of a file no longer there go, and so do a folder's once it is unlinked (at the
+next launch, `purgeRemoved`: until then «Deshacer» links it again with every theme and translation; one edited meanwhile,
+in a program, is untied and saved in the app, its file left alone: `saveSong`). A row its file let go but a saved program sings becomes a library song, untied and saveable
 (owner, 2026-11-06), never «changed outside» forever — and so does one the unsaved order of service sings
 (`DraftRepo.songIds`: no foreign key reaches into the draft's JSON, review 2026-11-06). A text that is no song this app reads (Lyrix's dashes for a
 title, another program's XML) is never listed — nor overwritten.
@@ -428,16 +438,16 @@ songs tied to a file, and the LOGO's picture (`logo.path`, since 2026-11-15, aud
 its library row, `relocate`, since the same day, audit D1). A path changes **only when its old place is gone and its twin is there**, so nothing that still
 works is touched and nothing points at a file that does not exist. Paths are split on either separator, so a Windows
 profile opened on a Mac or Linux follows too. The stats are asynchronous and in chunks (a gone drive answers slowly);
-the rows move in one transaction (`relocateMany`). Song rows move before the settings: `song:list` lets go of the songs
-of a folder no longer linked. A folder linked by hand at the new place keeps its own songs and is not linked twice.
+the rows move in one transaction (`relocateMany`). Song rows move before the settings: the launch lets go of the songs
+of a folder no longer linked (`purgeRemoved`). A folder linked by hand at the new place keeps its own songs and is not linked twice.
 A merge deletes the twin, and the open order of service is not SQL: `relocate` names each pair, both channels return
 them (`merged`), and the renderer moves the schedule rows, PREVIEW and the library's selection to the row that stays
 and reads the saved plates again, whose pictures main moved (`followMerges`; left on the dead id, «Guardar» failed its foreign key and the draft dropped the rows, audit D4,
 2026-11-15). What is on the air keeps the id it went out with, so nothing the room sees remounts: the renderer compares
 a live id with a row's through `survivingAssetId`, and main serves a merged-away id's file through
 `MediaRepo.survivingId` (the protocol and the engine only, never the getters a write follows). The engine's list keeps
-a merged-away id (an engine pass drops only an id that merged into nothing), since the renderer hears of a merge only
-once the whole move is followed; the pin of a deck on air goes to the row it lives on as; and a merge is
+a merged-away id, since the renderer hears of a merge only once the whole move is followed, and the id of a file gone
+missing, which may still be on air or held on its last frame (an engine pass drops neither, 2026-12-24); the pin of a deck on air goes to the row it lives on as; and a merge is
 noted only once its transaction commits (one rolled back with a later move of `relocateMany` never happened).
 
 And no import accepts a `._x.pps` (the AppleDouble that
@@ -699,7 +709,8 @@ open and «Restaurar…» within reach. When the launch itself fails on damage (
 copy that reads (`newestDailyCopy`) and offers «Restaurar la copia del <fecha>»: staged like «Restaurar…», then the
 app starts again (`relaunchOnQuit`) and the launch above swaps it in. Seen on the Mac with `settings` overwritten
 (the box, then the app open on the copy, the damaged file in `before-restore/`); a native box at launch is out of
-Playwright's reach.
+Playwright's reach. A database emptied to 0 bytes is offered the same (`emptiedDatabase`, 2026-12-22): SQLite opens it
+as a new one, with no error, and the daily copies of the empty one rotated the good ones out.
 
 ## Defensive Bible parsing (the JSON path)
 

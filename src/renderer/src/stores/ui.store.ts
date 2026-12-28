@@ -39,13 +39,6 @@ type UiStoreState = {
   whatsNewOpen: boolean;
   openWhatsNew: () => void;
   closeWhatsNew: () => void;
-  /** The asset whose "remove anyway" confirmation is open, `null` when
-   *  none. Here for the same reason as `settingsSection`: the offer is a toast
-   *  action raised from `lib/actions/remove-asset.ts`, with no component tree
-   *  under it. Global also means the dialog can be rendered ONCE, in `App`,
-   *  rather than by every mounted `MediaBrowser` — see `F1`. */
-  removeAssetConfirmId: number | null;
-  setRemoveAssetConfirmId: (id: number | null) => void;
   /** "Close anyway?" — raised from `effects/draft-autosave.ts` when main
    *  asks whether the window may close, which again is not a component's
    *  question to ask. `null` when closed; otherwise why it is asking. */
@@ -55,6 +48,8 @@ type UiStoreState = {
    *  `EditorScreen` counts itself in (`holdUnsavedEditor`), so a quit asks
    *  about them like it asks about the schedule (2026-11-06). */
   unsavedEditors: number;
+  /** The Songs tab is the one on screen (`ResourcePanel`): Delete reaches its chosen song only then. */
+  songsOpen: boolean;
 };
 
 /** Why closing needs a confirmation: work that is not saved — the schedule
@@ -62,7 +57,8 @@ type UiStoreState = {
  *  congregation is looking at right now. */
 /** `sound`: the name of what is playing in the room when nothing is on the projector (the prelude over the resting
  *  LOGO): closing silences it. */
-export type CloseGuardReasons = { unsaved: boolean; editor: boolean; onAir: boolean; sound: string | null };
+/** `ndi`: what is live goes out over NDI with the projector closed; whoever receives it loses the picture. */
+export type CloseGuardReasons = { unsaved: boolean; editor: boolean; onAir: boolean; ndi: boolean; sound: string | null };
 
 export const useUiStore = create<UiStoreState>((set) => ({
   settingsSection: null,
@@ -75,11 +71,10 @@ export const useUiStore = create<UiStoreState>((set) => ({
   whatsNewOpen: false,
   openWhatsNew: () => set({ settingsSection: null, whatsNewOpen: true }),
   closeWhatsNew: () => set({ whatsNewOpen: false }),
-  removeAssetConfirmId: null,
-  setRemoveAssetConfirmId: (removeAssetConfirmId) => set({ removeAssetConfirmId }),
   closeGuard: null,
   setCloseGuard: (closeGuard) => set({ closeGuard }),
   unsavedEditors: 0,
+  songsOpen: false,
 }));
 
 /** An editor with unsaved changes counts itself in; the returned function counts it out. */

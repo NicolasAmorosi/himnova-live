@@ -19,6 +19,9 @@ export function cn(...inputs: ClassValue[]): string {
   return twMerge(clsx(inputs));
 }
 
+export const SAVE_SHORTCUT = navigator.userAgent.includes("Mac") ? "⌘S" : "Ctrl+S";
+export const UNDO_SHORTCUT = navigator.userAgent.includes("Mac") ? "⌘Z" : "Ctrl+Z";
+
 export type BoundedSet = {
   has: (value: string) => boolean;
   add: (value: string) => void;

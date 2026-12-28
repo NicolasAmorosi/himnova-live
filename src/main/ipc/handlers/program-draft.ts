@@ -4,7 +4,7 @@ import { getDraftRepo, getSettingsRepo } from "../../services/repos";
 import { controlWindows } from "../../services/broadcast";
 import { projectionState } from "../../services/projection-state";
 import { stopPreviewEngine } from "../../media/engine-sessions";
-import { resolveClose } from "../../windows/close-guard";
+import { closeAsked, pageListens, resolveClose } from "../../windows/close-guard";
 
 /** The control window's copy of what is live (`window:keepLiveCopy`), for a page of it that starts again. */
 let liveCopy: unknown = null;
@@ -18,8 +18,8 @@ export function forgetLiveCopy(): void {
  *  quit after the page asked (`releaseForUpdate`). The projector goes with the window, so no row is on air and the
  *  next launch puts none in PREVIEW (`programs.liveRow`, DU-6); a restored copy swapped in at that launch brings its own
  *  mark. Not from the window's `closed`: a hung page's window closed by the grace gets there too, and that end is the
- *  crash the mark is for. A crash, a killed process or a power cut never call this either, nor a dead page's box
- *  (`askWithoutPage`): that page could not say what was on air. */
+ *  crash the mark is for. A crash, a killed process or a power cut never call this either, nor a dead or hung page's
+ *  box (`askWithoutPage`): that page could not say what was on air. */
 export function forgetLiveRow(): void {
   try {
     getSettingsRepo().setMany({ "programs.liveRow": null });
@@ -34,7 +34,9 @@ export const programDraftHandlers: Pick<
   "program:saveDraft" | "program:loadDraft" | "window:closeDecision" | "window:keepLiveCopy" | "window:liveCopy"
 > = {
   "window:keepLiveCopy": (copy, ev) => {
-    if (controlWindows().some((win) => win.webContents === ev.sender)) liveCopy = copy;
+    if (!controlWindows().some((win) => win.webContents === ev.sender)) return;
+    liveCopy = copy;
+    pageListens(ev.sender);
   },
   "window:liveCopy": () => {
     stopPreviewEngine();
@@ -53,8 +55,9 @@ export const programDraftHandlers: Pick<
   // definition the window that was asked.
   "window:closeDecision": ({ decision }, ev) => {
     const win = BrowserWindow.fromWebContents(ev.sender);
-    if (!win) return;
+    if (!win || !closeAsked(win)) return false;
     if (decision === "close") forgetLiveRow();
     resolveClose(win, decision);
+    return true;
   },
 };

@@ -240,7 +240,7 @@ test("the roles exclude each other: the stage given the projector's screen moves
   await expect(settings.getByRole("list", { name: "Ahora" })).toContainText(`Escenario visible en ${number}`);
 
   await pickRole(app, other, "Proyector");
-  await expect(app.control.getByRole("status").filter({ hasText: "pasó a ser el proyector: el escenario quedó sin pantalla" })).toBeVisible();
+  await expect(app.control.getByRole("status").filter({ hasText: "El escenario quedó sin pantalla" })).toBeVisible();
   await expect.poll(() => stageOpen(app)).toBe(false);
   expect((await app.invoke<Record<string, unknown>>("settings:get"))["stage.displayId"]).toBeNull();
 });

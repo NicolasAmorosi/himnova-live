@@ -14,6 +14,7 @@ import { startDeckAutoplay } from "./deck-autoplay";
 import { startDeckSounds } from "./deck-sounds";
 import { startEndOfPlaybackEffects } from "./end-of-playback";
 import { startPlateAutoHide } from "./plate-auto-hide";
+import { noticeEarlyEnd, startUnreadableFileNotice } from "./unreadable-file";
 import { mediaErrorKey } from "@shared/types/projection";
 import type { AudioTrackPush, ProjectionMediaError, ProjectionOutput } from "@shared/types/projection";
 import { busVolume } from "@shared/types/audio";
@@ -224,6 +225,8 @@ export function startProjectionEffects(): () => void {
   );
 
   const unsubscribeStatus = onIpc("media-status", (status) => {
+    // Before the store hears of it: the end sends the next row live, and this one would no longer be.
+    noticeEarlyEnd(status);
     useProjectionStore.getState().setMediaStatus(status);
 
     // A standalone audio track that finished on its own just disappears —
@@ -306,6 +309,7 @@ export function startProjectionEffects(): () => void {
   const stopDeckSounds = startDeckSounds();
   const stopEndOfPlayback = startEndOfPlaybackEffects();
   const stopPlateAutoHide = startPlateAutoHide();
+  const stopUnreadableFileNotice = startUnreadableFileNotice();
 
   return () => {
     unsubscribeOutput();
@@ -327,5 +331,6 @@ export function startProjectionEffects(): () => void {
     stopDeckSounds();
     stopEndOfPlayback();
     stopPlateAutoHide();
+    stopUnreadableFileNotice();
   };
 }

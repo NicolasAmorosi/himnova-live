@@ -1,6 +1,8 @@
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { FieldRow, Input, InspectorSection, Select, Slider, Switch } from "@renderer/components/ui";
 import { BackgroundFields, FontFamilyFields, TextStyleFields, type TextSizeRange } from "@renderer/components/shared/style-fields";
+import { useMediaAsset } from "@renderer/lib/hooks/use-media-asset";
+import { assetOptions } from "@renderer/lib/media-view";
 import { transitionDurationOptions } from "@renderer/lib/transition";
 import {
   PLATE_AUTO_HIDE_MAX_MS,
@@ -52,6 +54,7 @@ export function PlateForm({ addingImages, imageAssets, onAddImages, onChange, va
   const patch = (next: Partial<PlateDraft>) => onChange({ ...value, ...next });
   const patchStyle = (next: Partial<PlateStyle>) => patch({ style: { ...value.style, ...next } });
   const { style } = value;
+  const image = useMediaAsset(value.imageAssetId);
 
   return (
     <>
@@ -92,7 +95,7 @@ export function PlateForm({ addingImages, imageAssets, onAddImages, onChange, va
               onChange={(id) => patch({ imageAssetId: id === NO_IMAGE ? null : Number(id) })}
               options={[
                 { label: t("plates.imageNone"), value: NO_IMAGE },
-                ...imageAssets.map((asset) => ({ label: asset.name, value: String(asset.id) })),
+                ...assetOptions(imageAssets, image),
               ]}
               value={value.imageAssetId === null ? NO_IMAGE : String(value.imageAssetId)}
             />

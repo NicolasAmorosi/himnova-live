@@ -115,9 +115,8 @@ export const api = {
     /** `get`, after a look at the file: what GO LIVE asks before it cuts what is on air. */
     check: (id: number) => invoke("library:get", { id, check: true }),
     add: (paths: string[], kind: AssetKind) => invoke("library:add", { paths, kind }),
-    remove: (id: number, force?: boolean) =>
-      invoke("library:remove", { id, ...(force !== undefined ? { force } : {}) }),
-    usages: (id: number) => invoke("library:usages", { id }),
+    remove: (id: number) => invoke("library:remove", { id }),
+    restore: (id: number) => invoke("library:restore", { id }),
     relocate: (id: number) => invoke("library:relocate", { id }),
     relocateFolder: (path: string) => invoke("library:relocateFolder", { path }),
     setLinkedAudio: (id: number, path: string | null) =>
@@ -149,7 +148,7 @@ export const api = {
     loadDrafts: () => invoke("editors:loadDrafts", undefined),
   },
   window: {
-    /** Answers main's `close-requested` — see `CloseDecision`. */
+    /** Answers main's `close-requested` (see `CloseDecision`); false when it came too late to count. */
     closeDecision: (decision: CloseDecision) => invoke("window:closeDecision", { decision }),
     /** What is live, kept with main for a page of this window that starts again (`effects/live-copy.ts`). */
     keepLiveCopy: (copy: unknown) => invoke("window:keepLiveCopy", copy),
@@ -163,8 +162,8 @@ export const api = {
     create: (input: UtilitySceneUpsert) => invoke("utility:create", input),
     update: (input: UtilitySceneUpsert & { id: number }) => invoke("utility:update", input),
     duplicate: (id: number, name: string) => invoke("utility:duplicate", { id, name }),
-    remove: (id: number, force = false) => invoke("utility:delete", { id, force }),
-    usages: (id: number) => invoke("utility:usages", { id }),
+    remove: (id: number) => invoke("utility:delete", { id }),
+    restore: (id: number) => invoke("utility:restore", { id }),
     reorder: (ids: number[]) => invoke("utility:reorder", { ids }),
   },
   overlays: {
@@ -172,8 +171,8 @@ export const api = {
     create: (input: PlateUpsert) => invoke("overlay:create", input),
     update: (input: PlateUpsert & { id: number }) => invoke("overlay:update", input),
     duplicate: (id: number, name: string) => invoke("overlay:duplicate", { id, name }),
-    remove: (id: number, force = false) => invoke("overlay:delete", { id, force }),
-    usages: (id: number) => invoke("overlay:usages", { id }),
+    remove: (id: number) => invoke("overlay:delete", { id }),
+    restore: (id: number) => invoke("overlay:restore", { id }),
     reorder: (ids: number[]) => invoke("overlay:reorder", { ids }),
   },
   songs: {
@@ -181,8 +180,8 @@ export const api = {
     create: (input: SongUpsert) => invoke("song:create", input),
     update: (input: SongUpsert & { id: number }) => invoke("song:update", input),
     duplicate: (id: number, title: string) => invoke("song:duplicate", { id, title }),
-    remove: (id: number, force = false) => invoke("song:delete", { id, force }),
-    usages: (id: number) => invoke("song:usages", { id }),
+    remove: (id: number) => invoke("song:delete", { id }),
+    restore: (id: number) => invoke("song:restore", { id }),
     search: (query: string, folder: string | null) => invoke("song:search", { query, folder }),
     listFolder: (path: string) => invoke("song:listFolder", { path }),
     import: () => invoke("song:import", undefined),

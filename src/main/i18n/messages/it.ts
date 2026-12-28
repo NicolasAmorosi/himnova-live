@@ -52,7 +52,7 @@ const it: MainMessages = {
     controlDownRetry: "Riprova",
     controlDownLeave: "Lasciala così",
     closeDeadTitle: "Chiudere Himnova Live?",
-    closeDeadDetail: "La finestra di controllo non risponde e non può mostrare ciò che è in onda. Chiudendo si spengono il proiettore, il palco e l’audio.",
+    closeDeadDetail: "La finestra di controllo non risponde e non può mostrare ciò che è in onda. Chiudendo si spengono il proiettore, il palco, l’audio e l’uscita NDI.",
     closeAnyway: "Chiudi comunque",
     cancel: "Annulla",
   },
@@ -71,27 +71,26 @@ const it: MainMessages = {
     sourceGone: "Il file non è più disponibile: {path}",
     noSlides: "La presentazione non ha prodotto nessuna diapositiva.",
     deckUnreadable: "Impossibile leggere la presentazione appena preparata.",
-    rasterCrashed: "La preparazione del PDF si è interrotta. Prova di nuovo con «Riprova».",
-    rasterHung: "Il PDF ha richiesto troppo tempo per essere preparato. Prova di nuovo con «Riprova».",
-    pdfPassword: "Il PDF è protetto da password e non può essere aperto.",
+    rasterCrashed: "Premi «Riprova»: la preparazione del PDF si è interrotta.",
+    rasterHung: "Premi «Riprova»: il PDF ha richiesto troppo tempo per essere preparato.",
+    pdfPassword: "Togli la password al PDF: protetto non si può aprire.",
     deckPassword:
-      "La presentazione ha una password di apertura. Aprila in PowerPoint, rimuovi la password (File ▸ Informazioni ▸ Proteggi presentazione) e salvala di nuovo.",
+      "Togli la password in PowerPoint. È in File ▸ Informazioni ▸ Proteggi presentazione; poi salvala di nuovo.",
     deckOldFormat:
-      "La presentazione è di PowerPoint 95 o precedente, un formato che Himnova Live non legge. Aprila in un PowerPoint più recente e salvala come .pptx.",
+      "Salvala come .pptx in PowerPoint. È di PowerPoint 95 o precedente, che Himnova Live non legge: aprila in uno più recente.",
+    deckAllHidden:
+      "Mostra le diapositive in PowerPoint. Sono tutte nascoste: clic destro ▸ Nascondi diapositiva, e salvala di nuovo.",
     notAPresentation:
-      "Impossibile aprire il file come presentazione: potrebbe essere danneggiato o non essere una presentazione. Prova ad aprirlo in PowerPoint e a salvarlo di nuovo come .pptx.",
-    deckTooSlow:
-      "La lettura della presentazione ha richiesto troppo tempo. Prova di nuovo con «Riprova».",
+      "Aprila e salvala di nuovo in PowerPoint: potrebbe essere danneggiata o non essere una presentazione.",
+    deckTooSlow: "Premi «Riprova»: la lettura della presentazione ha richiesto troppo tempo.",
     sourceNotResponding:
-      "Il disco o la cartella della presentazione non risponde. Controlla il disco o la rete e prova di nuovo con «Riprova».",
-    pdfUnreadable:
-      "Impossibile aprire il PDF. Prova di nuovo con «Riprova»; se succede ancora, potrebbe essere danneggiato: aprilo nel tuo lettore PDF ed esportalo di nuovo.",
+      "Controlla il disco o la rete: la cartella della presentazione non risponde. Poi premi «Riprova».",
+    pdfUnreadable: "Riprova o esporta di nuovo il PDF: potrebbe essere danneggiato.",
     pdfNotRecorded:
-      "Impossibile preparare il PDF. Prova di nuovo con «Riprova»; se succede ancora, controlla che il file sia ancora al suo posto e che ci sia spazio sul disco.",
+      "Controlla lo spazio sul disco e riprova: impossibile preparare il PDF. Controlla anche che il file sia al suo posto.",
   },
   bible: {
-    unknownFormat:
-      "Formato di «{file}» non riconosciuto. Sono accettati JSON, Zefania/USFX/OSIS XML e moduli SQLite (MyBible, MySword).",
+    unknownFormat: "Formato di «{file}» sconosciuto. Usa JSON, Zefania, USFX, OSIS, MyBible o MySword.",
     zipUnreadable: "Impossibile leggere il file .zip: potrebbe essere incompleto o danneggiato. Scaricalo di nuovo.",
     zipEmpty: "Il .zip non contiene nessun file XML o JSON.",
     sqliteUnreadable: "Impossibile aprire il modulo SQLite: potrebbe essere incompleto o danneggiato. Scaricalo di nuovo.",
@@ -140,15 +139,17 @@ const it: MainMessages = {
     invalid: "Il canto ha dei campi non validi.",
     invalidTitle: "Il titolo del canto non è valido.",
     invalidTheme: "Il tema ha dei campi non validi.",
-    ewNotFound: "Lì non c'è un database dei canti di EasyWorship. Scegli il suo Songs.db, nella cartella Databases\\Data del suo profilo.",
+    ewNotFound:
+      "Lì non ci sono canti di EasyWorship. Scegli il suo Songs.db, nella cartella Databases\\Data del profilo.",
     ewUnreadable: "Non è stato possibile aprire il database dei canti di EasyWorship.",
-    ewOld: "Quello è il database dei canti di un EasyWorship vecchio (2009 o precedente), che Himnova non legge. Da EasyWorship 6 o 7 sì che si importano.",
+    ewOld: "Quei canti sono di EasyWorship 2009 o precedente, che Himnova non legge. Legge la 6 e la 7.",
     importPickTitle: "Scegli i canti da importare",
     importFilter: "Canti (OpenLyrics, SongSelect, ChordPro, OpenLP, EasyWorship)",
     fileMissing: "Il file di questo canto non si trova: è stato spostato o eliminato.",
-    fileChanged: "Il file di questo canto è cambiato fuori da Himnova. Se salvi di nuovo, lo sostituisce ciò che stai modificando; se chiudi senza salvare, resta quello sul disco.",
-    fileTooLong: "Questo canto è più lungo di quanto l'app conserva e si vede tagliato: il suo file non viene riscritto, per non perdere ciò che non è entrato. Modificalo nel programma del file.",
-    fileUnwritable: "Impossibile scrivere il file di questo canto: è aperto in un altro programma, è di sola lettura o manca il permesso? La modifica resta qui: chiudilo e salva di nuovo.",
+    fileChanged: "Se risalvi, sostituisci il file: è cambiato fuori da Himnova.",
+    fileTooLong:
+      "Canto troppo lungo per modificarlo qui: il suo file non è stato toccato. Modificalo nel suo programma.",
+    fileUnwritable: "File non salvato; la modifica resta. È aperto altrove o senza permesso?",
     openLpUnreadable: "Quel file non è un database dei canti di OpenLP (songs.sqlite) o non è stato possibile aprirlo.",
     usageSaveTitle: "Salva il rapporto CCLI",
     usageFileName: "Rapporto CCLI",

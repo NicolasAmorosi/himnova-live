@@ -202,7 +202,8 @@ export function reattachBackgrounds(media: MediaRepo, folder: string, shipped: s
     everyMainMessages().flatMap((messages) => Object.entries(messages.look.backgrounds).map(([id, name]) => [name, id])),
   );
   let moved = 0;
-  for (const asset of [...media.list("image"), ...media.list("video")]) {
+  // Out of the library too: a look may still be drawn over one (2026-12-22).
+  for (const asset of [...media.list("image", true), ...media.list("video", true)]) {
     const parts = asset.path.split(/[\\/]/);
     const file = parts.at(-1)!;
     const target = path.join(folder, file);

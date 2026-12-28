@@ -12,6 +12,9 @@ const STREAM_TAB = "El NDI® tiene su propia pestaña, Configuración ▸ Transm
 const STAGE_LYRICS =
   "En el escenario, la vista «Músicos» muestra las canciones y los versículos como letra grande: arriba lo que se canta, abajo y más chico lo que sigue, y al pie la cuenta, la hora y en qué parte van («2/12» o la cita). Las presentaciones y los videos se ven más grandes.";
 
+const LIBRARY_APART =
+  "Quitar algo de la biblioteca ya no lo saca de los programas, de PREVIEW ni de lo que está en vivo. Se hace sin preguntar, y «Deshacer» lo devuelve.";
+
 // The suite skips it on every launch (`--no-whats-new`); here it runs as it does for a church.
 test.use({ chromiumArgs: ["--whats-new"] });
 
@@ -117,7 +120,7 @@ test("a profile that saw 2.10 is told only what came after: what goes live leave
   await expect(shown).toBeHidden();
 });
 
-test("a profile that saw 2.11 is told 2.12's to 2.16's smaller changes, in one summary alone", async ({ app }) => {
+test("a profile that saw 2.11 is told 2.12's to 2.17's smaller changes, in one summary alone", async ({ app }) => {
   await app.invoke("settings:set", { "ui.whatsNewSeen": "2.11" });
   await app.quit();
   const updated = await relaunch(app);
@@ -136,12 +139,13 @@ test("a profile that saw 2.11 is told 2.12's to 2.16's smaller changes, in one s
   await expect(shown.getByText(NEXT_IN_PREVIEW)).toBeVisible();
   await expect(shown.getByText(STREAM_TAB)).toBeVisible();
   await expect(shown.getByText(STAGE_LYRICS)).toBeVisible();
+  await expect(shown.getByText(LIBRARY_APART)).toBeVisible();
   await expect(shown.getByText("Un Enter de más sobre el himno al aire ya no lo vuelve a empezar.")).toHaveCount(0);
   await shown.getByRole("button", { name: "Listo", exact: true }).click();
   await expect(shown).toBeHidden();
 });
 
-test("a profile that saw 2.12 is told 2.12.1's to 2.16's smaller changes", async ({ app }) => {
+test("a profile that saw 2.12 is told 2.12.1's to 2.17's smaller changes", async ({ app }) => {
   await app.invoke("settings:set", { "ui.whatsNewSeen": "2.12" });
   await app.quit();
   const updated = await relaunch(app);
@@ -157,17 +161,19 @@ test("a profile that saw 2.12 is told 2.12.1's to 2.16's smaller changes", async
   await expect(shown).toBeHidden();
 });
 
-test("a profile that saw 2.15 is told only 2.16's smaller changes, «En esta versión»", async ({ app }) => {
-  await app.invoke("settings:set", { "ui.whatsNewSeen": "2.15" });
+test("a profile that saw 2.16 is told only 2.17's smaller changes, «En esta versión»", async ({ app }) => {
+  await app.invoke("settings:set", { "ui.whatsNewSeen": "2.16" });
   await app.quit();
   const updated = await relaunch(app);
   const shown = news(updated);
   await expect(shown).toBeVisible();
-  await expect(shown.getByText("Lo nuevo de la 2.16")).toBeVisible();
+  await expect(shown.getByText("Lo nuevo de la 2.17")).toBeVisible();
   await expect(shown.getByText("En esta versión", { exact: true })).toBeVisible();
-  await expect(shown.getByText(STAGE_LYRICS)).toBeVisible();
-  await expect(shown.getByText(STREAM_TAB)).toHaveCount(0);
-  await shown.getByRole("button", { name: "Listo", exact: true }).click();
+  await expect(shown.getByText(LIBRARY_APART)).toBeVisible();
+  await expect(shown.getByText(STAGE_LYRICS)).toHaveCount(0);
+  // One summary and nothing to lose: no count of steps, and Escape closes it (2026-12-22).
+  await expect(shown.getByText("Paso 1 de 1")).toHaveCount(0);
+  await updated.control.keyboard.press("Escape");
   await expect(shown).toBeHidden();
 });
 
@@ -206,7 +212,7 @@ test.describe("a new profile", () => {
     await settings.getByRole("button", { name: "Ver novedades" }).click();
     await expect(news(again)).toBeVisible();
     await expect(settings).toBeHidden();
-    // The latest (2.16) is a summary alone: its one step is the last, closed by finishing it.
+    // The latest (2.17) is a summary alone: its one step is the last, closed by finishing it.
     await news(again).getByRole("button", { name: "Listo", exact: true }).click();
     await expect(news(again)).toHaveCount(0);
   });

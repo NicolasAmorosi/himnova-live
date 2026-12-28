@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import type { MediaAsset } from "../../src/shared/types/media";
 import { expect, relaunch, test, type WorshipApp } from "./support/app";
 
 // The one spec that starts like a church's first launch: with the look.
@@ -86,33 +87,31 @@ test("a factory theme edited and another deleted stay that way after a restart, 
   await expect(capitals(again.editor)).toBeChecked();
 });
 
-test("the «Noche» image LOGO and the verse are drawn over goes only after a warning naming them, and leaves nothing broken (owner, 2026-11-06)", async ({
+test("the «Noche» image goes from the library without a question, and LOGO and the verse stay drawn over it (owner, 2026-12-22)", async ({
   app,
 }) => {
+  const id = (await app.invoke<MediaAsset[]>("library:list", { kind: "image" })).find((asset) => asset.name === "Noche")!.id;
   await app.openResources("Medios", "Imágenes");
   const images = app.control.getByRole("tabpanel", { name: "Imágenes" });
   await images.getByRole("button", { name: "Noche" }).first().click();
   await images.getByRole("button", { name: "Quitar", exact: true }).click();
-  // In use as a background: refused, with a way through whose question names the looks drawn over it.
-  await app.control.getByRole("status").filter({ hasText: "se usa como fondo" }).getByRole("button", { name: "Quitar igualmente" }).click();
-  const confirm = app.control.getByRole("dialog", { name: "¿Quitar igualmente?" });
-  await expect(confirm.getByText("Fondo del LOGO")).toBeVisible();
-  await expect(confirm.getByText("Fondo del versículo")).toBeVisible();
-  await confirm.getByRole("button", { name: "Quitar igualmente" }).click();
   await expect(images.getByRole("button", { name: "Noche" })).toHaveCount(0);
+  await expect(app.control.getByRole("dialog")).toHaveCount(0);
 
-  // LOGO and the verse go on without it, never drawing a picture that is gone.
+  // Drawn over the same picture as before, and none that is gone.
+  const night = `img[src^="worship://asset/${id}"]`;
   const broken = (projector: Page) =>
     projector.evaluate(() => [...document.images].filter((img) => img.complete && img.naturalWidth === 0).map((img) => img.src));
   await app.control.getByRole("button", { name: "LOGO", exact: true }).first().click();
   const projector = await app.projector();
-  await projector.waitForTimeout(800);
+  await expect(projector.locator(night).first()).toBeVisible();
   expect(await broken(projector)).toEqual([]);
 
   await app.openChapter("Juan 3");
   await app.control.getByRole("listitem").filter({ hasText: /de tal manera amó Dios al mundo/ }).click();
   await app.goLive();
   await expect(projector.getByText(/Porque de tal manera amó Dios al mundo/)).toBeVisible();
+  await expect(projector.locator(night).first()).toBeVisible();
   await projector.waitForTimeout(800);
   expect(await broken(projector)).toEqual([]);
 });

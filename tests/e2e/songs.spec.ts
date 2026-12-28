@@ -77,7 +77,9 @@ test("a linked folder shows its song files, and editing one of them writes the f
     await dialog(app).getByRole("button", { name: "Cerrar" }).first().click();
 
     await tab(app).getByRole("button", { name: "Desvincular carpeta" }).click();
-    await dialog(app).getByRole("button", { name: "Desvincular carpeta" }).click();
+    await toast(app, `«${path.basename(folder)}» ya no está en esta pestaña`).getByRole("button", { name: "Deshacer" }).click();
+    await expect(songRows(app)).toHaveText([/Roca de los siglos/]);
+    await tab(app).getByRole("button", { name: "Desvincular carpeta" }).click();
     await expect(songRows(app)).toHaveText([/Cristo me ama/]);
     expect(fs.existsSync(file)).toBe(true);
   } finally {
@@ -115,9 +117,8 @@ test("a song imported from a file is saved into that file, and ✕ deletes it bu
     await dialog(app).getByRole("button", { name: "Cerrar" }).first().click();
 
     await tab(app).getByRole("button", { name: "Eliminar canción" }).click();
-    await expect(dialog(app)).toContainText("Su archivo queda en el disco");
-    await dialog(app).getByRole("button", { name: "Eliminar", exact: true }).click();
     await expect(songRows(app)).toHaveCount(0);
+    await expect(dialog(app)).toHaveCount(0);
     expect(fs.existsSync(file)).toBe(true);
   } finally {
     fs.rmSync(folder, { recursive: true, force: true });
@@ -265,7 +266,7 @@ test("in the editor the caret in the lyrics and the slides go together", async (
   await expect(editor.getByText("5/6 · Estrofa 1")).toBeVisible();
 });
 
-test("a song in the order of service comes back after a restart, and deleting it asks", async ({ app }) => {
+test("a song in the order of service comes back after a restart, and deleting it from the library leaves it there", async ({ app }) => {
   await createSong(app, "Sublime gracia", GRACIA);
   await songRows(app).first().click();
   await tab(app).getByRole("button", { name: "Agregar al programa" }).click();
@@ -275,7 +276,7 @@ test("a song in the order of service comes back after a restart, and deleting it
   const again = await relaunch(app);
   await expect(scheduleRows(again)).toHaveText([/Sublime gracia/]);
 
-  // A saved program sings it: deleting names the program first.
+  // A saved program sings it too: deleting asks nothing and touches neither (owner, 2026-12-22).
   const [song] = await again.invoke<{ id: number }[]>("song:list");
   await again.invoke("programs:save", { name: "Domingo", items: [{ kind: "song", songId: song!.id, title: null }] });
   await again.openResources("Canciones");
@@ -283,11 +284,19 @@ test("a song in the order of service comes back after a restart, and deleting it
   await tab(again).getByRole("button", { name: "Editar canción" }).click();
   await dialog(again).getByRole("button", { name: "Más acciones" }).click();
   await again.control.getByRole("menuitem", { name: "Eliminar", exact: true }).click();
-  const confirm = again.control.getByRole("dialog", { name: "¿Eliminar esta canción?" });
-  await expect(confirm.getByText("Domingo")).toBeVisible();
-  await confirm.getByRole("button", { name: "Eliminar igualmente" }).click();
   await expect(tab(again).getByText("Todavía no hay canciones")).toBeVisible();
-  await expect(scheduleRows(again)).toHaveCount(0);
+  await expect(again.control.getByRole("dialog")).toHaveCount(0);
+  await expect(scheduleRows(again)).toHaveText([/Sublime gracia/]);
+  const [saved] = await again.invoke<{ itemCount: number }[]>("programs:list");
+  expect(saved?.itemCount).toBe(1);
+
+  // Launched again, it is still sung from its row.
+  await again.quit("close");
+  const third = await relaunch(again);
+  await third.openResources("Canciones");
+  await expect(tab(third).getByText("Todavía no hay canciones")).toBeVisible();
+  await scheduleRows(third).first().dblclick();
+  await expect((await third.projector()).getByText(/Sublime gracia/).first()).toBeVisible();
 });
 
 test("I jumps to the intro and R to the pre-chorus, Shift to the previous time (owner, 2026-11-17)", async ({ app }) => {
@@ -714,7 +723,7 @@ test("the live song edited so the slide on air is gone and its section leaves th
   await expect(projector.locator("[data-song-block]").last()).not.toBeEmpty();
 });
 
-test("the live song deleted from the library stays up and the keys still walk it; its schedule row goes", async ({ app }) => {
+test("the live song deleted from the library stays up and the keys still walk it; its schedule row stays too", async ({ app }) => {
   await createSong(app, "Borrar en vivo", "[Estrofa 1]\nuno\n\n[Coro]\ncoro");
   await songRows(app).first().click();
   await tab(app).getByRole("button", { name: "Agregar al programa" }).click();
@@ -726,11 +735,9 @@ test("the live song deleted from the library stays up and the keys still walk it
   // It left PREVIEW, and the Songs footer with it, when it went out (owner, 2026-11-15): picked again.
   await songRows(app).first().click();
   await tab(app).getByRole("button", { name: "Eliminar canción" }).click();
-  const confirm = app.control.getByRole("dialog", { name: "¿Eliminar esta canción?" });
-  await expect(confirm).toContainText("La canción está en vivo");
-  await confirm.getByRole("button", { name: "Eliminar", exact: true }).click();
   await expect(songRows(app)).toHaveCount(0);
-  await expect(scheduleRows(app)).toHaveCount(0);
+  await expect(app.control.getByRole("dialog")).toHaveCount(0);
+  await expect(scheduleRows(app)).toHaveText([/Borrar en vivo/]);
   await expect(tab(app).getByRole("button", { name: "Editar canción" })).toBeDisabled();
   // What is projected stays until something else goes live.
   await expect(projector.getByText("uno", { exact: true })).toBeVisible();
@@ -738,6 +745,28 @@ test("the live song deleted from the library stays up and the keys still walk it
   await expect(projector.getByText("coro", { exact: true })).toBeVisible();
   await app.control.keyboard.press("1");
   await expect(projector.getByText("uno", { exact: true })).toBeVisible();
+});
+
+test("Delete removes the chosen song, and a row taken out before it still comes back and saves (2026-12-22)", async ({ app }) => {
+  await createSong(app, "Se va", "[Estrofa 1]\nuno");
+  await songRows(app).first().click();
+  await tab(app).getByRole("button", { name: "Agregar al programa" }).click();
+  await scheduleRows(app).first().click();
+  await app.control.keyboard.press("Delete");
+  await expect(scheduleRows(app)).toHaveCount(0);
+  // Held by the pointer, as someone reading it does, while the song itself goes.
+  const undoRow = toast(app, "Se quitó del programa").getByRole("button", { name: "Deshacer" });
+  await undoRow.hover();
+  await songRows(app).first().dispatchEvent("click");
+  await app.control.keyboard.press("Delete");
+  await expect(songRows(app)).toHaveCount(0);
+  await undoRow.click();
+  await expect(scheduleRows(app)).toHaveText([/Se va/]);
+
+  await app.control.getByRole("button", { name: "Guardar", exact: true }).click();
+  await app.control.getByRole("dialog", { name: "Programas" }).getByRole("textbox", { name: "Nombre" }).fill("Culto");
+  await app.control.keyboard.press("Enter");
+  await expect(toast(app, "Se guardó «Culto»")).toBeVisible();
 });
 
 test("a song whose order names only sections that do not exist is projected as written, and the editor says so", async ({ app }) => {

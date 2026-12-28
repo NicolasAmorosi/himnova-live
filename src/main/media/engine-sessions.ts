@@ -1,4 +1,5 @@
 import type { BrowserWindow, WebContents } from "electron";
+import { access } from "node:fs/promises";
 import { engineAssetIdOfUrl, engineClipOfUrl, linkedAudioAssetIdOfUrl, liveEngineFrameKey, previewEngineFrameKey } from "@shared/urls";
 import type { MediaCommand, MediaTarget, PreviewEngineVideo } from "@shared/types/projection";
 import { getMediaRepo, getSlidesRepo } from "../services/repos";
@@ -143,6 +144,14 @@ function fellBackToChromium(url: string, error: EngineError): boolean {
   return true;
 }
 
+/** A song's video background stands still: its file may be gone (a USB stick pulled out), which leaves a loop frozen.
+ *  Its position goes to no one, so the look at the file is here and not in the control window (`noticeEarlyEnd`). */
+function sayIfGone(url: string): void {
+  const assetId = engineAssetIdOfUrl(url);
+  const file = assetId === null ? null : getMediaRepo().getPathById(getMediaRepo().survivingId(assetId));
+  if (file) void access(file).catch(() => broadcast("media-read-failed", { url }));
+}
+
 /** The live sessions' `media-status` and `media-error`, as the projector's own elements report them. */
 function liveEvents(session: Session, target: MediaTarget, isCurrent: () => boolean): EngineEvents {
   return {
@@ -153,7 +162,9 @@ function liveEvents(session: Session, target: MediaTarget, isCurrent: () => bool
       if (!isCurrent()) return;
       const { next, nudge } = watchStall(session.stall ?? null, status, session.paused, Date.now());
       session.stall = next;
-      if (nudge && isCurrent()) {
+      // A video is never sought: mpv's position is that of the picture on screen, and a screen recording or a video of
+      // photos holds one for seconds. Sought there, it went 3 s back, sound and all, at every still picture.
+      if (nudge && (nudge === "resume" || target.kind === "audio") && isCurrent()) {
         console.warn(`[engine] live ${target.kind} should play but stays at ${status.time}s, ${nudge}: ${session.url}`);
         if (nudge === "resume") session.engine?.setPaused(false);
         else session.engine?.seek(status.time);
@@ -224,12 +235,19 @@ function syncVideo(target: VideoTarget, want: LiveEngineState | null, windows: (
     const fresh: Session = { engine: null, url: want.url, epoch: want.epoch, paused: want.paused, volume: want.volume, loop: want.loop };
     session = videos[target] = fresh;
     const isCurrent = () => videos[target] === fresh;
-    // A background reports no position (nothing in the control window follows it), only a failure;
+    // A background's position goes to no one (nothing in the control window follows it), only its failures;
     // and its audio is never even decoded, like PREVIEW's.
     const events: EngineEvents =
       target === "songVideo"
         ? {
             ...pictureExpected(true, fresh, { kind: "songVideo" }, isCurrent),
+            status: (status) => {
+              if (!isCurrent()) return;
+              const { next, nudge } = watchStall(fresh.stall ?? null, status, fresh.paused, Date.now());
+              fresh.stall = next;
+              // Looked at, never sought: a background of still pictures (one every 5 s, say) stands still on each.
+              if (nudge) sayIfGone(fresh.url);
+            },
             error: (error) => {
               if (!isCurrent()) return;
               console.warn("[engine] live songVideo", error.code, error.detail);

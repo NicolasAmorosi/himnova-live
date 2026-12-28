@@ -117,7 +117,7 @@ test("the first launch of the day takes the daily copy once the window is up (au
   await expect(dialog.getByRole("radio")).toContainText("Copia · 1 programa · 0 canciones");
 });
 
-test("with unsaved work, restoring asks first, and «Cancelar» keeps everything as it was", async ({ app }) => {
+test("with unsaved work, the restore says so where the copy is chosen, once, and «Cancelar» keeps everything as it was", async ({ app }) => {
   await app.invoke("library:add", { kind: "image", paths: [fixture("photo.png")] });
   await app.previewFile("Imágenes", "photo");
   await app.control.getByRole("tabpanel", { name: "Imágenes" }).getByRole("button", { name: "Agregar al programa" }).click();
@@ -126,12 +126,9 @@ test("with unsaved work, restoring asks first, and «Cancelar» keeps everything
   await expect(toast(app, /^Copia hecha: /)).toBeVisible();
 
   const dialog = await openRestore(app);
-  await dialog.getByRole("button", { name: "Restaurar y reiniciar" }).click();
-  const question = app.control.getByRole("dialog", { name: "¿Restaurar y reiniciar?" });
-  await expect(question).toContainText("cambios sin guardar");
-  await question.getByRole("button", { name: "Cancelar" }).click();
+  await expect(dialog).toContainText("cambios sin guardar");
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
 
-  await expect(question).toBeHidden();
-  await expect(dialog).toBeVisible();
+  await expect(dialog).toBeHidden();
   expect(fs.existsSync(path.join(app.profile, "backups", "restore-pending"))).toBe(false);
 });

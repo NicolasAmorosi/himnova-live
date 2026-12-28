@@ -16,5 +16,8 @@
   a restyle) without checking the right side of the slide repaints — or move the SVG off EMU to
   smaller user units first. That is also why `slide-models.ts` decodes every picture BEFORE handing
   a model out: a picture arriving after mount is exactly an in-place update.
+- Decoding was not enough: with the `Image` gone, Chromium drops the picture (its memory cache holds nothing by itself,
+  and a `worship://` answer is not in the HTTP cache), and the slide's own `<image>` fetches it again AFTER the first
+  paint: one white frame, on the projector and over NDI. The outputs hold the last pictures (`held`, 2026-12-25).
 
-**Last updated:** 2026-10-26
+**Last updated:** 2026-12-25

@@ -75,7 +75,9 @@ type Editing =
 /** `schedule`: the schedule being worked on has unsaved changes, and `go`
  *  would replace it. */
 type Pending =
-  | { kind: "leave"; go: () => void }
+  /** `opens`: another program replaces the schedule after it, whose own unsaved changes (`schedule`) are asked about in
+   *  the same question. It was two in a row, with the same title (2026-12-22 audit, UX-05). */
+  | { kind: "leave"; go: () => Promise<void> | void; opens?: true; schedule?: boolean }
   | { kind: "delete"; program: ProgramSummary }
   | { kind: "schedule"; go: () => Promise<void> };
 
@@ -84,6 +86,11 @@ const draftOf = (program: ProgramSummary): Draft => ({
   favorite: program.favorite,
   name: program.name,
   notes: program.notes ?? "",
+});
+const metaOf = (draft: Draft): ProgramMetaInput => ({
+  favorite: draft.favorite,
+  name: draft.name.trim(),
+  notes: draft.notes.trim() || null,
 });
 const savedEditing = (program: ProgramSummary): Editing => ({
   kind: "saved",
@@ -341,12 +348,31 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
     setEditing((current) => (current ? { ...current, draft: { ...current.draft, ...next } } : current));
 
   function requestOpen(id: number) {
-    leaveEditing(() =>
-      guardSchedule(async () => {
-        await openProgram(id);
-        onOpenChange(false);
-      }),
-    );
+    const go = async () => {
+      await openProgram(id);
+      onOpenChange(false);
+    };
+    if (dirty) setPending({ kind: "leave", go, opens: true, schedule: hasUnsavedChanges() });
+    else guardSchedule(go);
+  }
+
+  /** «Guardar» in the question on the way out: the row's details, the schedule's rows, or both. Absent when one of them
+   *  cannot be saved from there: a program with no row needs a name, and a new name may be taken, which asks. */
+  const row = pending?.kind === "leave" ? editing : null;
+  const savesSchedule = pending?.kind === "schedule" || (pending?.kind === "leave" && pending.schedule === true);
+  const canSavePending =
+    (pending?.kind === "leave" || pending?.kind === "schedule") &&
+    // `!dirty`: its details were saved and the schedule then was not, which is still there to save.
+    (row === null || !dirty || (row.kind === "saved" && canSave && metaOf(row.draft).name === row.program.name)) &&
+    (!savesSchedule || currentProgramId !== null);
+  async function savePending(): Promise<boolean> {
+    if (row?.kind === "saved" && dirty) {
+      const saved = await updateProgramMeta(row.program.id, metaOf(row.draft));
+      if (!saved) return false;
+      setEditing(savedEditing(saved));
+      await refreshList();
+    }
+    return !savesSchedule || (await saveCurrentProgram());
   }
 
   async function toggleFavorite(program: ProgramSummary) {
@@ -369,11 +395,7 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
 
   async function handleSave() {
     if (!editing || !canSave) return;
-    const meta: ProgramMetaInput = {
-      favorite: editing.draft.favorite,
-      name: editing.draft.name.trim(),
-      notes: editing.draft.notes.trim() || null,
-    };
+    const meta = metaOf(editing.draft);
     // Another program by that name: asked first. It was saved as a second one, identical in the list, without a word
     // (2026-11-15 audit, U13; owner, 2026-11-16: warn and offer to replace).
     const name = meta.name.toLocaleLowerCase();
@@ -411,6 +433,11 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
             ? await createProgramFromCurrent(into ? { ...meta, favorite: into.favorite } : meta, into?.id)
             : await createProgram(meta, false);
       if (!saved) return;
+      // The schedule being worked on has its name: back to it (owner, 2026-12-22).
+      if (editing.kind === "create") {
+        onOpenChange(false);
+        return;
+      }
       const list = await refreshList();
       setEditing(savedEditing(list?.find((p) => p.id === saved.id) ?? saved));
     } finally {
@@ -780,11 +807,11 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
         confirmLabel={
           pending?.kind === "delete"
             ? t("common.delete")
-            : pending?.kind === "schedule"
+            : pending?.kind === "schedule" || pending?.opens
               ? t("programs.discardConfirm")
               : t("programs.leave")
         }
-        danger={pending?.kind === "delete"}
+        danger
         description={
           pending?.kind === "delete" ? (
             <>
@@ -793,17 +820,16 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
             </>
           ) : pending?.kind === "schedule" ? (
             t("programs.discardWarning")
+          ) : pending?.schedule ? (
+            // A schedule with no row yet is one thing, not two.
+            editing?.kind === "saved" ? t("programs.leaveBothBody", { name: editing.program.name }) : t("programs.discardWarning")
           ) : (
             t("programs.leaveBody")
           )
         }
         onConfirm={async () => {
           if (!pending) return;
-          if (pending.kind === "leave") {
-            pending.go();
-            return;
-          }
-          if (pending.kind === "schedule") {
+          if (pending.kind !== "delete") {
             await pending.go();
             return;
           }
@@ -813,18 +839,14 @@ export function ProgramsModal({ initialMode, onOpenChange, open }: ProgramsModal
           setEditing(next ? savedEditing(next) : null);
         }}
         onOpenChange={(next) => {
-          // Leaving a changed row to open a program asks twice — first for the
-          // row, then for the schedule — and the second question is set by the
-          // first one's `go`: closing must not clear it.
-          const shown = pending;
-          if (!next) setPending((current) => (current === shown ? null : current));
+          if (!next) setPending(null);
         }}
         // The schedule's changes can be saved first when the open program has
         // its row, like closing the app (owner, 2026-11-06); a never-saved
         // one needs a name, which is this screen's «Guardar».
-        onSave={pending?.kind === "schedule" && currentProgramId !== null ? saveCurrentProgram : undefined}
+        onSave={canSavePending ? savePending : undefined}
         open={pending !== null}
-        saveLabel={t("programs.saveAndOpen")}
+        saveLabel={pending?.kind === "leave" && !pending.opens ? undefined : t("programs.saveAndOpen")}
         title={
           pending?.kind === "delete"
             ? t("programs.deleteTitle")

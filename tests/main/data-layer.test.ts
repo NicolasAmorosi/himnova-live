@@ -40,10 +40,9 @@ import { DEFAULT_SETTINGS, SETTINGS_VALIDATORS, isSettingsKey } from "../../src/
 import { BUILTIN_BIBLE_CODE, SLIDES_CONVERTER_VERSION, SLIDES_MODEL_VERSION, SLIDES_NATIVE_VERSION } from "../../src/shared/constants";
 import { defaultUtilityScenes } from "../../src/shared/types/utility";
 import mainEs from "../../src/main/i18n/messages/es";
-import { removeOverlayPlate, removeUtilityScene } from "../../src/main/services/removal";
+import { purgeRemoved } from "../../src/main/services/removal";
 import { upsertFile } from "./support/upsert-file";
 import { DEFAULT_PLATE_STYLE, type Plate } from "../../src/shared/types/overlay";
-import { IpcError } from "../../src/shared/ipc/result";
 import type { UtilityScene } from "../../src/shared/types/utility";
 import { buildLegacyPpt } from "../fixtures/legacy-ppt";
 import type { ProgramItemUpsert, ProgramSummary } from "../../src/shared/types/program";
@@ -1037,7 +1036,8 @@ describe("Utility scenes", { shuffle: false }, () => {
   test("deleting every scene does NOT bring them back on the next launch", () => {
     // The whole reason the flag exists rather than a row count: an operator
     // who deletes a scene must be rid of it.
-    for (const scene of utilityRepo.list()) utilityRepo.delete(scene.id);
+    for (const scene of utilityRepo.list()) utilityRepo.setRemoved(scene.id, true);
+    purgeRemoved();
     assert(utilityRepo.isEmpty(), "the fixture must start this case with an empty table");
     seedUtilityScenes(utilityRepo, settingsRepo);
     assert(utilityRepo.isEmpty(), "an already-seeded database must never be re-seeded");
@@ -1131,10 +1131,9 @@ describe("Utility scenes", { shuffle: false }, () => {
  * F3: a time scene as a row of the order of service.
  *
  * The three things only the database can answer — the widened CHECK
- * constraint, the `ON DELETE restrict` FK and what a forced delete actually
- * does — plus the draft's dead-reference filter, which is the one place a
- * deleted scene can still be referenced (a draft is a JSON blob no constraint
- * can reach).
+ * constraint and what survives a scene taken out of the library — plus the
+ * draft's dead-reference filter, which is the one place a deleted scene can
+ * still be referenced (a draft is a JSON blob no constraint can reach).
  */
 describe("A time scene as an order-of-service item", { shuffle: false }, () => {
   useFreshDatabase();
@@ -1179,27 +1178,11 @@ describe("A time scene as an order-of-service item", { shuffle: false }, () => {
     ).toThrow(/CHECK constraint failed/);
   });
 
-  test("deleting a scene a saved program uses is refused, and names the program", () => {
-    const usages = programsRepo.findSceneUsages(scene.id);
-    assert(usages.length === 1, `expected exactly one program to use the scene, got ${usages.length}`);
-    assert(usages[0]!.programName === program.name, "the usage must carry the program's name, not just its id");
-    assert(usages[0]!.itemCount === 2, `expected both items counted, got ${usages[0]!.itemCount}`);
-
-    // The FK rejection surfaces as a code the renderer can act on, never as a
-    // raw SQLite error — the confirmation has to tell this case apart from a
-    // real failure.
-    expect(() => removeUtilityScene(scene.id, false)).toThrow(IpcError);
-    assert(utilityRepo.get(scene.id) !== null, "a refused delete must leave the scene exactly where it was");
-  });
-
-  test("a forced delete removes the referencing items and the scene together", () => {
-    removeUtilityScene(scene.id, true);
-    assert(utilityRepo.get(scene.id) === null, "a forced delete must remove the scene");
-    assert(
-      programsRepo.load(program.id).items.length === 0,
-      "a forced delete must take the items that referenced it with it",
-    );
-    assert(programsRepo.findSceneUsages(scene.id).length === 0, "nothing may still reference a deleted scene");
+  test("a scene taken out of the library stays in the program that has it", () => {
+    utilityRepo.setRemoved(scene.id, true);
+    purgeRemoved();
+    expect(utilityRepo.get(scene.id)).toEqual({ ...scene, removed: true });
+    expect(programsRepo.load(program.id).items).toHaveLength(2);
   });
 
   test("the draft drops an item pointing at a deleted scene", () => {
@@ -1211,9 +1194,9 @@ describe("A time scene as an order-of-service item", { shuffle: false }, () => {
       notes: null,
       items: [
         { kind: "utility", utilitySceneId: liveScene.id, title: null },
-        // `scene` was force-deleted above: an FK protects a saved program, but
-        // a draft is JSON and nothing can protect it but this filter.
-        { kind: "utility", utilitySceneId: scene.id, title: null },
+        // An FK protects a saved program, but a draft is JSON and nothing
+        // can protect it but this filter.
+        { kind: "utility", utilitySceneId: 999_999, title: null },
       ],
       updatedAt: Date.now(),
     });
@@ -1273,28 +1256,31 @@ describe("An overlay plate as an order-of-service item", { shuffle: false }, () 
     ).toThrow(/CHECK constraint failed/);
   });
 
-  test("deleting a plate a saved program uses is refused, and names the program", () => {
-    const usages = programsRepo.findPlateUsages(plate.id);
-    assert(usages.length === 1 && usages[0]!.programName === program.name, JSON.stringify(usages));
-    expect(() => removeOverlayPlate(plate.id, false)).toThrow(IpcError);
-    assert(getOverlaysRepo().get(plate.id) !== null, "a refused delete must leave the plate where it was");
-  });
-
-  test("a forced delete removes the referencing items and the plate together, and the draft drops it", () => {
-    removeOverlayPlate(plate.id, true);
-    assert(getOverlaysRepo().get(plate.id) === null, "a forced delete must remove the plate");
-    assert(programsRepo.load(program.id).items.length === 0, "its program rows must go with it");
-
+  test("a plate taken out of the library stays in the program, and in the draft", () => {
     const draftRepo = new DraftRepo(db);
+    const drafted = getOverlaysRepo().duplicate(plate.id, "Solo en el borrador");
     draftRepo.save({
       programId: null,
       name: "Culto sin guardar",
       notes: null,
-      items: [{ kind: "plate", overlayPlateId: plate.id, title: null }],
+      items: [
+        { kind: "plate", overlayPlateId: drafted.id, title: null },
+        { kind: "plate", overlayPlateId: 999_999, title: null },
+      ],
       updatedAt: Date.now(),
     });
-    assert(draftRepo.load()?.items.length === 0, "a draft row pointing at a deleted plate must be dropped");
+    getOverlaysRepo().setRemoved(plate.id, true);
+    getOverlaysRepo().setRemoved(drafted.id, true);
+    purgeRemoved();
+
+    expect(getOverlaysRepo().get(plate.id)).toEqual({ ...plate, removed: true });
+    expect(programsRepo.load(program.id).items).toHaveLength(1);
+    // The one no plate answers for is dropped; the removed one is not.
+    expect(draftRepo.load()?.items).toEqual([{ kind: "plate", overlayPlateId: drafted.id, title: null }]);
+
     draftRepo.clear();
+    purgeRemoved();
+    expect(getOverlaysRepo().get(drafted.id)).toBeNull();
   });
 });
 

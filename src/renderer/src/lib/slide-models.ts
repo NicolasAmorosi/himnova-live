@@ -11,7 +11,14 @@ import { fontsChanged } from "@renderer/components/shared/slide-view/slide-metri
  * shows a picture arriving after its slide. Neighbouring slides are asked for
  * ahead of time (`OutputView`'s preload), which is what makes a change instant.
  */
-const ready = new Map<string, SlideModel>();
+const ready = new Map<string, { model: SlideModel; parts: string[] }>();
+/** The pictures of the last slides asked for, by model url, oldest first: held, because Chromium lets go of a picture
+ *  nobody holds. The `<image>` of a slide seen before then fetched its own again, and the slide was painted without it
+ *  first: a white flash on 2 of every 3 changes back to it (measured 2026-12-25), and the repaint that followed can stop short of
+ *  the right edge (`ModelSlide`). */
+const held = new Map<string, HTMLImageElement[]>();
+/** The slide on air, its neighbours (`OutputView`'s preload) and the last few. */
+const HELD_SLIDES = 8;
 const pending = new Map<string, Promise<SlideModel | null>>();
 /** Each embedded font's load, by url: a second slide of the deck waits for the one the first started. */
 const fontLoads = new Map<string, Promise<void>>();
@@ -32,26 +39,56 @@ export function partResolver(modelUrl: string): (part: string) => string {
 }
 
 export function peekSlideModel(url: string): SlideModel | null {
-  return ready.get(url) ?? null;
+  return ready.get(url)?.model ?? null;
+}
+
+/** The model, only when its first paint has every picture: what the projector and NDI ask for. A tile and the control
+ *  window's monitors draw what there is: the grids beside them go through far more slides than are held. */
+export function peekWholeSlide(url: string): SlideModel | null {
+  const slide = ready.get(url);
+  return slide && (slide.parts.length === 0 || held.has(url)) ? slide.model : null;
+}
+
+function hold(url: string, pictures: HTMLImageElement[]): void {
+  if (pictures.length === 0) return;
+  held.delete(url);
+  held.set(url, pictures);
+  for (const oldest of held.keys()) {
+    if (held.size <= HELD_SLIDES) return;
+    held.delete(oldest);
+  }
 }
 
 export function loadSlideModel(url: string): Promise<SlideModel | null> {
-  const done = ready.get(url);
-  if (done) return Promise.resolve(done);
+  const whole = peekWholeSlide(url);
+  if (whole) {
+    hold(url, held.get(url) ?? []);
+    return Promise.resolve(whole);
+  }
   const inFlight = pending.get(url);
   if (inFlight) return inFlight;
   const promise = (async (): Promise<SlideModel | null> => {
     try {
-      const response = await fetch(url);
-      if (!response.ok) return null;
-      const model = (await response.json()) as SlideModel;
+      let model = peekSlideModel(url);
+      if (!model) {
+        const response = await fetch(url);
+        if (!response.ok) return null;
+        model = (await response.json()) as SlideModel;
+      }
       const deckId = deckIdOfUrl(url) ?? 0;
       const named = namedFonts(model);
+      const parts = pictureParts(model);
+      const pictures = parts.map((part) => {
+        const image = new Image();
+        image.src = deckPartUrl(deckId, part);
+        return image;
+      });
       await Promise.race([
-        Promise.all([registerFonts(deckId, model, named.families), loadFaces(named.shorthands), warmPictures(model, partResolver(url))]),
+        Promise.all([registerFonts(deckId, model, named.families), loadFaces(named.shorthands), ...pictures.map((image) => image.decode().catch(() => undefined))]),
         new Promise((resolve) => setTimeout(resolve, MODEL_WARM_CAP_MS)),
       ]);
-      ready.set(url, model);
+      ready.set(url, { model, parts });
+      hold(url, pictures);
       return model;
     } catch {
       return null;
@@ -69,15 +106,19 @@ export function loadSlideModel(url: string): Promise<SlideModel | null> {
  * decoded — so moving to a slide not yet warmed never flashes an empty stage.
  * One that cannot load clears the stage, like a broken `<img>`: the last slide
  * staying up would tell the operator the deck had moved when it had not.
+ *
+ * `whole`: a slide whose pictures are not held any more waits for them like one not loaded yet (`peekWholeSlide`).
  */
 export function useSlideModel(
   url: string | null,
   onError?: () => void,
+  whole = false,
 ): { url: string; model: SlideModel } | null {
+  const peek = whole ? peekWholeSlide : peekSlideModel;
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
   const [shown, setShown] = useState<{ url: string; model: SlideModel } | null>(() => {
-    const cached = url ? peekSlideModel(url) : null;
+    const cached = url ? peek(url) : null;
     return url && cached ? { url, model: cached } : null;
   });
   useEffect(() => {
@@ -85,7 +126,7 @@ export function useSlideModel(
       setShown(null);
       return;
     }
-    const cached = peekSlideModel(url);
+    const cached = peek(url);
     if (cached) {
       setShown((prev) => (prev?.url === url ? prev : { url, model: cached }));
       return;
@@ -99,10 +140,10 @@ export function useSlideModel(
     return () => {
       alive = false;
     };
-  }, [url]);
+  }, [peek, url]);
   // A warm model is handed out on the render that asks for it: `shown` only catches up in the effect, so the previous
   // slide was drawn once more first (2026-11-15 audit, R25).
-  const cached = url && shown?.url !== url ? peekSlideModel(url) : null;
+  const cached = url && shown?.url !== url ? peek(url) : null;
   return url && cached ? { url, model: cached } : shown;
 }
 
@@ -185,9 +226,8 @@ async function loadFaces(fonts: ReadonlySet<string>): Promise<void> {
   );
 }
 
-/** Every picture a model names, fetched and decoded into the window's memory
- *  cache, so the `<image>` elements that name them paint at once. */
-async function warmPictures(model: SlideModel, resolve: (part: string) => string): Promise<void> {
+/** Every picture a model names. */
+function pictureParts(model: SlideModel): string[] {
   const parts = new Set<string>();
   const visit = (value: unknown): void => {
     if (Array.isArray(value)) value.forEach(visit);
@@ -199,11 +239,5 @@ async function warmPictures(model: SlideModel, resolve: (part: string) => string
   };
   visit(model.elements);
   visit(model.background);
-  await Promise.all(
-    [...parts].map((part) => {
-      const image = new Image();
-      image.src = resolve(part);
-      return image.decode().catch(() => undefined);
-    }),
-  );
+  return [...parts];
 }

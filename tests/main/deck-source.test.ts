@@ -208,6 +208,21 @@ test("a hymn the picture reader refuses, or whose thread stops on it, goes whole
   }
 });
 
+test("a deck whose slides are all hidden says so, not that it is damaged; a file read with no slide at all is no deck", async () => {
+  // Told to save it again in PowerPoint, the operator got the same hidden slides back (2026-12-22, RB-09).
+  h.kind.value = "zip";
+  for (const [name, slides, slideCode] of [
+    ["hidden.pptx", [{ hidden: true }, { hidden: true }], "DECK_ALL_HIDDEN"],
+    ["renamed.pptx", [], "NOT_A_PRESENTATION"],
+  ] as const) {
+    h.file = path.join(dir, name);
+    h.rows = {};
+    fs.writeFileSync(h.file, name);
+    readPptx.mockImplementationOnce(() => Promise.resolve({ slides } as never));
+    await expect(prepareDeck(++assetId)).rejects.toMatchObject({ slideCode });
+  }
+});
+
 test("a sniff the hymnal's clock stopped is asked again by the operator, and a deck already read opens from its row", async () => {
   // Five seconds for a millisecond's work is mostly the disk or the share: a hymn kept as too slow stayed failed until
   // «Reintentar», and a ready deck on air turned failed under GO LIVE's own ensure (2026-11-22 review, RN-7).

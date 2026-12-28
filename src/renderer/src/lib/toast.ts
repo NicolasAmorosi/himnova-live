@@ -18,4 +18,12 @@ export const toast = {
   /** Retires a toast the caller is still holding the id of, once whatever it
    *  announced or offered has happened by some other route. */
   dismiss: (id: string) => useToastStore.getState().dismiss(id),
+  /** Presses the newest «Deshacer» on screen, if there is one (⌘Z, owner, 2026-12-22). */
+  undoLast: (): boolean => {
+    const last = useToastStore.getState().toasts.filter((item) => item.action?.undo && !item.exiting).at(-1);
+    if (!last) return false;
+    last.action?.onClick();
+    useToastStore.getState().dismiss(last.id);
+    return true;
+  },
 };

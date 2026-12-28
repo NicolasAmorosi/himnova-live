@@ -6,7 +6,6 @@ import { FirstStepsPanel } from "@renderer/components/pages/welcome/FirstStepsPa
 import { WelcomeScreen } from "@renderer/components/pages/welcome/WelcomeScreen";
 import { WhatsNewScreen } from "@renderer/components/pages/welcome/WhatsNewScreen";
 import { LATEST_WHATS_NEW, whatsNewDue } from "@shared/whats-new";
-import { RemoveAssetConfirm } from "@renderer/components/pages/resources/remove-asset-confirm";
 import {
   ConfirmModal,
   useAnyModalOpen,
@@ -89,8 +88,6 @@ export function App() {
   // Same reasoning, and one more: mounted here it exists ONCE. Rendered by
   // `MediaBrowser` it was one dialog per resource tab the operator had
   // visited, since those panels stay mounted after their first visit.
-  const removeAssetConfirmId = useUiStore((s) => s.removeAssetConfirmId);
-  const setRemoveAssetConfirmId = useUiStore((s) => s.setRemoveAssetConfirmId);
   const closeGuard = useUiStore((s) => s.closeGuard);
   const setCloseGuard = useUiStore((s) => s.setCloseGuard);
   const savedProgram = useProgramStore((s) => s.currentProgramId !== null);
@@ -320,20 +317,6 @@ export function App() {
       >
         <WhatsNewScreen />
       </ModalBoundary>
-      <ModalBoundary
-        onCrash={() => {
-          setRemoveAssetConfirmId(null);
-          toast.danger(t("app.modalCrashed"));
-        }}
-        open={removeAssetConfirmId !== null}
-      >
-        <RemoveAssetConfirm
-          assetId={removeAssetConfirmId}
-          onOpenChange={(open) => {
-            if (!open) setRemoveAssetConfirmId(null);
-          }}
-        />
-      </ModalBoundary>
       {/* Main vetoed a close and asked the control window what to do — see
           `main/windows/close-guard.ts` and `effects/draft-autosave.ts`.
           Its boundary has one extra job: main is blocked waiting for a
@@ -358,6 +341,9 @@ export function App() {
             closeConfirmedRef.current = true;
             // What the operator just chose to lose is not offered at the next launch (DU-1). Sent first: main writes
             // it before the close.
+            // Not while main's box has the question (this page hung, and the click waited): the app may stay up, and its
+            // editors would keep no draft for the rest of the session.
+            if (closeGuard?.editor && !(await api.window.closeDecision("hold"))) return;
             if (closeGuard?.editor) dropEditorDrafts();
             await api.window.closeDecision("close");
           }}

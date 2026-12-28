@@ -63,7 +63,7 @@ async function prepare(app: WorshipApp) {
   const programs = control.getByRole("dialog", { name: "Programas" });
   await programs.getByRole("textbox", { name: "Nombre" }).fill("Culto del sábado");
   await programs.getByRole("button", { name: "Guardar", exact: true }).last().click();
-  await programs.getByRole("button", { name: "Cerrar" }).click();
+  await expect(programs).toHaveCount(0);
 }
 
 test("a saved service is opened the next day and played row by row", async ({ app }) => {

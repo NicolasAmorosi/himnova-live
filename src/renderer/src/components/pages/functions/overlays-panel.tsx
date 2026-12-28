@@ -3,7 +3,7 @@ import { useI18n } from "@renderer/lib/i18n/i18n-provider";
 import { Button, EmptyState, Icon, IconButton, ListRow, Tooltip } from "@renderer/components/ui";
 import { PanelBody, PanelFooter } from "@renderer/components/shared/panel";
 import { LibraryFilterBar } from "@renderer/components/shared/library-filter-bar";
-import { viewNamed } from "@renderer/lib/named-list";
+import { inLibrary, viewNamed } from "@renderer/lib/named-list";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { NAMED_SORT_ORDERS, type NamedSortOrder } from "@shared/types/settings";
 import { ModalBoundary } from "@renderer/components/shared/modal-boundary";
@@ -41,12 +41,15 @@ export function OverlaysPanel() {
   useEffect(() => {
     if (recovered) setEditorOpen(true);
   }, [recovered]);
-  const plates = useOverlayStore((s) => s.plates);
+  const allPlates = useOverlayStore((s) => s.plates);
+  const plates = useMemo(() => inLibrary(allPlates), [allPlates]);
   const sort = useSettingsStore((s) => s.settings["functions.platesSort"]);
   const [query, setQuery] = useState("");
   const shown = useMemo(() => viewNamed(plates, sort, query, locale), [plates, sort, query, locale]);
   // Only the id of its own kind, never the whole PREVIEW target (2026-11-15 audit, R28; as Songs, agent7-03).
-  const previewedId = usePreviewStore((s) => (s.target?.kind === "plate" ? s.target.plateId : null));
+  const targetId = usePreviewStore((s) => (s.target?.kind === "plate" ? s.target.plateId : null));
+  // Not one taken out of the library a moment ago, which PREVIEW still holds (as Songs).
+  const previewedId = plates.some((plate) => plate.id === targetId) ? targetId : null;
   const livePlates = useProjectionStore((s) => s.livePlates);
   const addItem = useProgramStore((s) => s.addItem);
 
@@ -54,9 +57,12 @@ export function OverlaysPanel() {
     <>
       {/* Searched and ordered like Media's and Songs' lists (owner, 2026-11-05). */}
       <LibraryFilterBar<NamedSortOrder>
+        chosen={previewedId}
+        onChoose={previewPlate}
         onQueryChange={setQuery}
         onSortChange={(order) => void useSettingsStore.getState().update({ "functions.platesSort": order })}
         query={query}
+        results={shown}
         searchLabel={t("resources.search")}
         sort={sort}
         sortHint={t("overlays.sortHint")}

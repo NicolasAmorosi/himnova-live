@@ -309,7 +309,7 @@ test("a verse row edited around while its chapter loads still marks its verse as
   await vi.waitFor(() => expect(useBibleStore.getState().chapter).toBe(3));
 
   expect(useProgramStore.getState().activeIndex).toBe(0);
-  expect(useBibleStore.getState().currentVerseIndex).toBe(15);
+  expect(useBibleStore.getState().live?.index).toBe(15);
 });
 
 test("an image on air that failed to load is sent again by GO LIVE, the operator's retry", async () => {

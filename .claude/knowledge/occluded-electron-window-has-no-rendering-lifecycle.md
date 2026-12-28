@@ -110,9 +110,9 @@
   goes through `before-quit` and the close guard exactly like ⌘Q, which CDP cannot send because menu
   accelerators never see `Input.dispatchKeyEvent`.
 - **Never `pkill -f node_modules/electron/dist` while the close dialog is on screen.** The pattern also
-  matches the `Electron Helper (Renderer)` processes, so the renderer dies, the main process waits forever on
-  a decision that will not come (`hold` cleared the grace timer), and only `kill -9` ends it. Answer the
-  dialog over CDP first, then quit.
+  matches the `Electron Helper (Renderer)` processes, so the renderer dies and takes its question with it: the
+  quit is forgotten (`pageGone`, since 2026-12-23) and has to be asked again. Answer the dialog over CDP first,
+  then quit.
 - **False alarm 1: a 0-byte `worship.db-wal` plus `-shm` after an exit.** Apple's `/usr/bin/sqlite3`
   persists the WAL file by default and leaves that pair behind on its own. It is not the "`will-quit` never
   ran" tell from

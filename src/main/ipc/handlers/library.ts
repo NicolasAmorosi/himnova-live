@@ -3,12 +3,11 @@ import fs from "node:fs";
 import { ASSET_EXTENSIONS, type AssetKind } from "@shared/constants";
 import { IpcError } from "@shared/ipc/result";
 import type { Handlers } from "../register";
-import { getMediaRepo, getProgramsRepo, getSettingsRepo, getSongsRepo } from "../../services/repos";
+import { getMediaRepo, getSettingsRepo, getSongsRepo } from "../../services/repos";
 import { followMove, moveBetween, namesOf, type PathMove } from "../../services/relocate-move";
-import { removeMediaAsset } from "../../services/removal";
 import { importPaths } from "../../services/library-import";
 import { broadcast } from "../../services/broadcast";
-import { forgetEngineAsset, notifyMediaChanged } from "../../media/engine-assets";
+import { notifyMediaChanged } from "../../media/engine-assets";
 import { showOpenDialogFor } from "../open-dialog";
 import { mt } from "../../i18n";
 
@@ -22,7 +21,7 @@ export const libraryHandlers: Pick<
   | "library:get"
   | "library:add"
   | "library:remove"
-  | "library:usages"
+  | "library:restore"
   | "library:relocate"
   | "library:relocateFolder"
   | "library:setLinkedAudio"
@@ -47,13 +46,8 @@ export const libraryHandlers: Pick<
 
   "library:add": ({ paths, kind }) => importPaths(paths, kind, { inLibrary: true }),
 
-  "library:remove": ({ id, force }) => {
-    removeMediaAsset(id, force ?? false);
-    // Only once the row is actually gone: `MEDIA_ASSET_IN_USE` throws before this.
-    forgetEngineAsset(id);
-  },
-
-  "library:usages": ({ id }) => getProgramsRepo().findUsages(id),
+  "library:remove": ({ id }) => getMediaRepo().setInLibrary(id, false),
+  "library:restore": ({ id }) => getMediaRepo().setInLibrary(id, true),
 
   /**
    * Points an existing row at the file the operator moved, keeping its id —

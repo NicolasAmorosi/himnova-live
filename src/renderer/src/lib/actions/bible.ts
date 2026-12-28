@@ -1,12 +1,14 @@
 import { claimLiveIntent } from "@renderer/lib/actions/live-intent";
 import {
   bibleVersionLabel,
+  loadChapter,
   parallelAt,
   parallelVersionFor,
   sameVersification,
   twinChapterVerses,
   useBibleStore,
   warnParallelVersification,
+  type LoadedChapter,
 } from "@renderer/stores/bible.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { useProgramStore } from "@renderer/stores/program.store";
@@ -86,12 +88,12 @@ export async function scheduleItemParallel(item: PassageSource): Promise<BiblePa
   }
 }
 
-/** Projects the verse at `index` and marks it current — the single
- *  implementation behind `goLive()` on a verse target and the global ←/→
+/** Projects the verse at `index` of a chapter — the tab's, or the live one's when stepping — and keeps that chapter as
+ *  the live one: the single implementation behind `goLive()` on a verse target, the LIVE grid and the global ←/→
  *  shortcut (use-global-shortcuts.ts) while scripture is on the projector. */
-export function projectVerse(index: number): void {
-  const bible = useBibleStore.getState();
-  const { bookId, chapter, recordRecent, setCurrentVerseIndex, versionId, verses, versions } = bible;
+export function projectVerse(index: number, from: LoadedChapter = useBibleStore.getState()): void {
+  const { recordRecent, setLive, versions } = useBibleStore.getState();
+  const { bookId, books, chapter, parallelMismatch, parallelVerses, parallelVersionId, versionId, verses } = from;
   const verse = verses[index];
   if (!verse) return;
   const reference = `${verse.bookName} ${verse.chapter}:${verse.verse}`;
@@ -108,11 +110,11 @@ export function projectVerse(index: number): void {
   // went live must take the row's on-air rail down with it.
   useProgramStore.getState().setActive(null);
   // Already loaded beside the chapter, so ←/→ never waits for it.
-  const parallel = parallelAt(bible, index);
-  if (bible.parallelMismatch && bible.parallelVersionId !== null) {
+  const parallel = parallelAt({ parallelVerses, parallelVersionId, versions }, index);
+  if (parallelMismatch && parallelVersionId !== null) {
     warnParallelVersification(
-      bible.parallelVersionId,
-      bibleVersionLabel(versions, bible.parallelVersionId) ?? "",
+      parallelVersionId,
+      bibleVersionLabel(versions, parallelVersionId) ?? "",
       `${verse.bookName} ${verse.chapter}`,
     );
   }
@@ -124,18 +126,15 @@ export function projectVerse(index: number): void {
     verseFrom: verse.verse,
     verseTo: verse.verse,
   });
-  setCurrentVerseIndex(index);
+  setLive({ bookId, books, chapter, index, parallelMismatch, parallelVerses, parallelVersionId, versionId, verses });
   if (bookId !== null && chapter !== null) recordRecent(bookId, chapter, verse.verse, verse.verse);
 }
 
 /** Live navigation: the arrows move what the congregation sees, not the
  *  preview — consistent with a deck, where they drive the live slide too. */
 export function advanceVerse(direction: 1 | -1): void {
-  const { currentVerseIndex, verses } = useBibleStore.getState();
-  if (currentVerseIndex === null) return;
-  const next = currentVerseIndex + direction;
-  if (next < 0 || next >= verses.length) return;
-  projectVerse(next);
+  const { live } = useBibleStore.getState();
+  if (live) projectVerse(live.index + direction, live);
 }
 
 /** A search hit lives outside the loaded chapter: load it, then preview the
@@ -154,33 +153,14 @@ export async function previewPassage(bookId: number, chapter: number, verse: num
   return index >= 0;
 }
 
-/**
- * Loads a schedule row's chapter into the Bible tab, in the row's own version,
- * and — while the row is the one on air — marks its verse there as the live
- * one, so ←/→, the LIVE transport and a remote walk on from it, as from a
- * verse of the tab. A range's cursor is its last verse: → goes on past it.
- *
- * Already there (a book id is its version's), the chapter is not reloaded,
- * which would drop the ←/→ of a verse of it that is live. `stillWanted` is
- * asked after each round trip: anything the operator did meanwhile wins.
- */
-async function openItemChapter(item: BibleScheduleItem, stillWanted: () => boolean): Promise<boolean> {
-  const { bibleBookId, bibleVersionId, chapter } = item;
-  if (bibleBookId === null || chapter === null) return false;
-  const { setVersion, versionId } = useBibleStore.getState();
-  if (bibleVersionId !== null && bibleVersionId !== versionId) await setVersion(bibleVersionId);
-  if (!stillWanted()) return false;
+/** A schedule row's chapter, in the row's own version; `null` when that version, or the chapter, is gone. */
+async function itemChapter({ bibleBookId, bibleVersionId, chapter }: BibleScheduleItem): Promise<LoadedChapter | null> {
+  if (bibleBookId === null || chapter === null) return null;
   const tab = useBibleStore.getState();
-  if (tab.bookId !== bibleBookId || tab.chapter !== chapter) await tab.setBookAndChapter(bibleBookId, chapter);
-  if (!stillWanted()) return false;
-  // By id: an edit of the schedule meanwhile copied every row (2026-11-15 audit, A16).
-  const { activeIndex, items } = useProgramStore.getState();
-  if (activeIndex !== null && items[activeIndex]?.id === item.id && useProjectionStore.getState().base?.kind === "bible") {
-    const last = item.verseTo ?? item.verseFrom;
-    const live = useBibleStore.getState().verses.findIndex((v) => v.verse === last);
-    if (live >= 0) useBibleStore.getState().setCurrentVerseIndex(live);
-  }
-  return true;
+  const versionId = bibleVersionId ?? tab.versionId;
+  const books = versionId === null || versionId === tab.versionId ? tab.books : await api.bible.books(versionId);
+  const loaded = await loadChapter(versionId, books, bibleBookId, chapter);
+  return loaded.verses.length > 0 ? loaded : null;
 }
 
 /**
@@ -191,28 +171,29 @@ async function openItemChapter(item: BibleScheduleItem, stillWanted: () => boole
  * that row.
  */
 export async function previewItemVerse(item: BibleScheduleItem, verse: number): Promise<void> {
-  const { bibleBookId, chapter } = item;
-  if (bibleBookId === null || chapter === null) return;
-  const target = usePreviewStore.getState().target;
-  const stillHere = () => usePreviewStore.getState().target === target;
-  const verses = await api.bible.chapter(bibleBookId, chapter);
-  if (!verses.some((v) => v.verse === verse) || !stillHere()) return;
-  if (!(await openItemChapter(item, stillHere))) return;
-  const index = useBibleStore.getState().verses.findIndex((v) => v.verse === verse);
-  if (index >= 0) previewVerse(index, item);
+  const { target } = usePreviewStore.getState();
+  const loaded = await itemChapter(item);
+  const index = loaded?.verses.findIndex((v) => v.verse === verse) ?? -1;
+  if (!loaded || index < 0 || usePreviewStore.getState().target !== target) return;
+  useBibleStore.setState(loaded);
+  previewVerse(index, item);
 }
 
 /**
- * A schedule row's verse just went live: its chapter goes to the Bible tab at
- * once (owner, 2026-11-06), so → and a remote's PageDown walk on right away
- * instead of waiting for ↓ to hand it over. Only while that verse is still
- * what is live, and never over a verse of the tab waiting in PREVIEW: a row
+ * A schedule row's verse just went live: its chapter becomes the live one, so
+ * → and a remote's PageDown walk on right away (owner, 2026-11-06) — a range's
+ * from its last verse. Only while that verse is still what is live. The Bible
+ * tab goes there too, but never over a verse of it waiting in PREVIEW: a row
  * reached by a video's «next» must not take the operator's next verse away.
  */
-export async function handLiveItemToTab(item: BibleScheduleItem): Promise<void> {
-  if (usePreviewStore.getState().target?.kind === "verse") return;
-  const base = useProjectionStore.getState().base;
-  await openItemChapter(item, () => useProjectionStore.getState().base === base);
+export async function openLiveItemChapter(item: BibleScheduleItem): Promise<void> {
+  const { base } = useProjectionStore.getState();
+  const loaded = await itemChapter(item);
+  if (!loaded || useProjectionStore.getState().base !== base) return;
+  const last = item.verseTo ?? item.verseFrom;
+  const index = loaded.verses.findIndex((v) => v.verse === last);
+  if (index >= 0) useBibleStore.getState().setLive({ ...loaded, index });
+  if (usePreviewStore.getState().target?.kind !== "verse") useBibleStore.setState(loaded);
 }
 
 /** Builds the drag/schedule payload for the verse at `index` of the loaded

@@ -139,19 +139,19 @@ export function classifyExt(ext: string): AssetKind | null {
 }
 
 /** Picked or dropped files, each under the library tab its extension belongs
- *  to; what no tab takes (a `.txt`, a file without an extension) is counted, so
- *  the operator can be told rather than seeing it vanish (owner, 2026-11-06). */
-export function sortPathsByKind(paths: readonly string[]): { byKind: Map<AssetKind, string[]>; unsupported: number } {
+ *  to; what no tab takes (a `.txt`, a file without an extension) comes back as
+ *  their names, the first three, so the operator can be told rather than seeing it vanish (owner, 2026-11-06). */
+export function sortPathsByKind(paths: readonly string[]): { byKind: Map<AssetKind, string[]>; unsupported: string } {
   const byKind = new Map<AssetKind, string[]>();
-  let unsupported = 0;
+  const unsupported: string[] = [];
   for (const path of paths) {
     const name = path.slice(Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1);
     const dot = name.lastIndexOf(".");
     const kind = dot === -1 ? null : classifyExt(name.slice(dot + 1));
     if (kind) byKind.set(kind, [...(byKind.get(kind) ?? []), path]);
-    else unsupported += 1;
+    else unsupported.push(name);
   }
-  return { byKind, unsupported };
+  return { byKind, unsupported: unsupported.slice(0, 3).join(", ") + (unsupported.length > 3 ? "…" : "") };
 }
 
 /** Resolves OS files dropped from Finder/Explorer to {path, kind}, skipping

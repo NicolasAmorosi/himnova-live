@@ -122,7 +122,8 @@ and a link to ndi.video wherever NDI is used or chosen — the app, the landing 
   never the audio tracks, and reports nothing (`04-renderer-state.md`). The stage window as «Proyector» is the
   other mirror. The engine's videos reach it like any other window (`syncLiveEngine()`). It keeps
   working with the projector hidden, but with no projector open the videos pause as they always have, and NDI shows
-  that (owner, 2026-11-09). It is created after the control window's `did-finish-load` (Playwright takes the first
+  that (owner, 2026-11-09); closing the app with something live then asks first, in words of its own
+  (`quitRisks`'s `ndi`, 2026-12-24). It is created after the control window's `did-finish-load` (Playwright takes the first
   window that loads as the control one) and `userFacingWindows()` skips it.
 - **Windows clamps even an offscreen window to the screen** (1920×1032 under a taskbar): `frame: false`,
   `useContentSize` and `setContentSize()` after creating it is what gives the whole picture.

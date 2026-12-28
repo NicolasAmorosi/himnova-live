@@ -271,7 +271,7 @@ export function isSceneName(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0 && value.length <= SCENE_NAME_MAX_LENGTH;
 }
 
-const UPSERT_VALIDATORS: Record<keyof Omit<UtilityScene, "id">, (value: unknown) => boolean> = {
+const UPSERT_VALIDATORS: Record<keyof Omit<UtilityScene, "id" | "removed">, (value: unknown) => boolean> = {
   name: isSceneName,
   tool: isOneOf(TIMER_TOOLS),
   config: isTimerConfig,

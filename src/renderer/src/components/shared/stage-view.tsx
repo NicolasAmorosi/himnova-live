@@ -58,7 +58,8 @@ function Swap({ children, className, swapKey }: { children: ReactNode; className
           className="wa-stage-fade-out pointer-events-none col-start-1 row-start-1 min-h-0 min-w-0"
           key={leaving.key}
           onAnimationEnd={(e) => {
-            if (e.target === e.currentTarget) setLeaving(null);
+            // By name: the end of its own entry can still arrive (`SceneLayer` in `OutputView`).
+            if (e.target === e.currentTarget && e.animationName === "stage-fade-out") setLeaving(null);
           }}
         >
           {leaving.node}

@@ -101,18 +101,16 @@ export class DraftRepo {
       });
   }
 
-  /** The songs the draft sings, as stored — what a linked folder's song must
-   *  outlive like a saved program's (`SongsRepo.release`): no foreign key
-   *  reaches into this blob. */
-  songIds(): Set<number> {
+  /** What the draft points at, as stored: a linked folder's song must outlive its file for it (`SongsRepo.release`),
+   *  what left the library must stay for it (`purgeRemoved`), and its files are swept like a saved program's
+   *  (`MediaRepo.sweep`). No foreign key reaches into this blob. */
+  refs(): ItemRefs {
     const row = this.db.select({ items: programDraft.items }).from(programDraft).where(eq(programDraft.id, ROW_ID)).get();
     try {
       const items: unknown = JSON.parse(row?.items ?? "[]");
-      return new Set(
-        (Array.isArray(items) ? items.filter(isKnownKind) : []).flatMap((item) => (item.kind === "song" ? [item.songId] : [])),
-      );
+      return refsOf(Array.isArray(items) ? items.filter(isKnownKind) : []);
     } catch {
-      return new Set();
+      return refsOf([]);
     }
   }
 
@@ -170,10 +168,10 @@ export class DraftRepo {
   }
 
   /**
-   * Drops the items whose target no longer exists — a media asset removed from
-   * the library, a time scene, a plate or a song deleted in its editor. A
-   * verse stays without its version, as a saved one does: only its dead ids
-   * go (`withLiveBibleIds`).
+   * Drops the items whose target no longer exists: a file, a time scene, a
+   * plate or a song an older build deleted, or a database put back. A verse
+   * stays without its version, as a saved one does: only its dead ids go
+   * (`withLiveBibleIds`).
    *
    * Both kinds of reference are checked, and neither is optional: a saved
    * program is protected by an `ON DELETE restrict` FK, but a draft is a JSON
@@ -182,16 +180,11 @@ export class DraftRepo {
    * never preview, never go live and never explain itself.
    */
   private withLiveAssetsOnly(items: ProgramItemUpsert[]): ProgramItemUpsert[] {
-    const assetIds = [...new Set(items.flatMap((item) => (usesAsset(item) ? [item.mediaAssetId] : [])))];
-    const sceneIds = [
-      ...new Set(items.flatMap((item) => (item.kind === "utility" ? [item.utilitySceneId] : []))),
-    ];
-    const plateIds = [...new Set(items.flatMap((item) => (item.kind === "plate" ? [item.overlayPlateId] : [])))];
-    const songIds = [...new Set(items.flatMap((item) => (item.kind === "song" ? [item.songId] : [])))];
-    const liveAssets = aliveIds(this.db, mediaAssets.id, assetIds);
-    const liveScenes = aliveIds(this.db, utilityScenes.id, sceneIds);
-    const livePlates = aliveIds(this.db, overlayPlates.id, plateIds);
-    const liveSongs = aliveIds(this.db, songs.id, songIds);
+    const refs = refsOf(items);
+    const liveAssets = aliveIds(this.db, mediaAssets.id, [...refs.assets]);
+    const liveScenes = aliveIds(this.db, utilityScenes.id, [...refs.scenes]);
+    const livePlates = aliveIds(this.db, overlayPlates.id, [...refs.plates]);
+    const liveSongs = aliveIds(this.db, songs.id, [...refs.songs]);
     const alive = items.filter((item) => {
       if (usesAsset(item)) return liveAssets.has(item.mediaAssetId);
       if (item.kind === "utility") return liveScenes.has(item.utilitySceneId);
@@ -201,6 +194,17 @@ export class DraftRepo {
     });
     return withLiveBibleIds(this.db, alive);
   }
+}
+
+type ItemRefs = Record<"assets" | "scenes" | "plates" | "songs", ReadonlySet<number>>;
+
+function refsOf(items: readonly ProgramItemUpsert[]): ItemRefs {
+  return {
+    assets: new Set(items.flatMap((item) => (usesAsset(item) ? [item.mediaAssetId] : []))),
+    scenes: new Set(items.flatMap((item) => (item.kind === "utility" ? [item.utilitySceneId] : []))),
+    plates: new Set(items.flatMap((item) => (item.kind === "plate" ? [item.overlayPlateId] : []))),
+    songs: new Set(items.flatMap((item) => (item.kind === "song" ? [item.songId] : []))),
+  };
 }
 
 /** Which of `ids` still have a row, as a set. `inArray` with an empty list

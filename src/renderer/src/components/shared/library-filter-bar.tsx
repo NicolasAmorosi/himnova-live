@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import { Icon, IconButton, Input, Menu, Select, Tooltip, type MenuOption } from "@renderer/components/ui";
 
@@ -10,8 +10,11 @@ type LibraryFilterBarProps<S extends string> = {
   /** What acts on the open folder, beside the dropdown; hidden on the whole library. */
   folderActions?: ReactNode;
   onQueryChange: (query: string) => void;
-  /** Enter in the search box: the Songs tab previews the best match. */
-  onSearchEnter?: () => void;
+  /** What the list shows, in its order, and which of them PREVIEW holds: ↓ ↑ in the search box walk them and Enter takes
+   *  the first, as in the Bible's and the programs' (2026-12-22 audit, UX-10). `onChoose` previews one, as a click. */
+  chosen: number | null;
+  onChoose: (id: number, index: number) => void;
+  results: readonly { id: number }[];
   onSelectView?: (view: string) => void;
   onSortChange: (order: S) => void;
   query: string;
@@ -41,12 +44,14 @@ type LibraryFilterBarProps<S extends string> = {
 export function LibraryFilterBar<S extends string>({
   activeView,
   addFolder,
+  chosen,
   folderActions,
+  onChoose,
   onQueryChange,
-  onSearchEnter,
   onSelectView,
   onSortChange,
   query,
+  results,
   searchLabel,
   sort,
   sortHint,
@@ -55,10 +60,35 @@ export function LibraryFilterBar<S extends string>({
   viewsLabel,
 }: LibraryFilterBarProps<S>) {
   const t = useT();
+  /** The keys chose in this very search: until then what PREVIEW holds is from before it, so they start from the top. */
+  const walking = useRef(false);
+  const barRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (walking.current) barRef.current?.parentElement?.querySelector("li[aria-current]")?.scrollIntoView({ block: "nearest" });
+  }, [chosen]);
+
+  function changeQuery(value: string) {
+    walking.current = false;
+    onQueryChange(value);
+  }
+
+  function handleSearchKey(e: KeyboardEvent<HTMLInputElement>) {
+    // Escape empties the box instead of reaching the app: a text field already swallows every shortcut while it has
+    // focus (`use-global-shortcuts`), so the operator's way out of a filter has to be here.
+    if (e.key === "Escape" && query !== "") changeQuery("");
+    const step = { ArrowDown: 1, ArrowUp: -1, Enter: 0 }[e.key];
+    if (step === undefined || results.length === 0) return;
+    e.preventDefault();
+    const at = walking.current ? results.findIndex((result) => result.id === chosen) : -1;
+    const next = at < 0 ? (step < 0 ? results.length - 1 : 0) : Math.max(0, Math.min(results.length - 1, at + step));
+    walking.current = true;
+    if (next !== at) onChoose(results[next]!.id, next);
+  }
+
   return (
     // 32 px controls in a strip, like the Bible tab's rows: the box does not
     // change size from one tab to the next (2026-11-05 review).
-    <div className="flex h-strip shrink-0 items-center gap-1.5 border-b border-border px-1.5">
+    <div className="flex h-strip shrink-0 items-center gap-1.5 border-b border-border px-1.5" ref={barRef}>
       <Tooltip content={sortHint}>
         <Menu icon="sort" label={t("resources.sort")} onSelect={onSortChange} options={sortOptions} size="sm" value={sort} />
       </Tooltip>
@@ -80,15 +110,8 @@ export function LibraryFilterBar<S extends string>({
         <Input
           aria-label={searchLabel}
           icon="search"
-          onChange={(e) => onQueryChange(e.target.value)}
-          // Escape empties the box instead of reaching the app: a text field
-          // already swallows every shortcut while it has focus
-          // (`use-global-shortcuts`), so the operator's way out of a filter has
-          // to be here.
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && query !== "") onQueryChange("");
-            if (e.key === "Enter") onSearchEnter?.();
-          }}
+          onChange={(e) => changeQuery(e.target.value)}
+          onKeyDown={handleSearchKey}
           placeholder={searchLabel}
           value={query}
         />
@@ -96,7 +119,7 @@ export function LibraryFilterBar<S extends string>({
 
       {query !== "" ? (
         <Tooltip content={t("resources.clearSearch")}>
-          <IconButton aria-label={t("resources.clearSearch")} onClick={() => onQueryChange("")} size="sm" variant="ghost">
+          <IconButton aria-label={t("resources.clearSearch")} onClick={() => changeQuery("")} size="sm" variant="ghost">
             <Icon name="close" />
           </IconButton>
         </Tooltip>

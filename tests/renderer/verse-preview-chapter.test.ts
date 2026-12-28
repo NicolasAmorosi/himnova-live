@@ -10,8 +10,8 @@ import { useDisplayStore } from "@renderer/stores/display.store";
 import { useProgramStore } from "@renderer/stores/program.store";
 import { useProjectionStore } from "@renderer/stores/projection.store";
 import { goLive, goLiveWithNextScheduleItem } from "@renderer/lib/actions/playback";
-import { advanceVerse } from "@renderer/lib/actions/bible";
-import { previewScheduleItem } from "@renderer/lib/actions/preview";
+import { advanceVerse, projectVerse } from "@renderer/lib/actions/bible";
+import { clearPreview, previewScheduleItem } from "@renderer/lib/actions/preview";
 import type { BibleBookDTO, BibleVerseDTO } from "@shared/types/bible";
 
 const verse = (bookId: number, chapter: number, n: number): BibleVerseDTO => ({
@@ -92,7 +92,7 @@ test("a program's verse going live hands its chapter to the tab: → walks on at
   });
   previewScheduleItem(0);
   await goLive();
-  await vi.waitFor(() => expect(useBibleStore.getState().currentVerseIndex).toBe(15));
+  await vi.waitFor(() => expect(useBibleStore.getState().live?.index).toBe(15));
   expect(useBibleStore.getState()).toMatchObject({ bookId: 43, chapter: 3 });
   advanceVerse(1);
   expect(useProjectionStore.getState().base).toMatchObject({ kind: "bible", text: "43:3:17" });
@@ -102,20 +102,78 @@ test("another version keeps the passage, PREVIEW's verse and the live verse's �
   await useBibleStore.getState().setVersion(1);
   await useBibleStore.getState().setBookAndChapter(43, 3);
   usePreviewStore.getState().setTarget({ kind: "verse", verseIndex: 15 });
-  useBibleStore.getState().setCurrentVerseIndex(16);
+  projectVerse(16);
 
   await useBibleStore.getState().setVersion(2);
-  expect(useBibleStore.getState()).toMatchObject({ versionId: 2, bookId: 143, chapter: 3, currentVerseIndex: 16 });
+  expect(useBibleStore.getState()).toMatchObject({ versionId: 2, bookId: 143, chapter: 3, live: { versionId: 2, index: 16 } });
   expect(usePreviewStore.getState().target).toEqual({ kind: "verse", verseIndex: 15 });
   expect(useBibleStore.getState().verses[15]?.text).toBe("143:3:16");
 
-  // A verse this version lacks: PREVIEW lets go of it, the live cursor too.
+  // A verse this version lacks: PREVIEW lets go of it, and the live one stays on its own version's chapter.
   await useBibleStore.getState().setVersion(1);
   usePreviewStore.getState().setTarget({ kind: "verse", verseIndex: 19 });
-  useBibleStore.getState().setCurrentVerseIndex(19);
+  projectVerse(19);
   await useBibleStore.getState().setVersion(2);
   expect(usePreviewStore.getState().target).toBeNull();
-  expect(useBibleStore.getState().currentVerseIndex).toBeNull();
+  expect(useBibleStore.getState().live).toMatchObject({ versionId: 1, index: 19 });
+});
+
+test("looking up another passage leaves the live verse its chapter: ← and → go on through it", async () => {
+  await useBibleStore.getState().setVersion(1);
+  await useBibleStore.getState().setBookAndChapter(43, 3);
+  projectVerse(3);
+
+  await useBibleStore.getState().setBookAndChapter(45, 8);
+  usePreviewStore.getState().setTarget({ kind: "verse", verseIndex: 7 });
+  await useBibleStore.getState().setVersion(2); // and in another version: only the tab changes
+  advanceVerse(1);
+  expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 3:5", text: "43:3:5" });
+  advanceVerse(-1);
+  expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 3:4" });
+  expect(useBibleStore.getState().live).toMatchObject({ bookId: 43, chapter: 3, index: 3 });
+
+  // Past either end of the chapter nothing moves.
+  projectVerse(19, useBibleStore.getState().live!);
+  advanceVerse(1);
+  expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 3:20" });
+});
+
+test("the live verse's version deleted: ← and → stop there, never on without the version's name (review 2026-12-27)", async () => {
+  const deleted = (left: number) =>
+    vi.spyOn(window.worship, "invoke").mockImplementation((channel: string) =>
+      Promise.resolve({ ok: true, data: channel === "bible:versions" ? [{ id: left, name: `V${left}` }] : [] }) as never,
+    );
+  await useBibleStore.getState().setVersion(1);
+  await useBibleStore.getState().setBookAndChapter(43, 3);
+  projectVerse(3);
+  await useBibleStore.getState().setBookAndChapter(45, 8);
+  await useBibleStore.getState().setVersion(2);
+
+  // Another version deleted: nothing of the live one moves.
+  const both = vi.spyOn(window.worship, "invoke").mockImplementation((channel: string) =>
+    Promise.resolve({ ok: true, data: channel === "bible:versions" ? [{ id: 1, name: "V1" }, { id: 2, name: "V2" }] : [] }) as never,
+  );
+  await useBibleStore.getState().loadVersions();
+  expect(useBibleStore.getState().live).toMatchObject({ versionId: 1, index: 3 });
+  both.mockRestore();
+
+  const spy = deleted(2);
+  await useBibleStore.getState().loadVersions();
+  expect(useBibleStore.getState().live).toBeNull();
+  const shown = useProjectionStore.getState().base;
+  advanceVerse(1);
+  expect(useProjectionStore.getState().base).toBe(shown);
+  spy.mockRestore();
+});
+
+test("clearing PREVIEW leaves the live verse's ← and → alone", async () => {
+  await useBibleStore.getState().setVersion(1);
+  await useBibleStore.getState().setBookAndChapter(43, 3);
+  projectVerse(3);
+  usePreviewStore.getState().setTarget({ kind: "verse", verseIndex: 7 });
+  clearPreview();
+  advanceVerse(1);
+  expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 3:5" });
 });
 
 test("a video's «next» onto a Bible row leaves the tab's verse waiting in PREVIEW alone", async () => {
@@ -143,4 +201,7 @@ test("a video's «next» onto a Bible row leaves the tab's verse waiting in PREV
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(useBibleStore.getState().chapter).toBe(3);
   expect(usePreviewStore.getState().target).toEqual({ kind: "verse", verseIndex: 15 });
+  // The row's own chapter is still what → walks, with the tab left where it was.
+  advanceVerse(1);
+  expect(useProjectionStore.getState().base).toMatchObject({ reference: "Juan 5:2" });
 });

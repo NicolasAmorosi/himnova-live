@@ -13,6 +13,8 @@ import { journalNewest, openForLaunch, runMigrations, takeSnapshot } from "../..
 import {
   applyPendingRestore,
   backupEntries,
+  describeBackup,
+  emptiedDatabase,
   isDamagedDatabase,
   newestDailyCopy,
   stageRestore,
@@ -244,6 +246,21 @@ describe("a launch that cannot open its database (audit D3)", () => {
     // A newer one that does not read (a copy cut half-way) is skipped.
     fs.writeFileSync(path.join(daily, "worship-2026-11-14T09-00-00-000Z.db"), "SQLite format 3\0 cortada");
     expect(newestDailyCopy(backups)?.path).toBe(good);
+  });
+
+  test("a database emptied to 0 bytes counts as damaged while there is a daily copy, and the copy goes back over it", () => {
+    const backups = fresh("backups");
+    const dbFile = fresh("worship.db");
+    expect(emptiedDatabase(dbFile, backups)).toBeNull(); // not there: a new profile
+    fs.writeFileSync(dbFile, "");
+    expect(emptiedDatabase(dbFile, backups)).toBeNull(); // nothing to put back: it opens as new
+    const copy = profileDb(path.join(backups, "daily", "worship-2026-11-13T09-00-00-000Z.db"), "Culto del jueves");
+    expect(isDamagedDatabase(emptiedDatabase(dbFile, backups))).toBe(true);
+
+    expect(stageRestore(copy, stagedRestorePath(backups), newest)).toBeNull();
+    expect(applyPendingRestore(dbFile, backups)).toMatchObject({ status: "ok" });
+    expect(emptiedDatabase(dbFile, backups)).toBeNull();
+    expect(describeBackup(dbFile, "file")?.programs).toBe(1);
   });
 
   test("offers it for a damaged file only, not for a migration that failed on sound data", () => {

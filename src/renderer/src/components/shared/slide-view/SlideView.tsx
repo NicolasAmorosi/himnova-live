@@ -50,7 +50,12 @@ export const SlideView = memo(function SlideView({ model, resolve, text = NO_TEX
         backgroundColor: "white",
       }}
     >
-      <svg viewBox={`0 0 ${model.width} ${model.height}`} preserveAspectRatio="none" width="100%" height="100%" style={{ position: "absolute", inset: 0 }}>
+      {/* 1 px past every edge, cut by the box: at a fractional size its last pixel let the white below show as a line. */}
+      <svg
+        viewBox={`0 0 ${model.width} ${model.height}`}
+        preserveAspectRatio="none"
+        style={{ position: "absolute", inset: -1, width: "calc(100% + 2px)", height: "calc(100% + 2px)" }}
+      >
         <defs>{bg.defs}</defs>
         <rect width={model.width} height={model.height} fill={bg.paint === "none" ? "white" : bg.paint} />
       </svg>

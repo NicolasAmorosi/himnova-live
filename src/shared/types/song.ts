@@ -91,6 +91,8 @@ export type Song = {
    *  to it). `null` = the song lives only in the app. Main's to set. */
   file: string | null;
   updatedAt: number;
+  /** See `UtilityScene.removed`. */
+  removed?: true;
 };
 
 /** How the Songs tab lists the library when nothing is searched, persisted in
@@ -98,9 +100,7 @@ export type Song = {
 export const SONG_SORT_ORDERS = ["title-asc", "title-desc", "number-asc", "date-desc", "date-asc"] as const;
 export type SongSortOrder = (typeof SONG_SORT_ORDERS)[number];
 
-export type SongUpsert = Omit<Song, "id" | "updatedAt" | "sourceFolder" | "file"> & { id?: number };
-
-export type SongUsage = { programId: number; programName: string; itemCount: number };
+export type SongUpsert = Omit<Song, "id" | "updatedAt" | "sourceFolder" | "file" | "removed"> & { id?: number };
 
 /** What «Importar» opens in one picker (owner, 2026-11-05: any supported
  *  format, no menu): OpenLyrics, SongSelect and ChordPro files, OpenLP's

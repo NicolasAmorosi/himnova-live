@@ -1,9 +1,8 @@
 import { eq, min } from "drizzle-orm";
-import Database from "better-sqlite3";
+import type Database from "better-sqlite3";
 import type { Db } from "../client";
 import { overlayPlates } from "../schema";
 import { parseJson } from "../parse-json";
-import { IpcError } from "@shared/ipc/result";
 import { normalizePlateStyle } from "@shared/overlay-validators";
 import { PLATE_KIND_POSITIONS, type Plate } from "@shared/types/overlay";
 
@@ -23,6 +22,7 @@ function toPlate(row: typeof overlayPlates.$inferSelect): Plate {
     subtitle: row.subtitle,
     imageAssetId: row.kind === "bug" ? row.imageAssetId : null,
     style: normalizePlateStyle(parseJson(row.styleJson)),
+    ...(row.removed ? { removed: true as const } : {}),
   };
 }
 
@@ -90,20 +90,9 @@ export class OverlaysRepo {
     return this.create({ ...rest, name });
   }
 
-  /** A plate a saved program still uses is refused as `OVERLAY_PLATE_IN_USE`
-   *  — the question `overlay:usages` answers, same as `UtilityRepo.delete`. */
-  delete(id: number): void {
-    try {
-      this.db.delete(overlayPlates).where(eq(overlayPlates.id, id)).run();
-    } catch (error) {
-      if (error instanceof Database.SqliteError && error.message.includes("FOREIGN KEY constraint failed")) {
-        throw new IpcError({
-          code: "OVERLAY_PLATE_IN_USE",
-          message: `Overlay plate ${id} is still referenced by a program item`,
-        });
-      }
-      throw error;
-    }
+  /** Out of the library, or back in it: see `utility_scenes.removed`. */
+  setRemoved(id: number, removed: boolean): void {
+    this.db.update(overlayPlates).set({ removed: removed ? 1 : 0 }).where(eq(overlayPlates.id, id)).run();
   }
 
   /** Same single `json_each` statement as `UtilityRepo.reorder`. */

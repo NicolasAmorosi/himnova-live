@@ -5,7 +5,6 @@ import type {
   EngineAssetUpdate,
   ImportProgress,
   MediaAsset,
-  MediaAssetUsages,
   MergedAsset,
 } from "../types/media";
 import type {
@@ -46,8 +45,8 @@ import type { EditorDraft, EditorKind } from "../types/editor-draft";
 import type { SettingsMap } from "../types/settings";
 import type { BibleStyle } from "../types/bible-style";
 import type { GpuStatus, InternalsPage, VideoDecoderReport } from "../types/system";
-import type { UtilityScene, UtilitySceneUpsert, UtilitySceneUsage } from "../types/utility";
-import type { Plate, PlateUpsert, PlateUsage } from "../types/overlay";
+import type { UtilityScene, UtilitySceneUpsert } from "../types/utility";
+import type { Plate, PlateUpsert } from "../types/overlay";
 import type {
   Song,
   SongImportResult,
@@ -55,7 +54,6 @@ import type {
   SongThemeRow,
   SongThemeUpsert,
   SongUpsert,
-  SongUsage,
 } from "../types/song";
 import type { CloseDecision } from "../types/window";
 import type { UpdateStatus } from "../types/updates";
@@ -255,15 +253,10 @@ export type IpcContract = {
   /** `check: true` looks at the file first (`MediaRepo.check`): one gone since the last sweep comes back missing. */
   "library:get": { req: { id: number; check?: boolean }; res: MediaAsset | null };
   "library:add": { req: { paths: string[]; kind: AssetKind }; res: MediaAsset[] };
-  /** `force: true` bypasses the "in use by a saved program" guard: it also
-   *  deletes the referencing `program_items` rows, in the same transaction as
-   *  the asset itself. Without it, an asset still in use throws
-   *  `MEDIA_ASSET_IN_USE` (see `MediaRepo.remove`). */
-  "library:remove": { req: { id: number; force?: boolean }; res: void };
-  /** Which saved programs still reference this asset, and which looks are
-   *  drawn over it — shown to the operator before a removal, so a forced
-   *  delete never takes away something they were not told about. */
-  "library:usages": { req: { id: number }; res: MediaAssetUsages };
+  /** Out of the library only, and back («Deshacer»): the row stays, so the programs that show the file, the looks drawn
+   *  over it, PREVIEW and the projector go on with it (owner, 2026-12-22). */
+  "library:remove": { req: { id: number }; res: void };
+  "library:restore": { req: { id: number }; res: void };
   /** Points a missing row at the file the operator picks, keeping its id;
    *  `more` = what else the same move fixed (`services/relocate-move.ts`);
    *  `merged` = the rows it folded into their twins, gone now (the renderer moves its references).
@@ -344,8 +337,9 @@ export type IpcContract = {
 
   /** The control window's answer to `close-requested`. Main never decides on
    *  its own whether unsaved work may be discarded — `CLAUDE.md`: that
-   *  decision belongs to the control window. See `CloseDecision`. */
-  "window:closeDecision": { req: { decision: CloseDecision }; res: void };
+   *  decision belongs to the control window. See `CloseDecision`. `false`: it came too late to count (the page
+   *  hung, and main asked in a box of its own), so the page must not ask either. */
+  "window:closeDecision": { req: { decision: CloseDecision }; res: boolean };
   /** The control window's own copy of what is live, sent on every change of it (`effects/live-copy.ts`). Main keeps
    *  the last one in memory, never reads it and never writes it to disk: what is live is the control window's to know
    *  (`CLAUDE.md`). Dropped when the control window closes (2026-11-15 audit, A30). */
@@ -368,42 +362,35 @@ export type IpcContract = {
   "utility:create": { req: UtilitySceneUpsert; res: UtilityScene };
   "utility:update": { req: UtilitySceneUpsert & { id: number }; res: UtilityScene };
   "utility:duplicate": { req: { id: number; name: string }; res: UtilityScene };
-  /** Without `force`, a scene a saved program still uses is refused with
-   *  `UTILITY_SCENE_IN_USE` — the FK's job, surfaced as an error code. With
-   *  it, the referencing `program_items` go first, in the same transaction.
-   *  Exactly `library:remove`'s shape, for exactly its reason: the operator
-   *  has to be told what else this breaks before it breaks. */
-  "utility:delete": { req: { id: number; force?: boolean }; res: void };
-  /** Which saved programs reference a scene, for that confirmation — the FK
-   *  violation itself does not name them. Mirrors `library:usages`. */
-  "utility:usages": { req: { id: number }; res: UtilitySceneUsage[] };
+  /** Out of the list only, and back: `library:remove`'s deal. `utility:list` goes on naming it, `removed`, for the
+   *  programs that show it. */
+  "utility:delete": { req: { id: number }; res: void };
+  "utility:restore": { req: { id: number }; res: void };
   /** `ids` is the whole list in the order it should appear. Answers with the
    *  re-sorted list, so the caller replaces its state with what was actually
    *  persisted instead of trusting its optimistic guess. */
   "utility:reorder": { req: { ids: number[] }; res: UtilityScene[] };
 
   /** The saved overlay plates, in manual order — the same shape as
-   *  `utility:*`, validated whole on every write (`isPlateUpsert`). A plate
-   *  can be a row of a saved program, so deleting one is refused with
-   *  `OVERLAY_PLATE_IN_USE` unless `force`, exactly like a scene. */
+   *  `utility:*`, validated whole on every write (`isPlateUpsert`). */
   "overlay:list": { req: void; res: Plate[] };
   "overlay:create": { req: PlateUpsert; res: Plate };
   "overlay:update": { req: PlateUpsert & { id: number }; res: Plate };
   "overlay:duplicate": { req: { id: number; name: string }; res: Plate };
-  "overlay:delete": { req: { id: number; force?: boolean }; res: void };
-  "overlay:usages": { req: { id: number }; res: PlateUsage[] };
+  "overlay:delete": { req: { id: number }; res: void };
+  "overlay:restore": { req: { id: number }; res: void };
   "overlay:reorder": { req: { ids: number[] }; res: Plate[] };
 
   /** The whole song library, read at boot and after every write — the
    *  renderer previews and projects from it without a round trip. Every
-   *  write is validated whole (`isSongUpsert`). Deleting a song a saved
-   *  program uses is refused with `SONG_IN_USE` unless `force`, like a plate. */
+   *  write is validated whole (`isSongUpsert`). One deleted stays in the
+   *  list, `removed`, like a time scene. */
   "song:list": { req: void; res: Song[] };
   "song:create": { req: SongUpsert; res: Song };
   "song:update": { req: SongUpsert & { id: number }; res: Song };
   "song:duplicate": { req: { id: number; title: string }; res: Song };
-  "song:delete": { req: { id: number; force?: boolean }; res: void };
-  "song:usages": { req: { id: number }; res: SongUsage[] };
+  "song:delete": { req: { id: number }; res: void };
+  "song:restore": { req: { id: number }; res: void };
   /** Title, number, authors and lyrics, without accents (FTS5), best first —
    *  in the library (`folder: null`) or in one linked folder. */
   "song:search": { req: { query: string; limit?: number; folder: string | null }; res: SongSearchHit[] };
@@ -525,6 +512,10 @@ export type IpcEvents = {
   "stage-screen": { shown: boolean; byScreens: boolean; closed: boolean };
   "media-status": MediaStatus;
   "media-error": ProjectionMediaError;
+  /** Main could not go on reading a file it was serving (`protocol/serve-file.ts`), said again every second while
+   *  the retries go on failing, whatever window asked. The control window says it once, and only of what is live
+   *  (`effects/unreadable-file.ts`): Chromium's own `media-error` comes almost four minutes later. */
+  "media-read-failed": { url: string };
   /** The PREVIEW monitor's engine (`preview:setVideo`), ~4/s. */
   "preview-video-status": PreviewVideoStatus;
   "preview-video-error": { url: string };
@@ -569,8 +560,9 @@ export type IpcEvents = {
   /** The operator asked to close the control window and the schedule has
    *  unsaved changes. Main has already vetoed the close and is asking the
    *  control window what to do; the answer comes back as
-   *  `window:closeDecision`, or never, in which case main closes anyway after
-   *  a short grace — a wedged renderer must not make the app unquittable. */
+   *  `window:closeDecision`, or never, in which case main, after a short
+   *  grace, closes if nothing is up and asks in a box of its own if something
+   *  is: a wedged renderer must not make the app unquittable. */
   "close-requested": void;
   /** Every change of `updates:getStatus`; download progress at most 4/s. */
   "update-status": UpdateStatus;

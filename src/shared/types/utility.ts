@@ -22,20 +22,14 @@ export type UtilityScene = {
   /** The line below it — replaced by `config.endMessage` once a countdown
    *  passes zero. */
   message: string | null;
+  /** Out of the library, and kept for what still shows it: a program's row, what is live (owner, 2026-12-22). Main's
+   *  to set: never part of a write. */
+  removed?: true;
 };
 
 /** Only the fields the editor can change; `id` distinguishes an update from a
  *  create, exactly like `ProgramUpsert`. */
 export type UtilitySceneUpsert = Omit<UtilityScene, "id"> & { id?: number };
-
-/** Which saved programs reference a scene, for the "delete anyway"
- *  confirmation — the FK violation itself does not say which program. Same
- *  shape and same purpose as `MediaAssetUsage`. */
-export type UtilitySceneUsage = {
-  programId: number;
-  programName: string;
-  itemCount: number;
-};
 
 const MINUTE_MS = 60_000;
 

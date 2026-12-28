@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import { convertedMediaDir } from "../paths";
-import { getConversionsRepo, getMediaRepo } from "../services/repos";
+import { getConversionsRepo } from "../services/repos";
 import { broadcast } from "../services/broadcast";
 import type { ConversionCandidate } from "../db/repositories/conversions.repo";
 import { inspectorWorks, killAllInspections, probeMedia } from "./engine-inspect";
@@ -144,14 +144,9 @@ async function probeAndRecord(c: ConversionCandidate): Promise<ConversionCandida
 async function reconcileOnce(caps: DecoderSupport): Promise<void> {
   const candidates = getConversionsRepo().candidates();
 
-  // Removed or gone missing since the last pass. Not a row a relocate merged away: what is on the air under it plays
-  // on as it went out, and the renderer hears of the merge only once the whole move is followed; told first, it
-  // re-pointed an engine video on air at a `<video>` Chromium cannot open (2026-11-15 audit, D4).
-  const present = new Set(candidates.map((c) => c.id));
-  for (const id of [...engineAssets]) {
-    if (!present.has(id) && getMediaRepo().survivingId(id) === id) setEngine(id, false);
-  }
-
+  // A row that is no longer a candidate (its file gone, or merged away by a relocate) keeps what it had: the renderer
+  // re-points what is live to match, and an engine video still on air, or held on its last frame, went to black on a
+  // `<video>` Chromium cannot open (2026-11-15 audit, D4; a USB stick pulled out, 2026-12-24).
   const unprobed: ConversionCandidate[] = [];
   for (const c of candidates) {
     setEngine(c.id, needsEngine(c, caps));
@@ -236,11 +231,6 @@ export function listEngineAssets(): number[] {
 export function probedDuration(assetId: number): number | null {
   const c = getConversionsRepo().candidates(assetId)[0];
   return (c && storedProbe(c)?.durationSec) ?? null;
-}
-
-/** The asset was deleted. */
-export function forgetEngineAsset(assetId: number): void {
-  setEngine(assetId, false);
 }
 
 /** `before-quit`: synchronous, like every other shutdown chore. */

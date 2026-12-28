@@ -9,7 +9,6 @@ import { relocateAsset } from "@renderer/lib/actions/relocate-asset";
 import { goLive, goLiveWithNextScheduleAudio } from "@renderer/lib/actions/playback";
 import { previewScheduleItem } from "@renderer/lib/actions/preview";
 import { rearmLive } from "@renderer/effects/engine-assets-sync";
-import { forceRemoveAsset } from "@renderer/lib/actions/remove-asset";
 import { startStageSync } from "@renderer/effects/stage-sync";
 import { useAudioStore } from "@renderer/stores/audio.store";
 import { useDisplayStore } from "@renderer/stores/display.store";
@@ -201,17 +200,6 @@ test("the engine letting go of the merged-away id does not re-point the video on
   rearmLive(TWIN);
 
   expect(useProjectionStore.getState().base).toBe(base);
-});
-
-test("removing the row that stays takes its merged-away twin off the air, as it does the file itself", async () => {
-  const projection = useProjectionStore.getState();
-  projection.beginScene();
-  projection.setBase({ kind: "video", assetId: TWIN, url: assetUrl(TWIN), epoch: 1, startAtSeconds: 0 });
-  await relocateAsset(KEPT);
-
-  await forceRemoveAsset(KEPT);
-
-  expect(useProjectionStore.getState().base).toBeNull();
 });
 
 test("the saved plates are read again: one whose picture was the twin saves under the row that stays", async () => {

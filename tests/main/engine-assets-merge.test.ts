@@ -57,3 +57,18 @@ test("an engine pass right after a merge keeps the merged-away id in the engine'
 
   expect(h.broadcast).not.toHaveBeenCalledWith("engine-asset-changed", { assetId: TWIN, engine: false });
 });
+
+test("a file that goes missing keeps its row in the engine's list: what is on air with it is not re-pointed", async () => {
+  const GONE = 11;
+  const HERE = 12;
+  h.candidates = [avi(GONE)];
+  notifyMediaChanged();
+  await vi.waitFor(() => expect(h.broadcast).toHaveBeenCalledWith("engine-asset-changed", { assetId: GONE, engine: true }));
+
+  // The sweep, or GO LIVE's own look at the file, marks the row missing: it is a candidate no more.
+  h.candidates = [avi(HERE)];
+  notifyMediaChanged();
+  await vi.waitFor(() => expect(h.broadcast).toHaveBeenCalledWith("engine-asset-changed", { assetId: HERE, engine: true }));
+
+  expect(h.broadcast).not.toHaveBeenCalledWith("engine-asset-changed", { assetId: GONE, engine: false });
+});

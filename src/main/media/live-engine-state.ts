@@ -133,7 +133,9 @@ export type StallWatch = { time: number; since: number; nudged: boolean };
  * resumed after the projector was reopened stayed where it was (`media-engine.spec`), never on demand:
  * the commands reach the engine in order, so the stall is inside it. Nudged once per stall —
  * `resume` when the engine says it is still paused, else `seek` to where it is, which restarts
- * mpv's decoding and audio output — and main logs it, so a real one leaves a trace.
+ * mpv's decoding and audio output — and main logs it, so a real one leaves a trace. Only
+ * audio is sought: a video standing still may hold one picture (`liveEvents`), so for one the `seek` is neither
+ * followed nor logged: a video of photos would write a line at each.
  */
 export function watchStall(
   prev: StallWatch | null,

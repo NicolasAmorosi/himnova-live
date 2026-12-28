@@ -1,7 +1,7 @@
 /**
  * Songs on the main side: the validator/normalizer pairs, the repo and its
  * accent-blind search, migration 0019's CHECK and FKs, a song as an
- * order-of-service row (saved, drafted, force-deleted), the history counting a
+ * order-of-service row (saved, drafted, taken out of the library), the history counting a
  * song once, and the default theme seeded once from the verse's look.
  */
 import fs from "node:fs";
@@ -22,7 +22,7 @@ import mainEs from "../../src/main/i18n/messages/es";
 import { getSongsRepo, initRepos } from "../../src/main/services/repos";
 import { listSongFolder, writeSongFile } from "../../src/main/services/song-files";
 import { importSongFiles } from "../../src/main/services/song-import";
-import { removeSong } from "../../src/main/services/removal";
+import { purgeRemoved } from "../../src/main/services/removal";
 import { readOpenLyrics } from "../../src/main/songs/openlp";
 import { readSongText } from "../../src/main/songs/text-files";
 import {
@@ -256,21 +256,19 @@ describe("a song in the order of service", { shuffle: false }, () => {
     expect(programs.peek(saved.id).items).toEqual([
       expect.objectContaining({ kind: "song", songId, title: null }),
     ]);
-    expect(programs.findSongUsages(songId)).toEqual([{ programId: saved.id, programName: "Domingo", itemCount: 1 }]);
   });
 
-  test("a song a program sings is refused, and force removes its rows with it", () => {
+  test("a song a program sings is never deleted, only taken out of the library", () => {
     const songId = repo.list().find((s) => s.title === "En el programa")!.id;
-    try {
-      repo.delete(songId);
-      throw new Error("expected SONG_IN_USE");
-    } catch (error) {
-      expect(error).toBeInstanceOf(IpcError);
-      expect((error as IpcError).code).toBe("SONG_IN_USE");
-    }
-    removeSong(songId, true);
-    expect(repo.get(songId)).toBeNull();
-    expect(programs.findSongUsages(songId)).toEqual([]);
+    expect(() => repo.delete(songId)).toThrow(expect.objectContaining({ code: "SONG_IN_USE" }));
+
+    repo.setRemoved(songId, true);
+    purgeRemoved();
+
+    expect(repo.get(songId)).toMatchObject({ removed: true, sections: [expect.anything()] });
+    expect(repo.search("programa")).toEqual([]);
+    const program = programs.list().find((p) => p.name === "Domingo")!;
+    expect(programs.peek(program.id).items).toEqual([expect.objectContaining({ kind: "song", songId })]);
   });
 
   test("the draft drops a song that is gone", () => {
@@ -426,6 +424,17 @@ describe("a linked folder of song files (owner, 2026-11-05)", () => {
     expect(titles).toEqual(["Roca eterna", "Roca eterna"]);
   });
 
+  test("a file its network share fails to read for a moment keeps its song (2026-12-22)", async () => {
+    const folder = fs.mkdtempSync(path.join(tmpDir, "linked-"));
+    fs.writeFileSync(path.join(folder, "uno.cho"), "{title: Roca eterna}\n{start_of_verse}\nRoca de la eternidad\n{end_of_verse}\n");
+    const [roca] = await listSongFolder(folder);
+    vi.spyOn(console, "warn").mockImplementationOnce(() => undefined);
+    const stat = vi.spyOn(fs.promises, "stat").mockRejectedValueOnce(new Error("EIO: i/o error"));
+    expect(await listSongFolder(folder)).toEqual([]);
+    stat.mockRestore();
+    expect((await listSongFolder(folder)).map((song) => song.id)).toEqual([roca!.id]);
+  });
+
   test("a song of a file is saved into its file, and a file changed since is not overwritten", async () => {
     const { listSongFolder, writeSongFile } = await import("../../src/main/services/song-files");
     const folder = fs.mkdtempSync(path.join(tmpDir, "linked-"));
@@ -574,7 +583,8 @@ describe("a song imported from a song file stays tied to it (owner, 2026-11-05)"
     expect(saved.title).toBe("Se fue");
     expect(saved.file).toBeNull();
 
-    removeSong(titled("Queda").id, false);
+    repo.setRemoved(titled("Queda").id, true);
+    purgeRemoved();
     expect(fs.existsSync(kept)).toBe(true);
   });
 

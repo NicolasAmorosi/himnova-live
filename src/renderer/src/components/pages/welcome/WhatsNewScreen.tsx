@@ -76,6 +76,10 @@ const WHATS_NEW: Record<
     also: ["slideTransitions", "streamTab", "projectorScreen", "previewLevel", "pathRow", "linuxOutput"],
   },
   "2.16": { steps: [], also: ["stageLyrics"] },
+  "2.17": {
+    steps: [],
+    also: ["libraryApart", "undoRows", "oneLineNotices", "slideFlash", "stillVideo", "lostFile", "verseArrows"],
+  },
 };
 const DONE_STEP = { icon: "circleCheck", id: "done" } as const;
 

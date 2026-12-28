@@ -8,7 +8,7 @@ their place, **Zustand** in per-domain slices (`src/renderer/src/stores/`):
 | `program.store.ts` | current program (`items`, name, notes, date), `selectedIndex` (highlight), `activeIndex` (live), `dirty` |
 | `preview.store.ts` | **what is being looked at** (`target`: program item \| verse \| library asset) + `slideIndex`, the preview cursor, independent of the projection one |
 | `projection.store.ts` | `base` (what was chosen to project) + `overlay` ('none'\|'black'\|'logo') + `logoUrl` + `logoScene` (LOGO's two modes, `logo.mode` «image» \| «name» — unset: the image when there is one —, resolved by `logoLook` in `shared/types/settings.ts` for `App.tsx` and the Settings preview alike: the image's url, or `logo.name` over `logo.background` carried dressed in the `logo` output and drawn by `LogoScene`) + `presentationOpen` |
-| `bible.store.ts` | active version/book/chapter, loaded verses, current verse index, and the parallel version's same chapter aligned to them (`parallelVerses`) |
+| `bible.store.ts` | the tab's version/book/chapter with its verses and the parallel version's same chapter aligned to them (`parallelVerses`); and, apart from it, `live`: the same for the verse on air, with its index there |
 | `library.store.ts` | media library by type, active tab, selection |
 | `settings.store.ts` | in-memory mirror of the `settings` table, applies `data-theme` to `<html>`; writes grouped every 300 ms, flushed before a quit and on `pagehide` |
 | `display.store.ts` | available screens, which one is chosen (persisted in `settings['projection.displayId']`), `open()/close()` of the projection window |
@@ -139,8 +139,8 @@ the media engine takes afterwards only reaches the deck store (`deck-updated`).
 `src/renderer/src/effects/stage-sync.ts` builds the stage screen (`stageOutputFor`,
 `lib/stage-output.ts`) while one is chosen: what the projector shows (BLACK and LOGO as themselves, never named;
 the LOGO or black with nothing live; owner, 2026-11-13), without plates and with hidden lyrics lifted without a
-word (the band still needs them), and the slide or verse → would bring, uncovered (`stepSong` for a song, the Bible
-tab's cursor for a verse: a program's verse hands its chapter to the tab as it goes live, `handLiveItemToTab`). As «Proyector» `current` is exactly `selectOutput`: plates, both versions of a verse, the
+word (the band still needs them), and the slide or verse → would bring, uncovered (`stepSong` for a song,
+`bible.store`'s `live` for a verse). As «Proyector» `current` is exactly `selectOutput`: plates, both versions of a verse, the
 projector's transition. It rebuilds only when an input changes by reference (`selectOutputMemo` itself is one), and
 keeps what it sent in `stage.store`'s `output`, which the stage panel's monitor draws: never a second build.
 
@@ -153,7 +153,7 @@ new one always arrives plain, and urgent, blinking until taken off, is set on th
 field's draft. Without a countdown of its own the stage counts a Functions countdown or stopwatch that is live
 (`stageOutputFor`, owner 2026-11-14). It travels in the `StageOutput` as state, never as a
 command. The view is a setting (`stage.layout`): «auto» is resolved before it leaves (`resolveStageLayout`:
-the pastor's, unless a song, a presentation or a verse whose chapter the Bible tab holds is live, its last slide
+the pastor's, unless a song, a presentation or a verse whose chapter is known is live, its last slide
 included; owner, 2026-11-13), and Settings' copy of the projector (`stage.mirror`) makes it «projector» whatever
 was chosen. The countdown's colour is
 `countdownTone`, by what the stage SHOWS, so the colour and the digits change on the same frame; its thresholds
@@ -223,6 +223,28 @@ waiting for an event), and the deck's track always reuses the same key
 current epoch (`base.epoch` for the video, `soundtrackEpoch` for the deck), an `ended: true` from
 a previous video or deck could clear the one playing now. Any new consumer of `mediaStatus`
 that looks at `ended` has to do the same comparison.
+
+### A live file that can no longer be read
+
+A USB stick pulled out with its video on air is said in a toast, once per cut (`effects/unreadable-file.ts`,
+2026-12-24). The projector, `mediaErrors` and «Al terminar» are left as they were: the sticky error is for a file that
+will not play, and a network folder that blinks comes back by itself. Main says what it saw and never whether it is
+live; the control window compares the url with what it has live (the video, the audio tracks, a deck's linked music, a
+song's video background).
+
+- **Chromium's files**: `media-read-failed` from `serveFile`, repeated once a second while the retries fail (almost four
+  minutes, then the element's own `media-error`). Failures less than a minute apart are one cut.
+- **The engine's**: libmpv takes the cut for the end of the file. In `media-status`, an `ended` two seconds or more
+  before the duration, or a position that went back (a loop starting over), is only a suspicion: a `HEAD` of the file
+  decides (a `stat` in main, 410 when it is gone), so a wrong duration, a jump or a trimmed video never says anything.
+  A file renamed or moved on air is gone too, yet macOS lets the engine play on from the one it has open: a jump back is
+  said only if a second later the position has not moved on.
+  It is judged **before** `setMediaStatus`, which runs «Al terminar» in the same call and takes the file off the air.
+
+- **A song's video background on the engine**: its position goes to no one, so main looks at the file itself once the
+  background stands still for `ENGINE_STALL_MS` (`sayIfGone` in `engine-sessions.ts`) and sends `media-read-failed`.
+
+Not covered: a deck's `.wma` music, and a disk that still answers a `stat` under an engine video.
 
 ## Cross-window synchronization
 
@@ -306,6 +328,12 @@ window and carried in `base` like `versionLabel`. `BibleScene` then draws two eq
 block with every text at the same size, never a column on its own. `parallel: null` renders exactly the one column it
 always did.
 
+- **The live verse has a chapter of its own** (`live`; owner, 2026-12-22). `projectVerse` keeps the chapter it sent
+  from, a program's verse reads its own as it goes live (`openLiveItemChapter`, which also takes the tab there unless a
+  verse waits in PREVIEW), and ←/→, the LIVE grid and transport and the stage's «next» walk that one. Looking up the
+  next passage used to replace it, and the arrows went dead on the psalm being read. It means something only while
+  `base` is a verse: nothing clears it when something else goes live. Another version chosen with the tab still on the
+  live chapter takes it along; with the tab elsewhere, only the tab changes.
 - **The tab never waits.** `bible.store` loads the parallel version's same chapter WITH the browsed one
   (`setVersion`, `setBookAndChapter`, `refreshParallel` when the choice or the installed versions change), its book
   found by what it is (`sameBook`) and aligned by verse NUMBER (`alignByNumber`): `projectVerse` and ←/→ read it
@@ -419,7 +447,9 @@ skipping keeps what was chosen and Escape does nothing.
 | Enter | sends the preview to the projector (`goLive()`), which empties PREVIEW; with PREVIEW empty it does nothing, BLACK/LOGO up or not (VIVO, B and L uncover) |
 | Space | pauses/resumes an auto-advancing deck — the shortcut you need to stop dead a PPT that advances by itself |
 | B (or «.») / L | BLACK / LOGO. «.» is a remote's blank-screen button |
-| Delete/Backspace | removes the selected item (library before program) |
+| Delete/Backspace | removes the selected item (library before program, then the song chosen in its tab, while that tab is open). A program row's removal leaves the next one chosen (owner, 2026-12-22), and «Deshacer» gives back one row at a time, each offering the one removed before it |
+| ⌘S / Ctrl+S | «Guardar», on the work screen as in every editor (`TopBar`) |
+| ⌘Z / Ctrl+Z | presses the newest «Deshacer» on screen (`toast.undoLast`, `ToastHost`), over a modal too; in a text field it undoes the typing |
 | Escape | in a text field, leaves it: the keys are the operator's again |
 
 On the work screen they always work (owner, 2026-11-03), and that takes three things:

@@ -123,14 +123,14 @@ export function transitionStyle(
   incomingCovers = false,
 ): CSSProperties {
   if (role === "steady" || !isAnimatable(transition)) {
-    // A cut held for a video's first frame: what enters stays out of sight until then.
+    // A cut held for a video's first frame or a picture's file: what enters stays out of sight until then.
     return { zIndex: LAYER_Z[role], opacity: held && role === "entering" ? 0 : restOpacity };
   }
   // Random bars: the entering side reveals itself bar by bar (`SceneLayer`),
   // so the layer itself stays put; the leaving side holds under it for the
   // whole length, which is also what reports the end through `animationend`.
   if (isRandomBars(transition) && role === "entering") {
-    return { zIndex: LAYER_Z[role], opacity: restOpacity };
+    return { zIndex: LAYER_Z[role], opacity: held ? 0 : restOpacity };
   }
   const style = transition.style;
   return {

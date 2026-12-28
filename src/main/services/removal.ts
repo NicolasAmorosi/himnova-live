@@ -1,53 +1,31 @@
-import { getDbHandle, getMediaRepo, getOverlaysRepo, getProgramsRepo, getSongsRepo, getUtilityRepo } from "./repos";
+import { getDbHandle, getDraftRepo, getSettingsRepo, getSongsRepo } from "./repos";
 
 /**
- * Deleting what a saved program can point at crosses two repositories:
- * `program_items` (the FK that blocks the delete) and the row's own table, so
- * it lives here rather than in either repo.
+ * Taking something out of the library never takes it out of a program (owner, 2026-12-22): its row is only marked
+ * (`setInLibrary` for a file, `setRemoved` for a song, a time scene and a plate), so the saved programs, the open
+ * schedule, PREVIEW and the projector go on with it, and «Deshacer» just takes the mark off.
  *
- * Without `force`, this is just the repo's delete, which throws the row's
- * `IpcError` (`MEDIA_ASSET_IN_USE`, `OVERLAY_PLATE_IN_USE`, `SONG_IN_USE`,
- * `UTILITY_SCENE_IN_USE`) when a saved program still references it. With
- * `force`, the referencing items are deleted first, in the SAME transaction as
- * the row, so a failure can never leave a program missing a row while what it
- * pointed at survives.
- *
- * Nothing here imports Electron (the engine is told by the IPC handler), so the
- * tests run these as they are.
+ * This is where the marked rows no program holds any more go for good. At launch only, before any window: while the
+ * app runs one may be on the air, in PREVIEW or a «Deshacer» away, and main knows none of the three. A file's row is
+ * not here (`MediaRepo.setInLibrary`). The songs of a folder no longer linked go here for the same reason: its toast
+ * links it again, and their theme and translation are only in their rows.
  */
-function removeWithProgramItems(force: boolean, deleteItems: () => void, deleteRow: () => void): void {
-  if (!force) {
-    deleteRow();
-    return;
+export function purgeRemoved(): void {
+  getSongsRepo().forgetFolders(getSettingsRepo().get("songs.linkedFolders"));
+  const { sqlite } = getDbHandle();
+  const drafted = getDraftRepo().refs();
+  for (const [table, column, kept] of [
+    ["songs", "song_id", drafted.songs],
+    ["utility_scenes", "utility_scene_id", drafted.scenes],
+    ["overlay_plates", "overlay_plate_id", drafted.plates],
+  ] as const) {
+    sqlite
+      .prepare(
+        `DELETE FROM ${table}
+          WHERE removed = 1
+            AND id NOT IN (SELECT ${column} FROM program_items WHERE ${column} IS NOT NULL)
+            AND id NOT IN (SELECT value FROM json_each(?))`,
+      )
+      .run(JSON.stringify([...kept]));
   }
-  getDbHandle().sqlite.transaction(() => {
-    deleteItems();
-    deleteRow();
-  })();
-}
-
-export function removeMediaAsset(id: number, force: boolean): void {
-  removeWithProgramItems(force, () => getProgramsRepo().deleteItemsByMediaAsset(id), () => getMediaRepo().remove(id));
-}
-
-/** Whether the plate is UP is the control window's business, not main's: it
- *  takes the plate down itself (`deletePlate`). */
-export function removeOverlayPlate(id: number, force: boolean): void {
-  removeWithProgramItems(force, () => getProgramsRepo().deleteItemsByPlate(id), () => getOverlaysRepo().delete(id));
-}
-
-export function removeSong(id: number, force: boolean): void {
-  removeWithProgramItems(force, () => getProgramsRepo().deleteItemsBySong(id), () => getSongsRepo().delete(id));
-}
-
-/**
- * Nothing here touches the projector: `base` holds a resolved COPY of the
- * scene (see `BaseContent`'s `utility` variant), so a countdown that is live
- * keeps counting for the congregation. That is the control window's call, and
- * main has no business making it; see
- * `.claude/knowledge/main-cannot-know-what-is-live-under-an-overlay.md`.
- */
-export function removeUtilityScene(id: number, force: boolean): void {
-  const deleteItems = (): void => getProgramsRepo().deleteItemsByUtilityScene(id);
-  removeWithProgramItems(force, deleteItems, () => getUtilityRepo().delete(id));
 }

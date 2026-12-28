@@ -14,10 +14,6 @@ import type {
   ProgramUpsert,
 } from "@shared/types/program";
 import type { BibleVersionUsage } from "@shared/types/bible";
-import type { AssetLookUsage, MediaAssetUsages } from "@shared/types/media";
-import type { UtilitySceneUsage } from "@shared/types/utility";
-import type { PlateUsage } from "@shared/types/overlay";
-import type { SongUsage } from "@shared/types/song";
 import { mt } from "../../i18n";
 
 function toItemDTO(row: typeof programItems.$inferSelect): ProgramItemDTO {
@@ -285,107 +281,10 @@ export class ProgramsRepo {
     this.db.delete(programs).where(eq(programs.id, id)).run();
   }
 
-  /** What still uses `assetId`, for the warning before it leaves the library:
-   *  the saved programs that list it — the FK violation itself doesn't say
-   *  which — and the looks drawn over it (owner, 2026-11-06). */
-  findUsages(assetId: number): MediaAssetUsages {
-    const programRows = this.db
-      .select({
-        programId: programs.id,
-        programName: programs.name,
-        itemCount: count(),
-      })
-      .from(programItems)
-      .innerJoin(programs, eq(programItems.programId, programs.id))
-      .where(eq(programItems.mediaAssetId, assetId))
-      .groupBy(programs.id)
-      .all();
-    return { programs: programRows, looks: this.findLookUsages(assetId) };
-  }
-
-  /**
-   * The looks drawn over `assetId`: the LOGO's and the verse's backgrounds
-   * (settings), a song theme's (an image or a video), a time scene's, a bug
-   * plate's picture. A style is a JSON column that no FK reaches, so removing
-   * the file is never refused for it — the look would simply lose its picture
-   * on the projector; this is what lets the removal say so first. Only an
-   * image or video background carries `assetId`, so the path alone tells. A
-   * value that is not JSON costs that row, never the answer (`CASE` is the one
-   * guard SQLite promises to evaluate first).
-   */
-  private findLookUsages(assetId: number): AssetLookUsage[] {
-    const drawsIt = (column: string, path: string) =>
-      `CASE WHEN json_valid(${column}) THEN json_extract(${column}, '${path}') END = :id`;
-    return this.sqlite
-      .prepare(
-        `SELECT 'logo' AS kind, NULL AS name FROM settings
-          WHERE key = 'logo.background' AND ${drawsIt("value", "$.assetId")}
-         UNION ALL
-         SELECT 'verse', NULL FROM settings WHERE key = 'bible.style' AND ${drawsIt("value", "$.background.assetId")}
-         UNION ALL
-         SELECT 'songTheme', name FROM song_themes WHERE ${drawsIt("style_json", "$.background.assetId")}
-         UNION ALL
-         SELECT 'scene', name FROM utility_scenes WHERE ${drawsIt("style_json", "$.background.assetId")}
-         UNION ALL
-         SELECT 'plate', name FROM overlay_plates WHERE image_asset_id = :id`,
-      )
-      .all({ id: assetId }) as AssetLookUsage[];
-  }
-
-  /** Which saved programs still reference the time scene `sceneId` — the same
-   *  question `findUsages` answers about a media asset, and asked for the same
-   *  reason: `utility_scene_id`'s `ON DELETE restrict` refuses the delete
-   *  without naming anything the operator could act on. */
-  findSceneUsages(sceneId: number): UtilitySceneUsage[] {
-    return this.db
-      .select({
-        programId: programs.id,
-        programName: programs.name,
-        itemCount: count(),
-      })
-      .from(programItems)
-      .innerJoin(programs, eq(programItems.programId, programs.id))
-      .where(eq(programItems.utilitySceneId, sceneId))
-      .groupBy(programs.id)
-      .all();
-  }
-
-  /** Which saved programs still reference the plate `plateId` — `findSceneUsages`
-   *  for `overlay_plate_id`. */
-  findPlateUsages(plateId: number): PlateUsage[] {
-    return this.db
-      .select({
-        programId: programs.id,
-        programName: programs.name,
-        itemCount: count(),
-      })
-      .from(programItems)
-      .innerJoin(programs, eq(programItems.programId, programs.id))
-      .where(eq(programItems.overlayPlateId, plateId))
-      .groupBy(programs.id)
-      .all();
-  }
-
-  /** Which saved programs still reference the song `songId`. */
-  findSongUsages(songId: number): SongUsage[] {
-    return this.db
-      .select({
-        programId: programs.id,
-        programName: programs.name,
-        itemCount: count(),
-      })
-      .from(programItems)
-      .innerJoin(programs, eq(programItems.programId, programs.id))
-      .where(eq(programItems.songId, songId))
-      .groupBy(programs.id)
-      .all();
-  }
-
   /**
    * Which saved programs cite `versionId`, and how many items each one has.
    *
-   * The same query shape as `findSceneUsages`, answering a milder question:
-   * this FK is `set null`, so the delete it precedes cannot fail and cannot
+   * This FK is `set null`, so the delete it precedes cannot fail and cannot
    * remove a row. It exists so the confirmation can NAME what changes —
    * "these schedules lose the version" — instead of the operator finding out
    * at the next service that a verse stopped printing «RV1909» underneath itself.
@@ -402,34 +301,6 @@ export class ProgramsRepo {
       .where(eq(programItems.bibleVersionId, versionId))
       .groupBy(programs.id)
       .all();
-  }
-
-  /** Frees the `restrict` FK on `program_items.utility_scene_id`, exactly like
-   *  `deleteItemsByMediaAsset` does for an asset: the CHECK constraint forbids
-   *  a `utility` item with a null scene, so the rows go rather than being
-   *  blanked. Leaves gaps in `position`, which `load()`'s ORDER BY and the
-   *  next `save()`'s reindex both tolerate. */
-  deleteItemsByUtilityScene(sceneId: number): void {
-    this.db.delete(programItems).where(eq(programItems.utilitySceneId, sceneId)).run();
-  }
-
-  /** `deleteItemsByUtilityScene` for `overlay_plate_id`. */
-  deleteItemsByPlate(plateId: number): void {
-    this.db.delete(programItems).where(eq(programItems.overlayPlateId, plateId)).run();
-  }
-
-  /** `deleteItemsByUtilityScene` for `song_id`. */
-  deleteItemsBySong(songId: number): void {
-    this.db.delete(programItems).where(eq(programItems.songId, songId)).run();
-  }
-
-  /** Removes every item pointing at `assetId` across all programs — the only
-   *  way to free the `onDelete: "restrict"` FK on `program_items.media_asset_id`,
-   *  since the table's CHECK constraint forbids a `media`/`ppt` item with a
-   *  null asset. Leaves gaps in `position`, which `load()`'s ORDER BY and the
-   *  next `save()`'s reindex both tolerate. */
-  deleteItemsByMediaAsset(assetId: number): void {
-    this.db.delete(programItems).where(eq(programItems.mediaAssetId, assetId)).run();
   }
 }
 

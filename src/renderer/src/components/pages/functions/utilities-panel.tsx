@@ -3,7 +3,7 @@ import { useI18n } from "@renderer/lib/i18n/i18n-provider";
 import { Button, EmptyState, Icon, IconButton, ListRow, Tooltip } from "@renderer/components/ui";
 import { PanelBody, PanelFooter } from "@renderer/components/shared/panel";
 import { LibraryFilterBar } from "@renderer/components/shared/library-filter-bar";
-import { viewNamed } from "@renderer/lib/named-list";
+import { inLibrary, viewNamed } from "@renderer/lib/named-list";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { NAMED_SORT_ORDERS, type NamedSortOrder } from "@shared/types/settings";
 import { ModalBoundary } from "@renderer/components/shared/modal-boundary";
@@ -52,14 +52,17 @@ export function UtilitiesPanel() {
   useEffect(() => {
     if (recovered) setEditorOpen(true);
   }, [recovered]);
-  const scenes = useUtilityStore((s) => s.scenes);
+  const allScenes = useUtilityStore((s) => s.scenes);
+  const scenes = useMemo(() => inLibrary(allScenes), [allScenes]);
   const sort = useSettingsStore((s) => s.settings["functions.scenesSort"]);
   const [query, setQuery] = useState("");
   const shown = useMemo(() => viewNamed(scenes, sort, query, locale), [scenes, sort, query, locale]);
   const runSceneId = useUtilityStore((s) => s.run?.sceneId ?? null);
   const runStarted = useUtilityStore((s) => s.run?.started ?? false);
   // Only the id of its own kind, never the whole PREVIEW target (2026-11-15 audit, R28; as Songs, agent7-03).
-  const previewedId = usePreviewStore((s) => (s.target?.kind === "utility" ? s.target.sceneId : null));
+  const targetId = usePreviewStore((s) => (s.target?.kind === "utility" ? s.target.sceneId : null));
+  // Not one taken out of the library a moment ago, which PREVIEW still holds (as Songs).
+  const previewedId = scenes.some((scene) => scene.id === targetId) ? targetId : null;
   const liveSceneId = useProjectionStore((s) => (s.base?.kind === "utility" ? s.base.sceneId : null));
   const addItem = useProgramStore((s) => s.addItem);
 
@@ -74,9 +77,12 @@ export function UtilitiesPanel() {
     <>
       {/* Searched and ordered like Media's and Songs' lists (owner, 2026-11-05). */}
       <LibraryFilterBar<NamedSortOrder>
+        chosen={previewedId}
+        onChoose={previewUtilityScene}
         onQueryChange={setQuery}
         onSortChange={(order) => void useSettingsStore.getState().update({ "functions.scenesSort": order })}
         query={query}
+        results={shown}
         searchLabel={t("resources.search")}
         sort={sort}
         sortHint={t("utilities.sortHint")}

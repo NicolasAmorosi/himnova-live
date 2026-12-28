@@ -2,7 +2,8 @@ import { create } from "zustand";
 
 export type ToastTone = "info" | "success" | "warning" | "danger";
 
-export type ToastAction = { label: string; onClick: () => void };
+/** `undo`: it takes back what the toast says was done, so ⌘Z presses it too (`toast.undoLast`). */
+export type ToastAction = { label: string; onClick: () => void; undo?: true };
 
 export type ToastItem = {
   id: string;
@@ -35,6 +36,8 @@ type ToastStoreState = {
   dismiss: (id: string) => void;
   pause: (id: string) => void;
   resume: (id: string) => void;
+  /** Gives a held toast its whole time again: its text was just opened, or cut. */
+  restart: (id: string) => void;
 };
 
 /** Long enough to read a sentence and press «Deshacer» (owner, 2026-11-05: first «unos 10 segundos», the same
@@ -114,6 +117,11 @@ export const useToastStore = create<ToastStoreState>((set, get) => ({
     remaining.delete(id);
     timers.set(id, { handle: setTimeout(() => get().dismiss(id), left), endsAt: Date.now() + left });
     set((state) => ({ toasts: state.toasts.map((t) => (t.id === id ? { ...t, paused: false } : t)) }));
+  },
+
+  restart: (id) => {
+    const item = get().toasts.find((t) => t.id === id);
+    if (item && remaining.has(id)) remaining.set(id, item.durationMs);
   },
 
   /**

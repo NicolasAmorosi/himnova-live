@@ -53,7 +53,7 @@ const es = {
     controlDownRetry: "Reintentar",
     controlDownLeave: "Dejarla así",
     closeDeadTitle: "¿Cerrar Himnova Live?",
-    closeDeadDetail: "La ventana de control no responde y no puede mostrar qué está al aire. Cerrar apaga el proyector, el escenario y el sonido.",
+    closeDeadDetail: "La ventana de control no responde y no puede mostrar qué está al aire. Cerrar apaga el proyector, el escenario, el sonido y la salida NDI.",
     closeAnyway: "Cerrar igualmente",
     cancel: "Cancelar",
   },
@@ -73,27 +73,26 @@ const es = {
     sourceGone: "El archivo ya no está disponible: {path}",
     noSlides: "La presentación no produjo ninguna diapositiva.",
     deckUnreadable: "No se pudo leer la presentación recién preparada.",
-    rasterCrashed: "La preparación del PDF se interrumpió. Probá de nuevo con «Reintentar».",
-    rasterHung: "El PDF tardó demasiado en prepararse. Probá de nuevo con «Reintentar».",
-    pdfPassword: "El PDF está protegido con contraseña y no se puede abrir.",
+    // Why a deck won't open starts with what to do: its panel says it under «No se pudo abrir la presentación».
+    rasterCrashed: "Tocá «Reintentar»: la preparación del PDF se interrumpió.",
+    rasterHung: "Tocá «Reintentar»: el PDF tardó demasiado en prepararse.",
+    pdfPassword: "Quitale la contraseña al PDF: protegido no se puede abrir.",
     deckPassword:
-      "La presentación tiene contraseña para abrirla. Abrila en PowerPoint, quitale la contraseña (Archivo ▸ Información ▸ Proteger presentación) y guardala de nuevo.",
+      "Quitale la contraseña en PowerPoint. Está en Archivo ▸ Información ▸ Proteger presentación; después guardala de nuevo.",
     deckOldFormat:
-      "La presentación es de PowerPoint 95 o anterior, un formato que Himnova Live no lee. Abrila en un PowerPoint más nuevo y guardala como .pptx.",
-    notAPresentation:
-      "No se pudo abrir el archivo como presentación: puede estar dañado o no ser una presentación. Probá abrirlo en PowerPoint y guardarlo de nuevo como .pptx.",
-    deckTooSlow:
-      "La presentación tardó demasiado en leerse. Probá de nuevo con «Reintentar».",
+      "Guardala como .pptx en PowerPoint. Es de PowerPoint 95 o anterior, que Himnova Live no lee: abrila en uno más nuevo.",
+    deckAllHidden:
+      "Mostrá sus diapositivas: están todas ocultas. En PowerPoint, clic derecho ▸ Ocultar diapositiva, y guardala de nuevo.",
+    notAPresentation: "Guardala de nuevo en PowerPoint: puede estar dañada o no ser una presentación.",
+    deckTooSlow: "Tocá «Reintentar»: la presentación tardó demasiado en leerse.",
     sourceNotResponding:
-      "El disco o la carpeta de la presentación no responde. Revisá el disco o la red y probá de nuevo con «Reintentar».",
-    pdfUnreadable:
-      "No se pudo abrir el PDF. Probá de nuevo con «Reintentar»; si vuelve a pasar, puede estar dañado: abrilo en tu lector de PDF y exportalo de nuevo.",
+      "Revisá el disco o la red: la carpeta de la presentación no responde. Después tocá «Reintentar».",
+    pdfUnreadable: "Reintentá o exportá el PDF de nuevo: puede estar dañado.",
     pdfNotRecorded:
-      "No se pudo preparar el PDF. Probá de nuevo con «Reintentar»; si vuelve a pasar, revisá que el archivo siga en su lugar y que quede espacio en el disco.",
+      "Revisá el espacio en disco y reintentá: no se pudo preparar el PDF. Fijate también que el archivo siga en su lugar.",
   },
   bible: {
-    unknownFormat:
-      "No se reconoce el formato de «{file}». Se aceptan JSON, Zefania/USFX/OSIS XML y módulos SQLite (MyBible, MySword).",
+    unknownFormat: "No se reconoce el formato de «{file}». Sirven JSON, Zefania, USFX, OSIS, MyBible y MySword.",
     zipUnreadable: "El archivo .zip no se pudo leer: puede estar incompleto o dañado. Descargalo de nuevo.",
     zipEmpty: "El .zip no contiene ningún archivo XML o JSON.",
     sqliteUnreadable: "No se pudo abrir el módulo SQLite: puede estar incompleto o dañado. Descargalo de nuevo.",
@@ -142,15 +141,16 @@ const es = {
     invalid: "La canción tiene campos inválidos.",
     invalidTitle: "El título de la canción no es válido.",
     invalidTheme: "El tema tiene campos inválidos.",
-    ewNotFound: "Ahí no hay una base de canciones de EasyWorship. Elegí su Songs.db, en la carpeta Databases\\Data de su perfil.",
+    ewNotFound: "Ahí no hay canciones de EasyWorship. Elegí su Songs.db, en Databases\\Data de su perfil.",
     ewUnreadable: "No se pudo abrir la base de canciones de EasyWorship.",
-    ewOld: "Esa es la base de canciones de un EasyWorship viejo (2009 o anterior), que Himnova no lee. Desde EasyWorship 6 o 7 sí se importan.",
+    ewOld: "Esas canciones son de EasyWorship 2009 o anterior, que Himnova no lee. Sí lee las de la 6 y la 7.",
     importPickTitle: "Elegí las canciones para importar",
     importFilter: "Canciones (OpenLyrics, SongSelect, ChordPro, OpenLP, EasyWorship)",
     fileMissing: "No se encuentra el archivo de esta canción: se movió o se borró.",
-    fileChanged: "El archivo de esta canción cambió fuera de Himnova. Si guardás de nuevo, lo reemplaza lo que estás editando; si cerrás sin guardar, queda el del disco.",
-    fileTooLong: "Esta canción es más larga de lo que la app guarda y se ve recortada: su archivo no se reescribe, para no perder lo que no entró. Editala en la app del archivo.",
-    fileUnwritable: "No se pudo escribir el archivo de esta canción: ¿está abierto en otra app, es de solo lectura o falta permiso? Lo editado sigue acá: cerralo y guardá de nuevo.",
+    fileChanged: "Guardar de nuevo reemplaza el archivo: cambió fuera de Himnova.",
+    fileTooLong:
+      "Esta canción es demasiado larga para editarla acá: su archivo no se tocó. Editala en la app del archivo.",
+    fileUnwritable: "No se guardó el archivo; lo editado sigue. ¿Está abierto en otra app o sin permiso?",
     openLpUnreadable: "Ese archivo no es una base de canciones de OpenLP (songs.sqlite) o no se pudo abrir.",
     usageSaveTitle: "Guardar el informe CCLI",
     usageFileName: "Informe CCLI",

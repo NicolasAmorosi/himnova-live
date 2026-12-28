@@ -164,6 +164,7 @@ test("two themes may share a name; «Descartar» undoes every change; ⌘S saves
   await caps().click();
   await expect(editor.getByText("Editado")).toBeVisible();
   await editor.getByRole("button", { name: "Descartar", exact: true }).click();
+  await app.control.getByRole("dialog", { name: "¿Descartar los cambios?" }).getByRole("button", { name: "Descartar", exact: true }).click();
   await expect(caps()).not.toBeChecked();
   await expect(editor.getByText("Editado")).toHaveCount(0);
 

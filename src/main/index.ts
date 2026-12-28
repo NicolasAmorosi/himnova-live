@@ -2,10 +2,11 @@ import { app, BrowserWindow, dialog, session } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { registerWorshipScheme, registerWorshipProtocolHandler } from "./protocol/worship-protocol";
-import { dailyBackupDue, journalNewest, openForLaunch } from "./db/migrate";
+import { dailyBackupDue, journalNewest, openForLaunch, type BackupResult } from "./db/migrate";
 import {
   applyPendingRestore,
   dailyBackupDir,
+  emptiedDatabase,
   isDamagedDatabase,
   newestDailyCopy,
   stageRestore,
@@ -55,6 +56,7 @@ import { initSlidesSubsystem, shutdownSlides } from "./slides/deck-service";
 import { cancelAllPrewarmBatches } from "./services/prewarm-service";
 import { isRasterizerWindow } from "./slides/rasterizer";
 import { startLibrarySweepScheduler } from "./services/library-sweeper";
+import { purgeRemoved } from "./services/removal";
 import { pruneThumbCache } from "./media/thumbnail-service";
 import { backfillContentHashes } from "./media/content-hash";
 import { initEngineAssets, shutdownEngineAssets } from "./media/engine-assets";
@@ -89,6 +91,9 @@ installMainLog(path.join(userDataDir, "main.log"));
 
 // Must run before app.whenReady().
 registerWorshipScheme();
+// Himnova never encodes video. Chromium lists the graphics card's encoders at startup all the same, and on a PC with
+// NVIDIA that killed the GPU process on every try, and with it the app (2026-12-24).
+if (process.platform === "win32") app.commandLine.appendSwitch("disable-accelerated-video-encode");
 
 // Every window this app will ever create — control, projection, and the
 // offscreen rasterizer — hardened from one place, before any of them exists.
@@ -118,7 +123,7 @@ function initDatabase(): boolean {
   // the migrations below then bring an older one up to date.
   applyPendingRestore(dbPath, dbBackupDir);
   const hadDatabase = fs.existsSync(dbPath);
-  const { sqlite, db } = openForLaunch(dbPath, dbBackupDir, migrationsDir, (error, backup) => {
+  const onFailure = (error: unknown, backup: BackupResult) => {
     // A migration is spoken of only when one was pending (a skipped backup is nothing pending).
     const message =
       backup.status === "skipped"
@@ -132,7 +137,13 @@ function initDatabase(): boolean {
     }
     // Explained already: `reportCrash` still logs it, without a second dialog.
     crashDialogShown = true;
-  });
+  };
+  const emptied = emptiedDatabase(dbPath, dbBackupDir);
+  if (emptied) {
+    onFailure(emptied, { status: "skipped" });
+    throw emptied;
+  }
+  const { sqlite, db } = openForLaunch(dbPath, dbBackupDir, migrationsDir, onFailure);
 
   initRepos(db, sqlite);
   // A new install starts in the OS's language; every other one keeps its own,
@@ -182,6 +193,7 @@ function initDatabase(): boolean {
       isNewProfile,
     );
   }
+  purgeRemoved();
   return hadDatabase;
 }
 

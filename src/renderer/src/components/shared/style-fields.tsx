@@ -9,6 +9,8 @@ import {
   type SelectOption,
 } from "@renderer/components/ui";
 import { useLocalFonts } from "@renderer/lib/hooks/use-local-fonts";
+import { useMediaAsset } from "@renderer/lib/hooks/use-media-asset";
+import { assetOptions } from "@renderer/lib/media-view";
 import { STYLE_SHADOW_MAX, STYLE_SHADOW_MIN, STYLE_TEXT_MAX_CQW, STYLE_TEXT_MIN_CQW } from "@shared/style-validators";
 import {
   BACKGROUND_FITS,
@@ -144,6 +146,7 @@ export function BackgroundFields<B extends SongBackground = SceneBackground>({
 }: BackgroundFieldsProps<B>) {
   const t = useT();
   const onChange = (next: SongBackground) => emit(next as B);
+  const chosen = useMediaAsset(value.kind === "image" || value.kind === "video" ? value.assetId : null);
   return (
     <>
       <FieldRow label={t("style.backgroundKind")}>
@@ -204,7 +207,7 @@ export function BackgroundFields<B extends SongBackground = SceneBackground>({
             <Select
               action={{ disabled: addingImages, label: t("style.importImage"), onSelect: onAddImages }}
               onChange={(assetId) => onChange({ ...value, assetId: Number(assetId) })}
-              options={imageAssets.map((asset) => ({ label: asset.name, value: String(asset.id) }))}
+              options={assetOptions(imageAssets, chosen)}
               placeholder={t("style.imagePlaceholder")}
               value={String(value.assetId)}
             />
@@ -225,7 +228,7 @@ export function BackgroundFields<B extends SongBackground = SceneBackground>({
             <Select
               action={onAddVideos ? { disabled: addingVideos, label: t("style.importVideo"), onSelect: onAddVideos } : undefined}
               onChange={(assetId) => onChange({ ...value, assetId: Number(assetId) })}
-              options={videoAssets.map((asset) => ({ label: asset.name, value: String(asset.id) }))}
+              options={assetOptions(videoAssets, chosen)}
               placeholder={t("style.videoPlaceholder")}
               value={String(value.assetId)}
             />
