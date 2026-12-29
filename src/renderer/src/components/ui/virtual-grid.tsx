@@ -53,6 +53,9 @@ type VirtualGridBaseProps<T> = {
    * different problem than it was: an off-window tile is no longer just
    * out of sight, it is not rendered at all, and a deck on auto-advance
    * would leave the grid sitting on a part of the service that is over.
+   *
+   * A grid that can change to ANOTHER deck, chapter or song takes a `key` for
+   * it: the same number there is another item, and nothing here can tell.
    */
   scrollToIndex?: number | null;
 };
@@ -99,6 +102,10 @@ export function VirtualGrid<T>({
   /** Only a keyboard move should pull DOM focus; re-rendering for any other
    *  reason must never steal it from wherever the operator actually is. */
   const pendingFocusRef = useRef(false);
+  /** Bumped by every keyboard move, so there is always a commit that spends `pendingFocusRef`. A key that moved
+   *  nothing (Home on the first tile) rendered nothing: the flag waited, and typing in the search box later pulled the
+   *  focus onto a tile, where the next letter is a shortcut (B is BLACK). */
+  const [focusMoves, setFocusMoves] = useState(0);
   /** The dev-only height assertion below fires at most once per grid. */
   const warnedRef = useRef(false);
   /** Column width the dev geometry assertion below has already measured at.
@@ -213,7 +220,12 @@ export function VirtualGrid<T>({
       });
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
+    // A window made taller fires no scroll and leaves the grid's own width alone: its new room stayed blank until the
+    // next scroll. Through the same frame, so this never answers inside the observer's own pass.
+    const resized = new ResizeObserver(onScroll);
+    resized.observe(scroller);
     return () => {
+      resized.disconnect();
       scroller.removeEventListener("scroll", onScroll);
       if (frame !== 0) cancelAnimationFrame(frame);
     };
@@ -250,6 +262,7 @@ export function VirtualGrid<T>({
   function moveFocus(nextIndex: number) {
     const clamped = Math.max(0, Math.min(items.length - 1, nextIndex));
     pendingFocusRef.current = true;
+    setFocusMoves((moves) => moves + 1);
     setFocusedIndex(clamped);
     scrollIndexIntoView(clamped);
     // Recompute the mounted window HERE, against the scroll position that was
@@ -274,6 +287,7 @@ export function VirtualGrid<T>({
     // Nothing to follow, nothing to follow it to, or the geometry isn't known
     // yet — in the last case this effect runs again the moment it is, because
     // `rowHeight` is a dependency.
+    if (scrollToIndex === null) followedRef.current = null;
     if (scrollToIndex === null || items.length === 0 || rowHeight <= 0) return;
     const target = Math.max(0, Math.min(items.length - 1, scrollToIndex));
     if (followedRef.current === target) return;
@@ -348,7 +362,7 @@ export function VirtualGrid<T>({
       `[data-virtual-index="${focusedIndex}"] [tabindex="0"]`,
     );
     target?.focus();
-  }, [focusedIndex, rowWindow]);
+  }, [focusedIndex, focusMoves, rowWindow]);
 
   // The focused row stays mounted even when scrolled out of the window: an
   // unmounted focused element drops focus to <body>, which strands keyboard

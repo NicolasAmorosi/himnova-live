@@ -263,6 +263,7 @@ export function DeckSlides({ assetId, missingSince }: { assetId: number; missing
         </Callout>
       ) : null}
       <VirtualGrid
+        key={assetId}
         aria-label={t("deck.title")}
         columns={DECK_GRID_COLUMNS}
         gap={SLIDE_GRID_GAP_PX}

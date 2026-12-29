@@ -81,6 +81,7 @@ export function SlidesPanel() {
       const { row } = target;
       return (
         <VirtualGrid
+          key={`chapter-${verses[0]?.id}`}
           aria-label={t("bible.title")}
           gap={SLIDE_GRID_GAP_PX}
           itemHeight={(columnWidth) => thumbTileHeight(columnWidth, { label: false })}
@@ -123,6 +124,7 @@ export function SlidesPanel() {
       // other slides — the same slide there, never the same number.
       return (
         <SongSlideGrid
+          key={`song-${content.song.id}`}
           // On a detour no slide of the order is on air.
           liveIndex={live && !live.detour ? sameSlideIn(live.song, live.slideIndex, content.resolved) : null}
           onActivate={(index) => {

@@ -32,6 +32,7 @@ export function LiveContentGrid() {
     const liveSlideIndex = base.slideIndex;
     return (
       <VirtualGrid
+        key={`deck-${base.assetId}`}
         aria-label={t("deck.title")}
         columns={DECK_GRID_COLUMNS}
         gap={SLIDE_GRID_GAP_PX}
@@ -65,6 +66,7 @@ export function LiveContentGrid() {
     const liveVerseIndex = chapter.index;
     return (
       <VirtualGrid
+        key={`chapter-${chapter.verses[0]?.id}`}
         aria-label={t("bible.title")}
         gap={SLIDE_GRID_GAP_PX}
         itemHeight={(columnWidth) => thumbTileHeight(columnWidth, { label: false })}
@@ -92,6 +94,7 @@ export function LiveContentGrid() {
     const live = base.detour ? null : base.slideIndex;
     return (
       <SongSlideGrid
+        key={base.songId}
         liveIndex={live}
         onSelect={gotoSongSlide}
         scrollToIndex={base.slideIndex}
