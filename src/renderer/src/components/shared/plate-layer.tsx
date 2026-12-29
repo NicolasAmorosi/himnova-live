@@ -90,11 +90,17 @@ function TickerLine({ plate }: { plate: ProjectionPlate }) {
     const band = clip.current;
     if (!element || !band || typeof element.animate !== "function") return;
     let animation: Animation | null = null;
+    let running = "";
     const start = () => {
-      animation?.cancel();
       element.style.setProperty("--band", `${band.clientWidth}px`);
       const copy = element.scrollWidth / 2;
       const pxPerSecond = ((probe.current?.offsetWidth ?? 0) / 100) * style.ticker.speedCqw;
+      // Any font that finishes loading in this window calls this, a slide's too: the same loop runs on, or the line
+      // went back to its first word on the projector.
+      const loop = `${copy}|${pxPerSecond}`;
+      if (loop === running) return;
+      running = loop;
+      animation?.cancel();
       if (copy <= 0 || pxPerSecond <= 0) return;
       animation = element.animate([{ transform: "translateX(0)" }, { transform: `translateX(-${copy}px)` }], {
         duration: (copy / pxPerSecond) * 1000,

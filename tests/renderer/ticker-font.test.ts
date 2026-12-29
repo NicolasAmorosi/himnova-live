@@ -1,8 +1,9 @@
 /**
  * A banner's ticker measures the length of its loop from the laid-out text: measured with the fallback font before
  * Noto arrived, the loop was the wrong length and the line jumped on every turn (2026-11-15 audit, A15). A font that
- * finishes loading starts the loop again from a new measure. jsdom lays nothing out and has no Web Animations, so
- * both are stubbed.
+ * finishes loading starts the loop again from a new measure. One that leaves the measure as it was (a slide's own
+ * typeface, loaded while the banner runs) must not: the line went back to its first word in front of everyone. jsdom
+ * lays nothing out and has no Web Animations, so both are stubbed.
  */
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
@@ -52,6 +53,11 @@ test("a typeface that arrives after the ticker started measures its loop again",
     fonts.dispatchEvent(new Event("loadingdone"));
   });
   expect(loops).toEqual([800, 860]);
+
+  act(() => {
+    fonts.dispatchEvent(new Event("loadingdone")); // another one, which this line does not use
+  });
+  expect(loops, "the line runs on").toEqual([800, 860]);
   act(() => root.unmount());
   host.remove();
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "@renderer/lib/utils";
 import { sceneTextCss as textStyle } from "./scene-text";
 import { StageImage } from "./stage-image";
@@ -180,7 +180,9 @@ function useEndTransition(
   const seqRef = useRef(0);
   const leaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
+  // Before the paint: a tick's passive effects run after it, and the end reading was up whole for a frame, then faded in
+  // from nothing.
+  useLayoutEffect(() => {
     if (endedRef.current === ended) return;
     endedRef.current = ended;
     if (!isAnimatable(transition)) return;

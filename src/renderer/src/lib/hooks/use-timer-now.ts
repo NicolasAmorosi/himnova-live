@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { clampTickDelay, isTimerRunning, msUntilNextTick } from "@shared/timer";
 import type { TimerClock, TimerFormat } from "@shared/types/timer";
 
@@ -34,7 +34,9 @@ import type { TimerClock, TimerFormat } from "@shared/types/timer";
 export function useTimerNow(clock: TimerClock, format: TimerFormat): number {
   const [now, setNow] = useState(() => Date.now());
 
-  useEffect(() => {
+  // Before the paint: a held clock leaves `now` where it was, and a countdown started ten minutes later showed those ten
+  // minutes on top of its own for a frame.
+  useLayoutEffect(() => {
     if (!isTimerRunning(clock)) return;
     let timer: ReturnType<typeof setTimeout> | null = null;
 
