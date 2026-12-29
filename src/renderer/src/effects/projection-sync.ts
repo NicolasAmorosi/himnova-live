@@ -1,7 +1,7 @@
 import { api } from "@renderer/lib/api";
 import { onIpc } from "@renderer/lib/ipc";
 import { selectOutputMemo, useProjectionStore } from "@renderer/stores/projection.store";
-import { useAudioStore, type LiveAudioTrack } from "@renderer/stores/audio.store";
+import { DECK_SOUND_TRACK_PREFIX, useAudioStore, type LiveAudioTrack } from "@renderer/stores/audio.store";
 import { useDeckStore } from "@renderer/stores/deck.store";
 import { useDisplayStore } from "@renderer/stores/display.store";
 import { useSettingsStore } from "@renderer/stores/settings.store";
@@ -239,6 +239,11 @@ export function startProjectionEffects(): () => void {
       if (track?.source === "asset") {
         useAudioStore.getState().removeTrack(track.trackId);
         if (useSettingsStore.getState().settings["projection.audioEnd"] === "next") void goLiveWithNextScheduleAudio(track);
+      }
+      // A deck's other sounds stay in its list, held paused as its soundtrack is (`deck-autoplay.ts`): told to play
+      // again, an ended `<audio>` starts over from 0, and lifting BLACK/LOGO played it to the room again.
+      if (track?.trackId.startsWith(DECK_SOUND_TRACK_PREFIX) && !track.paused && status.epoch === track.epoch) {
+        useAudioStore.getState().setPaused(track.trackId, true);
       }
     }
   });

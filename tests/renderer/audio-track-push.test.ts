@@ -127,6 +127,27 @@ test("NEGRO pauses the deck's music on the projector, and lifting it sends the m
   }
 });
 
+test("a deck's sound that played to its end stays silent when NEGRO is lifted", async () => {
+  const stop = startProjectionEffects();
+  try {
+    useAudioStore.getState().addTrack({ ...track("deck"), trackId: "deck-sound:5", epoch: 7 });
+    const target = { kind: "audio", trackId: "deck-sound:5" } as const;
+    const ended = { target, currentTimeSeconds: 3, durationSeconds: 3, paused: true, ended: true };
+    // Another play's end, still in flight, is not this one's.
+    emit("media-status", { ...ended, epoch: 6 });
+    expect(useAudioStore.getState().tracks[0]?.paused).toBe(false);
+    emit("media-status", { ...ended, epoch: 7 });
+    useProjectionStore.getState().setOverlay("black");
+    await settle();
+    useProjectionStore.getState().setOverlay("none");
+    await settle();
+    // Fails if the projector is told to play it: an ended `<audio>` starts over from 0, and the room hears it again.
+    expect(lastPush()?.map((push) => push.paused)).toEqual([true]);
+  } finally {
+    stop();
+  }
+});
+
 test("a projector that closes keeps where each track was, so it resumes there and not from the start", () => {
   const stop = startProjectionEffects();
   try {

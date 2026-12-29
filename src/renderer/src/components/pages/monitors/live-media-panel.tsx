@@ -5,7 +5,7 @@ import { MediaTrackRow } from "@renderer/components/shared/media-track-row";
 import { UtilityTrackRow } from "@renderer/components/shared/utility-track-row";
 import { PlateTrackRow } from "@renderer/components/shared/plate-track-row";
 import { selectOutputMemo, selectSlideClipVolume, useProjectionStore } from "@renderer/stores/projection.store";
-import { useAudioStore } from "@renderer/stores/audio.store";
+import { DECK_SOUNDTRACK_TRACK_ID, useAudioStore } from "@renderer/stores/audio.store";
 import { useLiveHeading } from "@renderer/lib/hooks/use-live";
 import {
   restartMedia,
@@ -177,7 +177,7 @@ export function LiveMediaPanel() {
         onStop={isDeck ? undefined : () => stopAudioTrack(track.trackId)}
         onTogglePause={() => toggleAudioTrackPause(track.trackId)}
         onVolumeChange={(volume) => setMediaVolume({ kind: "audio", trackId: track.trackId }, volume)}
-        paused={isDeck && deckClockPaused !== null ? deckClockPaused : track.paused}
+        paused={track.trackId === DECK_SOUNDTRACK_TRACK_ID && deckClockPaused !== null ? deckClockPaused : track.paused}
         volume={track.volume}
       />,
     );
