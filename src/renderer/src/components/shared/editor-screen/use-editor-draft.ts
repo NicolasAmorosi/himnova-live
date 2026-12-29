@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useDeferredValue, useEffect, useRef } from "react";
 import { create } from "zustand";
 import { api } from "@renderer/lib/api";
 import type { EditorDraft, EditorKind } from "@shared/types/editor-draft";
@@ -90,7 +90,7 @@ export type EditorSnapshot = { id: number | null; name: string; state: unknown }
  * One editor's draft, shared by the five (`EditorScreen` is only their shell and holds no form). While it is open
  * with unsaved changes, its snapshot goes to disk 600 ms after the last change; once it has none (saved, discarded,
  * closed with nothing to lose) the row is dropped at once. A page that goes away with changes leaves it, which is the
- * point. `restore` takes a recovered draft back into the form, once the editor is open on it.
+ * point. `restore` takes a recovered draft back into the form, once the editor is open on it; its row stays meanwhile.
  *
  * Call it AFTER the editor's own effect that loads what it opens: both run as it opens, and the recovered form has to
  * be the last word.
@@ -103,18 +103,21 @@ export function useEditorDraft(
   restore: (draft: EditorDraft) => void,
 ): void {
   const unsaved = open && dirty;
-  /** This editor's row is on disk: written here, or recovered. */
+  /** This editor's row is on disk and is this form's: written here, or recovered and shown. */
   const held = useRef(false);
   /** The recovered draft this editor took back, until it closes or goes. */
   const applied = useRef<EditorDraft | null>(null);
   const restoreRef = useRef(restore);
   restoreRef.current = restore;
-  const recovering = useRecovering(editor);
+  // A render late: an editor already open by hand is first moved onto what the draft edits (`songs-browser.tsx`), and
+  // loading that would replace the recovered form.
+  const recovering = useDeferredValue(useRecovering(editor));
 
   useEffect(() => {
     if (!open || recovering === null || applied.current) return;
     applied.current = recovering;
-    held.current = true;
+    // StrictMode's extra cleanup (development) let it go: back first, or the next editor opens over this one.
+    useEditorRecovery.setState((s) => (s.queue.includes(recovering) ? s : { queue: [recovering, ...s.queue] }));
     restoreRef.current(recovering);
   }, [open, recovering]);
 
@@ -139,6 +142,8 @@ export function useEditorDraft(
       return;
     }
     unsavedNow.add(editor);
+    // Only now is the recovered form the one shown: until it is, an editor with nothing unsaved must not drop its row.
+    if (applied.current) held.current = true;
     const timer = window.setTimeout(() => {
       if (dropped) return;
       held.current = true;

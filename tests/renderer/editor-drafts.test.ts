@@ -4,12 +4,12 @@
  * «Recuperar / Descartar»; «Recuperar» hands the form back to the editor, «Descartar» deletes it. Main's half is
  * `tests/main/editor-drafts.test.ts`.
  */
-import { act, createElement, type ReactNode } from "react";
+import { act, createElement, StrictMode, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { parseLyrics } from "@shared/song-text";
 import type { EditorDraft } from "@shared/types/editor-draft";
-import type { Song } from "@shared/types/song";
+import { DEFAULT_SONG_THEME, type Song } from "@shared/types/song";
 
 const h = vi.hoisted(() => ({
   calls: [] as { channel: string; req: unknown }[],
@@ -29,6 +29,13 @@ vi.mock("@renderer/lib/song-fit", async (original) => ({
 
 const { I18nProvider } = await import("@renderer/lib/i18n/i18n-provider");
 const { SongEditorModal } = await import("@renderer/components/pages/songs/SongEditorModal");
+const { SongsBrowser } = await import("@renderer/components/pages/songs/songs-browser");
+const { SongThemesModal } = await import("@renderer/components/pages/songs/SongThemesModal");
+const { PlatesModal } = await import("@renderer/components/pages/functions/PlatesModal");
+const { ScenesModal } = await import("@renderer/components/pages/functions/ScenesModal");
+const { ProgramsModal } = await import("@renderer/components/pages/programs/ProgramsModal");
+const { emptyPlateDraft } = await import("@renderer/components/pages/functions/plate-draft");
+const { emptySceneDraft } = await import("@renderer/components/pages/functions/scene-draft");
 const { EditorDraftsNotice, offerEditorDrafts, useEditorRecovery } = await import(
   "@renderer/components/shared/editor-screen"
 );
@@ -75,7 +82,7 @@ beforeEach(() => {
   (window as unknown as { worship: unknown }).worship = {
     invoke: (channel: string, req: unknown) => {
       h.calls.push({ channel, req });
-      return Promise.resolve({ ok: true, data: channel === "editors:loadDrafts" ? h.drafts : null });
+      return Promise.resolve({ ok: true, data: channel === "editors:loadDrafts" ? h.drafts : channel === "programs:list" ? [] : null });
     },
     on: () => () => undefined,
   };
@@ -188,6 +195,97 @@ test("the editor opened by «Recuperar» has the form as it was left, and closin
   expect(useEditorRecovery.getState().queue.map((draft) => draft.editor)).toEqual(["plate"]);
 });
 
+test("a recovered draft stays on disk until its editor has none to lose: never deleted in between", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  useEditorRecovery.setState({ queue: [recovered] });
+  await render(editor(true));
+  act(() => void vi.advanceTimersByTime(599));
+  // Fails if taking it back deletes the row: the app going down now would lose what was just recovered.
+  expect(draftWrites()).toEqual([]);
+  act(() => void vi.advanceTimersByTime(1));
+  expect(draftWrites()).toHaveLength(1);
+  expect(draftWrites()[0]!.draft).toMatchObject({ editor: "song", id: 1, name: "Uno recuperado" });
+});
+
+test("a recovered draft saved, discarded or closed at once leaves the disk", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const leave = {
+    // Enter in the name saves (EditorScreen).
+    saved: () => act(() => void nameField().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))),
+    discarded: async () => {
+      await act(() => Promise.resolve(byText("button", "Descartar")!.click()));
+      // And the question's own.
+      await act(() => Promise.resolve([...document.querySelectorAll("button")].filter((b) => b.textContent === "Descartar").at(-1)!.click()));
+    },
+    closed: () => render(editor(false)),
+  };
+  for (const [how, go] of Object.entries(leave)) {
+    h.calls = [];
+    await render(editor(false));
+    act(() => useEditorRecovery.setState({ queue: [{ ...recovered }] }));
+    await render(editor(true));
+    expect(nameField().value, how).toBe("Uno recuperado");
+    await go();
+    await act(() => Promise.resolve());
+    act(() => void vi.advanceTimersByTime(600));
+    // Fails if the row outlives it: the next launch would offer what is already saved, or thrown away.
+    expect(draftWrites(), how).toEqual([{ editor: "song", draft: null }]);
+  }
+});
+
+test("the other four editors keep a recovered draft on disk too, and discarding it deletes it", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const cases = {
+    songTheme: { modal: SongThemesModal, form: (name: string) => ({ name, style: DEFAULT_SONG_THEME }), id: { themeId: null } },
+    plate: { modal: PlatesModal, form: emptyPlateDraft, id: { plateId: null } },
+    scene: { modal: ScenesModal, form: emptySceneDraft, id: { sceneId: null } },
+    program: { modal: ProgramsModal, form: (name: string) => ({ favorite: false, name, notes: "" }), id: { kind: "new", openAfter: false } },
+  };
+  for (const [kind, { modal, form, id }] of Object.entries(cases)) {
+    h.calls = [];
+    const draft = { ...recovered, editor: kind, id: null, name: "Recuperado", state: { ...id, draft: form("Recuperado"), baseline: form("Antes") } };
+    act(() => useEditorRecovery.setState({ queue: [draft as EditorDraft] }));
+    const guarded = (open: boolean) =>
+      createElement(ModalBoundary, { onCrash: () => undefined, open, children: createElement(modal, { onOpenChange: () => undefined, open }) });
+    await render(guarded(false));
+    await render(guarded(true));
+    act(() => void vi.advanceTimersByTime(599));
+    expect(document.querySelector<HTMLInputElement>("header input")?.value, kind).toBe("Recuperado");
+    expect(draftWrites(), kind).toEqual([]);
+    // The bar's, then the question's own.
+    for (const which of [0, -1]) {
+      const buttons = [...document.querySelectorAll("button")].filter((b) => b.textContent === "Descartar");
+      await act(() => Promise.resolve(buttons.at(which)!.click()));
+    }
+    expect(draftWrites(), kind).toEqual([{ editor: kind, draft: null }]);
+  }
+});
+
+test("«Recuperar» over the song editor opened by hand on another song shows the recovered form, not the saved song", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  await render(createElement(SongsBrowser));
+  await act(() => Promise.resolve(document.querySelector<HTMLElement>('button[aria-label="Nueva canción"]')!.click()));
+  expect(nameField().value).toBe("");
+  // Put off at launch, it is asked again now (`asking`), and this time the operator wants it.
+  await act(() => Promise.resolve(useEditorRecovery.setState({ queue: [recovered] })));
+  act(() => void vi.advanceTimersByTime(600));
+  // Fails if the panel, moving the editor to that song, loads the saved one over it: lost, and its row deleted.
+  expect(nameField().value).toBe("Uno recuperado");
+  expect(draftWrites().map(({ draft }) => draft?.name)).toEqual(["Uno recuperado"]);
+});
+
+test("in development, StrictMode's second run of every effect opens one recovered editor at a time too", async () => {
+  useEditorRecovery.setState({ queue: [recovered, { ...recovered, editor: "plate" }] });
+  // Remounted as it opens, as every panel does: that mount is what StrictMode runs twice.
+  const strict = (open: boolean) =>
+    createElement(StrictMode, null, createElement(ModalBoundary, { onCrash: () => undefined, open, children: editor(open) }));
+  await render(strict(false));
+  await render(strict(true));
+  expect(nameField().value).toBe("Uno recuperado");
+  expect(useEditorRecovery.getState().queue.map((draft) => draft.editor)).toEqual(["song", "plate"]);
+  expect(draftWrites()).toEqual([]);
+});
+
 test("an editor that breaks on the form it took back lets it go: the next opening is the saved song", async () => {
   const broken: EditorDraft = { ...recovered, state: { currentId: 1, draft: null, baseline: null } };
   useEditorRecovery.setState({ queue: [broken, { ...recovered, editor: "plate" }] });
@@ -199,6 +297,8 @@ test("an editor that breaks on the form it took back lets it go: the next openin
     expect(crashed).toHaveBeenCalled();
     // Fails if the broken form stays first: every opening of the song editor this session would break on it again.
     expect(useEditorRecovery.getState().queue.map((draft) => draft.editor)).toEqual(["plate"]);
+    // …and its row is still on disk, offered at the next launch.
+    expect(draftWrites()).toEqual([]);
     await render(guarded(false));
     await render(guarded(true));
     expect(nameField().value).toBe("Uno");
