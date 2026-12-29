@@ -32,6 +32,7 @@ import {
 import { goLive } from "@renderer/lib/actions/playback";
 import { relocateFolder } from "@renderer/lib/actions/relocate-asset";
 import { useDebouncedCallback } from "@renderer/lib/hooks/use-debounced-callback";
+import { useSearchChoice } from "@renderer/lib/hooks/use-search-choice";
 import { folderName } from "@renderer/lib/media-view";
 import { inLibrary } from "@renderer/lib/named-list";
 import { findSong, sortSongs, useSongStore } from "@renderer/stores/song.store";
@@ -96,6 +97,7 @@ export function SongsBrowser() {
     void importSongs().finally(() => setImporting(false));
   };
   const requestRef = useRef(0);
+  const choice = useSearchChoice();
   // «Recuperar» after a crash opens the song editor, or the themes', on what was left unsaved (DU-1).
   const recoveredSong = useRecovering("song");
   const recoveredTheme = useRecovering("songTheme");
@@ -135,7 +137,10 @@ export function SongsBrowser() {
       .search(value, scope)
       .then((result) => {
         // An answer to an older query must not replace a newer one's.
-        if (request === requestRef.current) setHits(result);
+        if (request !== requestRef.current) return;
+        setHits(result);
+        const best = result.find((hit) => inViewIds.has(hit.songId));
+        if (choice.arrived(value) && best) previewSong(best.songId);
       })
       .catch((error: unknown) => console.warn("[songs] search failed", error));
   }, SEARCH_DEBOUNCE_MS);
@@ -179,12 +184,14 @@ export function SongsBrowser() {
         }
         onQueryChange={(value) => {
           setQuery(value);
+          choice.typed(value.trim());
           // In the same commit: cleared in the effect below, the 1500 rows were drawn twice (R5).
           if (value.trim() === "") setHits(null);
         }}
         // Enter previews the best match; Escape then Enter sends it live.
         chosen={previewedId}
         onChoose={previewSong}
+        waits={() => searching && choice.waits(query)}
         results={rows.map(({ song }) => song)}
         onSelectView={selectSongView}
         onSortChange={setSongSort}

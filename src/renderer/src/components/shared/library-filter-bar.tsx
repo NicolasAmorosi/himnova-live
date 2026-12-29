@@ -27,6 +27,8 @@ type LibraryFilterBarProps<S extends string> = {
   views?: readonly { label: string; value: string }[];
   /** The dropdown's name: «Origen» in Media, «Carpeta» in Songs. */
   viewsLabel?: string;
+  /** A search that answers later: whether a key pressed now has to wait for it (`useSearchChoice`). */
+  waits?: () => boolean;
 };
 
 /**
@@ -58,6 +60,7 @@ export function LibraryFilterBar<S extends string>({
   sortOptions,
   views = [],
   viewsLabel,
+  waits,
 }: LibraryFilterBarProps<S>) {
   const t = useT();
   /** The keys chose in this very search: until then what PREVIEW holds is from before it, so they start from the top. */
@@ -77,7 +80,13 @@ export function LibraryFilterBar<S extends string>({
     // focus (`use-global-shortcuts`), so the operator's way out of a filter has to be here.
     if (e.key === "Escape" && query !== "") changeQuery("");
     const step = { ArrowDown: 1, ArrowUp: -1, Enter: 0 }[e.key];
-    if (step === undefined || results.length === 0) return;
+    if (step === undefined) return;
+    if (waits?.()) {
+      e.preventDefault();
+      walking.current = true;
+      return;
+    }
+    if (results.length === 0) return;
     e.preventDefault();
     const at = walking.current ? results.findIndex((result) => result.id === chosen) : -1;
     const next = at < 0 ? (step < 0 ? results.length - 1 : 0) : Math.max(0, Math.min(results.length - 1, at + step));

@@ -34,6 +34,7 @@ import { previewVerse } from "@renderer/lib/actions/preview";
 import { goLive } from "@renderer/lib/actions/playback";
 import { setBibleVerseDrag } from "@renderer/lib/dnd";
 import { useDebouncedCallback } from "@renderer/lib/hooks/use-debounced-callback";
+import { useSearchChoice } from "@renderer/lib/hooks/use-search-choice";
 import { matchReference, type ReferenceMatch } from "@renderer/lib/bible-reference";
 import { toast } from "@renderer/lib/toast";
 import { bibleVersionOptions } from "@renderer/lib/utils";
@@ -164,6 +165,7 @@ export function BibleBrowser() {
    *  typing at any speed, is regularly the results for a prefix the operator
    *  has already moved past. Only the newest request is allowed to publish. */
   const searchSeqRef = useRef(0);
+  const choice = useSearchChoice();
 
   const runTextSearch = useDebouncedCallback((value: string) => {
     if (versionId === null || value.trim().length < MIN_TEXT_QUERY_LENGTH) {
@@ -174,7 +176,9 @@ export function BibleBrowser() {
     void api.bible
       .search(versionId, value)
       .then((hits) => {
-        if (seq === searchSeqRef.current) setSearchResults(hits);
+        if (seq !== searchSeqRef.current) return;
+        setSearchResults(hits);
+        if (choice.arrived(value) && hits[0]) void previewSearchHit(hits[0]);
       })
       .catch(() => {
         if (seq === searchSeqRef.current) setSearchResults([]);
@@ -190,6 +194,7 @@ export function BibleBrowser() {
   }, [versionId]);
 
   function handleTextSearch(value: string) {
+    choice.typed(value.trim().length < MIN_TEXT_QUERY_LENGTH ? "" : value);
     // Cleared synchronously so the list can never show hits for a query the
     // input no longer holds while the debounce is pending.
     if (value.trim().length < MIN_TEXT_QUERY_LENGTH) {
@@ -202,13 +207,13 @@ export function BibleBrowser() {
   function toggleSearchMode() {
     setSearchMode((mode) => (mode === "reference" ? "text" : "reference"));
     setQuery("");
-    setSearchResults([]);
+    handleTextSearch("");
   }
 
   function toggleBookmarks() {
     setShowBookmarks((shown) => !shown);
     setQuery("");
-    setSearchResults([]);
+    handleTextSearch("");
   }
 
   /** Opens in the version being browsed: a bookmark names the book by its
@@ -268,6 +273,10 @@ export function BibleBrowser() {
    *  highlighted result, Enter picks it — the same action its click handler
    *  would run — without ever taking focus off the input. */
   function handleSearchKeyDown(e: KeyboardEvent<HTMLInputElement>) {
+    if (e.key === "Enter" && searchMode === "text" && searching && choice.waits(query)) {
+      e.preventDefault();
+      return;
+    }
     if (resultCount === 0) return;
 
     if (e.key === "ArrowDown") {
