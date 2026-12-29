@@ -340,6 +340,9 @@ export type IpcContract = {
    *  decision belongs to the control window. See `CloseDecision`. `false`: it came too late to count (the page
    *  hung, and main asked in a box of its own), so the page must not ask either. */
   "window:closeDecision": { req: { decision: CloseDecision }; res: boolean };
+  /** The page that asks gets the keyboard: a key forwarded by the projector (`projector-key`) that opens a field has to
+   *  bring it along, or what is typed next is read there as shortcuts. */
+  "window:focus": { req: void; res: void };
   /** The control window's own copy of what is live, sent on every change of it (`effects/live-copy.ts`). Main keeps
    *  the last one in memory, never reads it and never writes it to disk: what is live is the control window's to know
    *  (`CLAUDE.md`). Dropped when the control window closes (2026-11-15 audit, A30). */

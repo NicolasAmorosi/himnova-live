@@ -150,6 +150,7 @@ export const api = {
   window: {
     /** Answers main's `close-requested` (see `CloseDecision`); false when it came too late to count. */
     closeDecision: (decision: CloseDecision) => invoke("window:closeDecision", { decision }),
+    focus: () => invoke("window:focus", undefined),
     /** What is live, kept with main for a page of this window that starts again (`effects/live-copy.ts`). */
     keepLiveCopy: (copy: unknown) => invoke("window:keepLiveCopy", copy),
     liveCopy: () => invoke("window:liveCopy", undefined),

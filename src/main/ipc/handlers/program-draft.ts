@@ -31,7 +31,7 @@ export function forgetLiveRow(): void {
 
 export const programDraftHandlers: Pick<
   Handlers,
-  "program:saveDraft" | "program:loadDraft" | "window:closeDecision" | "window:keepLiveCopy" | "window:liveCopy"
+  "program:saveDraft" | "program:loadDraft" | "window:closeDecision" | "window:focus" | "window:keepLiveCopy" | "window:liveCopy"
 > = {
   "window:keepLiveCopy": (copy, ev) => {
     if (!controlWindows().some((win) => win.webContents === ev.sender)) return;
@@ -43,6 +43,8 @@ export const programDraftHandlers: Pick<
     const { mediaStatus } = projectionState.getSnapshot();
     return { copy: liveCopy, projectorOpen: projectionState.getWindow() !== null, mediaStatus };
   },
+
+  "window:focus": (_req, ev) => BrowserWindow.fromWebContents(ev.sender)?.focus(),
 
   "program:saveDraft": (draft) => {
     if (draft === null) getDraftRepo().clear();

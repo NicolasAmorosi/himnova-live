@@ -6,6 +6,7 @@ import { advancePreview } from "@renderer/lib/actions/preview";
 import { toggleAutoplay } from "@renderer/effects/deck-autoplay";
 import { advanceVerse } from "@renderer/lib/actions/bible";
 import { removeSelected } from "@renderer/lib/actions/remove-selected";
+import { api } from "@renderer/lib/api";
 import { onIpc } from "@renderer/lib/ipc";
 import { useSettingsStore } from "@renderer/stores/settings.store";
 import { focusStageMessage } from "@renderer/stores/stage.store";
@@ -100,10 +101,14 @@ function suppressesKey(target: EventTarget | null, key: string): boolean {
 }
 
 /** M: the stage panel's message, only while there is a panel: a stage screen assigned, and not as a copy of the
- *  projector (a card set open there would pop up the day the role changes back). */
+ *  projector (a card set open there would pop up the day the role changes back). The window's keyboard comes along: with
+ *  the projector's focused (macOS as it opens, a click on it anywhere), each letter of the message was a shortcut there,
+ *  and a «b» put BLACK on (2026-12-29). */
 function stageMessageKey(): void {
   const { settings } = useSettingsStore.getState();
-  if (settings["stage.displayId"] !== null && !settings["stage.mirror"]) focusStageMessage();
+  if (settings["stage.displayId"] === null || settings["stage.mirror"]) return;
+  void api.window.focus();
+  focusStageMessage();
 }
 
 function black(): void {
