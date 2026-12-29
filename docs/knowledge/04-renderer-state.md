@@ -452,7 +452,7 @@ skipping keeps what was chosen and Escape does nothing.
 | ⌘Z / Ctrl+Z | presses the newest «Deshacer» on screen (`toast.undoLast`, `ToastHost`), over a modal too; in a text field it undoes the typing |
 | Escape | in a text field, leaves it: the keys are the operator's again |
 
-On the work screen they always work (owner, 2026-11-03), and that takes three things:
+On the work screen they always work (owner, 2026-11-03), and that takes four things:
 
 - **A control the mouse focused keeps no key**, whatever its role — a clicked tab, volume slider,
   seek bar, list trigger or thumbnail gives the arrows back (`isPointerFocused`, checked by
@@ -463,6 +463,11 @@ On the work screen they always work (owner, 2026-11-03), and that takes three th
   screen does it on any system; main's `before-input-event` on it sends every key without
   Ctrl/⌘/Alt to the control window (`projector-key`), which runs the same `runShortcut`.
 - **In a text field only the remote's keys work** (PageUp/PageDown); everything else types.
+- **A key about what is live waits for the GO LIVE on its way** (`holdForGoLive`, 2026-12-29). The GO LIVE that opens the
+  projector commits once its page has mounted, and a → pressed in that wait was lost, or stepped what was live from before
+  the projector closed and dropped the GO LIVE. Only the last key is kept, and it goes with its GO LIVE: one that was
+  replaced or never landed holds nothing. With something on the projector nothing waits: the key is about that. B and L
+  never wait: they win over the GO LIVE, as CLEAR does.
 
 Held down, only stepping repeats: B, L, Enter, Space and Delete act once per press. A modal open
 suspends all of them. A remote's slideshow button (F5/Esc, alternating) does nothing on purpose.

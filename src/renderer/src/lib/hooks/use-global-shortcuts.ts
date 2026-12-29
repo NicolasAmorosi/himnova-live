@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useProjectionStore } from "@renderer/stores/projection.store";
-import { advanceSlide, advanceSong, goLive, jumpSong, toggleOverlay, toggleSongLyrics } from "@renderer/lib/actions/playback";
+import { advanceSlide, advanceSong, goLive, holdForGoLive, jumpSong, toggleOverlay, toggleSongLyrics } from "@renderer/lib/actions/playback";
 import type { SongJumpTarget } from "@shared/song-jump";
 import { advancePreview } from "@renderer/lib/actions/preview";
 import { toggleAutoplay } from "@renderer/effects/deck-autoplay";
@@ -165,6 +165,8 @@ function songKey(key: string, code: string): SongJumpTarget | "lyrics" | null {
  *  (`projector-key`), so a key means the same thing in either window. */
 function runShortcut(key: string, repeat: boolean, shift = false, code = ""): boolean {
   const step = LIVE_STEP[key];
+  const aboutLive = step !== undefined || key === " " || songKey(key, code) !== null;
+  if (aboutLive && holdForGoLive(() => runShortcut(key, false, shift, code))) return true;
   if (step !== undefined) {
     const { base } = useProjectionStore.getState();
     if (base?.kind === "deck") advanceSlide(step, repeat);

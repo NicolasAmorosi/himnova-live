@@ -23,4 +23,4 @@ The shortcuts of the control window. How it works: «Keyboard» in [04-renderer-
 
 **Specs.** `keyboard`; `robustness` for keys with a dialog, an editor or a field on top.
 
-**Traps.** Wait for the projector to show what you sent before the first key: right after the `goLive()` that opened it, an ArrowRight did nothing. A jump that is not ahead in the song counts 1/1 in the live row. With any dialog open no key reaches the projector, on purpose. Escape only leaves a text field. Letters nobody typed in a field: the owner was typing during the run, run it again.
+**Traps.** Wait for the projector to show what you sent before the first key: of the ones pressed while it opens only the last is kept ([live-and-preview.md](live-and-preview.md)). A jump that is not ahead in the song counts 1/1 in the live row. With any dialog open no key reaches the projector, on purpose. Escape only leaves a text field. Letters nobody typed in a field: the owner was typing during the run, run it again.

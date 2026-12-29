@@ -477,7 +477,8 @@ async function goLiveWithScheduleItem(
       if (bibleBookId !== null && chapter !== null && verseFrom !== null) {
         useBibleStore.getState().recordRecent(bibleBookId, chapter, verseFrom, verseTo ?? verseFrom);
       }
-      void openLiveItemChapter(item);
+      // Without its chapter → has no next verse to go to: a key held for this row, run as it lands, is held again here.
+      void holdKeysUntil(openLiveItemChapter(item).then(() => isCurrentLiveIntent(intent)), intent);
       return "base";
     }
     case "utility": {
@@ -616,6 +617,36 @@ function isAlreadyLive(target: PreviewTarget, item: ProgramItemDTO | undefined):
   return false;
 }
 
+/** The newest GO LIVE a key about what is live waits for, and the last one pressed meanwhile (`holdForGoLive`). */
+let awaited: { intent: number; key: (() => void) | null } | null = null;
+
+/** Holds those keys until `landed` says whether `intent`'s content is on air; only then the held one runs. */
+async function holdKeysUntil(landed: Promise<boolean>, intent: number): Promise<void> {
+  const hold: NonNullable<typeof awaited> = { intent, key: null };
+  awaited = hold;
+  let onAir = false;
+  try {
+    onAir = await landed;
+  } finally {
+    if (awaited === hold) awaited = null;
+  }
+  if (onAir) hold.key?.();
+}
+
+/**
+ * Keeps a key about what is live (→, a remote's PageDown, Space, a song's letter) for the GO LIVE on its way, and says
+ * whether it did. The one that opens the projector commits once its page has mounted (`projection:open`: 0.13 s on an M3,
+ * seconds on a busy computer). A key pressed meanwhile found nothing live and was lost, or stepped what was live from
+ * before the projector closed: that went on the projector, and the GO LIVE was dropped as superseded (2026-12-29).
+ * Only the last one is kept: → pressed three times because nothing shows yet must not open the hymn on slide 4. Nothing
+ * waits for a GO LIVE the operator has since replaced (NEGRO, CLEAR, another one), however long its deck takes to read.
+ */
+export function holdForGoLive(key: () => void): boolean {
+  if (!awaited || !isCurrentLiveIntent(awaited.intent)) return false;
+  awaited.key = key;
+  return true;
+}
+
 /**
  * Stage two: send whatever is in the preview pane to the projector. The single
  * implementation behind the GO LIVE button, the Enter shortcut and
@@ -651,7 +682,8 @@ export async function goLive(): Promise<void> {
   // next. See `liveIntent`. Except an audio, which is never what is on
   // screen: sending the accompaniment while the hymn's deck converts used to
   // drop the deck's commit for good. It only observes the intent.
-  const intent = isAudioTarget(target, item) ? currentLiveIntent() : claimLiveIntent();
+  const audio = isAudioTarget(target, item);
+  const intent = audio ? currentLiveIntent() : claimLiveIntent();
 
   // `beginScene()` is NOT called here at the top: `goLiveWithDeck`/
   // `goLiveWithMediaAsset` below can fail (asset missing, deck not yet
@@ -667,14 +699,22 @@ export async function goLive(): Promise<void> {
 
   // If nothing is projected yet, the very act of going live is what turns the
   // projector on — the app itself never opens it on launch any more.
-  await useDisplayStore.getState().openIfNeeded();
-  // Opening the projector is an IPC round-trip of its own, and the verse
-  // branch below commits with no further await — so it is checked here rather
-  // than inside each branch.
-  if (!isCurrentLiveIntent(intent)) return;
+  const { base, presentationOpen } = useProjectionStore.getState();
+  const send = async (): Promise<boolean> => {
+    await useDisplayStore.getState().openIfNeeded();
+    // Opening the projector is an IPC round-trip of its own, and the verse
+    // branch below commits with no further await — so it is checked here rather
+    // than inside each branch.
+    if (!isCurrentLiveIntent(intent)) return false;
 
-  const row = target.kind === "verse" ? target.row : item;
-  if (await sendPreviewed(target, item, verses, slideIndex, positionSeconds, intent)) dropSentPreview(target, row);
+    const row = target.kind === "verse" ? target.row : item;
+    const sent = await sendPreviewed(target, item, verses, slideIndex, positionSeconds, intent);
+    if (sent) dropSentPreview(target, row);
+    return sent;
+  };
+  // With something on the projector a key is about that, and wins over a deck still being read (`live-intent.ts`). An
+  // audio is never what a key steps.
+  await (audio || (presentationOpen && base !== null) ? send() : holdKeysUntil(send(), intent));
 }
 
 /** GO LIVE on what is already live under NEGRO or LOGO: uncovered with a fade, as B, L and VIVO do; it was a cut

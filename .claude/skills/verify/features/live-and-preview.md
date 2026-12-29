@@ -28,7 +28,7 @@ The live row of a video or an audio: «Pausar»/«Reproducir», «Reiniciar», s
 
 **Traps.**
 - «EN VIVO» is disabled with PREVIEW empty, and ignored for about 0.6 s on a row PREVIEW took by itself: `await app.pastAutoPreviewHold()` first.
-- An ArrowRight pressed right after the `goLive()` that opens the projector did nothing; a second later it worked (seen on the Mac, the cause not looked into). Wait for what you sent, `await expect(projector.getByText("…")).toBeVisible()`, and check that the key did something.
+- `goLive()` resolves at the click, not when the content is on air: opening the projector takes 0.13 s on an M3, more on a slow computer. A key about what is live pressed meanwhile waits for it, and only the last one: → three times in that wait is one step. NEGRO, LOGO or another EN VIVO pressed then replaces what was on its way. In your steps, wait for what you sent before the next key: `await expect(projector.getByText("…")).toBeVisible()`.
 - The projector does not exist until the first EN VIVO, NEGRO or LOGO (`app.hasProjector()`).
 - «Sacar del aire» leaves LOGO on, not an empty projector. LOGO with no image and no church name set: a black projector, and the control says «No hay logo cargado». Not a bug.
 - An audio sent alone joins the video already on air, it does not replace it.
