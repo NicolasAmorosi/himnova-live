@@ -97,6 +97,8 @@ export function PerformanceDiagnostics() {
   const [probeSrc, setProbeSrc] = useState<string | null>(null);
   const [result, setResult] = useState<ProbeResult | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  /** From before main attaches the CDP session, which takes it up to two seconds, until it is ended. */
+  const probingRef = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -136,6 +138,7 @@ export function PerformanceDiagnostics() {
       };
       video.pause();
       const decoder = await api.system.probeEnd(video.currentSrc || probeSrc).catch(() => null);
+      probingRef.current = false;
       if (controller.signal.aborted) return;
       setResult({ ...measured, decoder });
       setProbeSrc(null);
@@ -144,8 +147,6 @@ export function PerformanceDiagnostics() {
   }, [probeSrc]);
 
   // Leaving Settings mid-probe must not leave the CDP session attached.
-  const probingRef = useRef(false);
-  probingRef.current = probeSrc !== null;
   useEffect(
     () => () => {
       if (probingRef.current) void api.system.probeEnd("").catch(() => undefined);
@@ -156,6 +157,7 @@ export function PerformanceDiagnostics() {
   async function startProbe() {
     if (selectedId === null) return;
     setResult(null);
+    probingRef.current = true;
     // `false` is not a failure: the verdict then rests on frames alone.
     await api.system.probeBegin().catch(() => false);
     // A unique url, so the pipeline's `kLoad` for THIS element can be told

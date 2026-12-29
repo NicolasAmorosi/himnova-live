@@ -102,6 +102,7 @@ function makeRoom(): void {
 const inFlight = new Map<number, Promise<void>>();
 
 function fetchAsset(id: number): Promise<void> {
+  if (cache.has(id)) return Promise.resolve();
   const existing = inFlight.get(id);
   if (existing) return existing;
   const request: Promise<void> = api.library
@@ -151,8 +152,11 @@ export function useMediaAsset(id: number | null): MediaAsset | null {
     return () => release(id);
   }, [id]);
 
+  // What THIS render found, never the cache as it is by now: an answer another consumer asked for can land in between,
+  // and then nothing drew this one again (a schedule row with no name).
+  const known = id === null || cache.has(id);
   useEffect(() => {
-    if (id === null || cache.has(id)) return;
+    if (id === null || known) return;
     let cancelled = false;
     void fetchAsset(id).then(() => {
       if (!cancelled) forceRerender();
@@ -162,7 +166,7 @@ export function useMediaAsset(id: number | null): MediaAsset | null {
     };
     // `invalidation` is a dependency, not an unused value: it is what makes a
     // forgotten id be fetched again by the consumers that are already mounted.
-  }, [id, invalidation]);
+  }, [id, invalidation, known]);
 
   return id !== null ? (cache.get(id) ?? null) : null;
 }

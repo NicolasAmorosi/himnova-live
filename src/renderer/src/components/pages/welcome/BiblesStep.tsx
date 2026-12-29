@@ -43,7 +43,9 @@ export function BiblesStep() {
     const passage = (versionId: number) =>
       api.bible.passage(versionId, SAMPLE.bookAbbrev, SAMPLE.chapter, SAMPLE.verse, SAMPLE.verse).catch(() => null);
     void Promise.all([passage(primary.id), parallel ? passage(parallel.id) : null]).then(([main, side]) => {
-      if (!current || !main) return;
+      if (!current) return;
+      // A version without it (an imported Old Testament): no picture, never the last version's verse.
+      if (!main) return setOutput(null);
       const dressed = bibleOutputFor(
         {
           text: main.text,

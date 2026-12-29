@@ -188,8 +188,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
     if (kind !== "ppt" || !active) return;
     const ids = visibleIdsKey === "" ? [] : visibleIdsKey.split(",").map(Number);
     setVisiblePrewarm(ids);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `setVisiblePrewarm` is stable per render by design (see useDebouncedCallback); `visibleIdsKey` is the real, identity-stable dependency
-  }, [active, kind, visibleIdsKey]);
+  }, [active, kind, setVisiblePrewarm, visibleIdsKey]);
 
   // One round-trip for the whole view: which decks are ready (drives the
   // "Prepare folder/view" button and its count) and where each ready deck's
@@ -214,7 +213,9 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
         if (seq === statusesSeqRef.current) setDeckStatuses({});
       });
   }, []);
-  const refetchDeckStatuses = useDebouncedCallback(fetchDeckStatuses, STATUS_REFETCH_DEBOUNCE_MS);
+  // The view as it is when the wait ends, never the one it was asked from: another folder opened meanwhile got that one's
+  // answer over its own, and its tiles lost their pictures.
+  const refetchDeckStatuses = useDebouncedCallback(() => fetchDeckStatuses(viewAssets), STATUS_REFETCH_DEBOUNCE_MS);
   /** Identifies the list these statuses were fetched for, so opening a view is
    *  told apart from decks finishing inside the view it already showed. */
   const fetchedForRef = useRef("");
@@ -240,7 +241,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
       // Same list, something finished converting: the thumbnails that appear
       // are a bonus, not something anyone is waiting on, and during a batch
       // this fires once per deck.
-      refetchDeckStatuses(viewAssets);
+      refetchDeckStatuses();
       return;
     }
     // A view the operator just opened: asking immediately is the difference
@@ -249,8 +250,7 @@ export function MediaBrowser({ active, kind }: { active: boolean; kind: AssetKin
     fetchedForRef.current = listKey;
     setDeckStatuses(null);
     fetchDeckStatuses(viewAssets);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `refetchDeckStatuses` is stable per render by design (see useDebouncedCallback)
-  }, [kind, viewAssets, prewarmBatch?.status, readyEpoch, fetchDeckStatuses]);
+  }, [kind, viewAssets, prewarmBatch?.status, readyEpoch, fetchDeckStatuses, refetchDeckStatuses]);
 
   // Empty while the statuses are unknown: offering "Prepare folder" for a
   // count we haven't confirmed would show a button that may have nothing to do.

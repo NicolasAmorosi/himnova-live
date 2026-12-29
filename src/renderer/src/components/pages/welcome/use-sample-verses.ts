@@ -37,7 +37,10 @@ export function useSampleVerses(): readonly [ProjectionOutput, ProjectionOutput]
       (found) => {
         if (current) setVerses(found);
       },
-      (error: unknown) => console.warn("[welcome] no sample verse", error),
+      (error: unknown) => {
+        console.warn("[welcome] no sample verse", error);
+        if (current) setVerses(null);
+      },
     );
     return () => {
       current = false;

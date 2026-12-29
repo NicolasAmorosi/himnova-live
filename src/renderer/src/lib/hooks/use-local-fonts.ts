@@ -68,7 +68,9 @@ export function useLocalFonts(enabled: boolean): LocalFonts {
   const [state, setState] = useState<LocalFonts>(() => answered ?? { status: "loading" });
 
   useEffect(() => {
-    if (!enabled || answered) return;
+    // Asked even with the answer in (`askOnce` keeps it): it can land after the render and before this, and the field
+    // said it was loading for good.
+    if (!enabled) return;
     let alive = true;
     void askOnce().then((fonts) => {
       if (alive) setState(fonts);

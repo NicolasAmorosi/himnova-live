@@ -80,7 +80,7 @@ export function ColorField({ className, label, onChange, value }: ColorFieldProp
     open,
     triggerRef,
     (trigger) => setPosition(computeMenuPosition(trigger, PICKER_WIDTH_PX, "end")),
-    () => close(true),
+    close,
   );
 
   useCloseOnPointerOutside(open, setOpen, triggerRef, popoverRef);
@@ -96,10 +96,9 @@ export function ColorField({ className, label, onChange, value }: ColorFieldProp
     swatch?.focus({ preventScroll: true });
   }, [shown]);
 
-  function close(refocus: boolean) {
+  function close() {
     setOpen(false);
-    setDraft(null);
-    if (refocus) triggerRef.current?.focus({ preventScroll: true });
+    triggerRef.current?.focus({ preventScroll: true });
   }
 
   function commitDraft(next: string) {
@@ -115,7 +114,7 @@ export function ColorField({ className, label, onChange, value }: ColorFieldProp
     // in, losing the form. React attaches its listeners to a portal's own
     // container, so this runs before the event ever reaches `document`.
     e.stopPropagation();
-    close(true);
+    close();
   }
 
   const hex = draft ?? value;
@@ -133,7 +132,11 @@ export function ColorField({ className, label, onChange, value }: ColorFieldProp
           open && "border-accent",
           className,
         )}
-        onClick={() => (open ? close(false) : setOpen(true))}
+        onClick={() => {
+          // Whatever closed it last, a press outside included: it opens on the colour in use, not on what was left half typed.
+          setDraft(null);
+          setOpen(!open);
+        }}
         ref={triggerRef}
         type="button"
       >
