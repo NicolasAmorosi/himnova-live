@@ -294,8 +294,8 @@ drew a white halo around every focused control.
 | [`docs/knowledge/06-ui-and-theme.md`](docs/knowledge/06-ui-and-theme.md) | design system, tokens, panel layout |
 | [`docs/knowledge/07-roadmap-and-debt.md`](docs/knowledge/07-roadmap-and-debt.md) | what's missing, what was left out of scope, known debt |
 
-Also check [`.claude/knowledge/INDEX.md`](.claude/knowledge/INDEX.md) — specific findings
-that pile up session after session.
+Also search [`.claude/knowledge/INDEX.md`](.claude/knowledge/INDEX.md) for the area, the file or the
+symptom (`grep -i`): specific findings that pile up session after session.
 
 ### The two knowledge bases — the boundary
 
@@ -315,15 +315,15 @@ happened with the `Range` header of `worship://`.
 
 `HANDOFF.md` is neither: it's the state of an ongoing task, not knowledge.
 
-## Self-improvement cycle — mandatory, not optional
+## Self-improvement cycle: a check first, a note second
 
-Every session has to leave the project better documented than it found it, or confirm
-explicitly that there was nothing to document.
+**When closing a non-trivial task, ask what went wrong in it that can happen again, and make it fail on
+its own**: a type that doesn't allow it, a lint rule, a test. A mistake deserves a check when it happened
+twice, or once with a cost the congregation would see or that loses data. See the check fail with the
+original mistake before trusting it, and shorten the rule in this file that it replaces.
 
-**When closing a non-trivial task, decide whether a durable finding came up and record it with
-`/learn`** (`.claude/skills/learn/SKILL.md`, which already carries the format and updates `INDEX.md`).
-
-A finding qualifies if it meets **all three**:
+**Only what no check can hold is written down**, with `/learn` (`.claude/skills/learn/SKILL.md`, which
+carries both paths, the format, and updates `INDEX.md`). A finding qualifies if it meets **all three**:
 
 1. **It isn't derivable** from the code, from `git log` or from this file.
 2. **It was costly to discover**: a wrong assumption, a misleading error, a tool that
@@ -333,23 +333,20 @@ A finding qualifies if it meets **all three**:
 
 Not recorded: what a file does, structure git already versions, a rule that's already
 here or in `docs/knowledge/`, or task state (that's `HANDOFF.md`). **Closing the cycle without
-writing anything is a valid outcome** — never invent an entry to have something to show.
+writing anything is the usual outcome**: never invent an entry to have something to show.
 
-Two automations sustain this (`.claude/settings.json` → `.claude/hooks/`):
-
-- `SessionStart` injects into the context the certainty protocol, the minimum verification bar and
-  the index of the findings already recorded.
-- `Stop` warns the user when there are changes in `src/` and nothing new in `.claude/knowledge/`.
-  It's only a `systemMessage`; it never blocks the turn.
+One automation sustains this (`.claude/settings.json` → `.claude/hooks/`): `SessionStart` puts in the
+context the certainty protocol, how to search the findings, this cycle and the minimum bar. It must stay
+well under 10,000 characters, where Claude Code cuts it without a word.
 
 ## Claude configuration in this repo
 
 | Path | What it is |
 |---|---|
-| `.claude/settings.json` | versioned: allowlist of verification/read-only commands, `deny` of `rm -rf`, and the cycle's two hooks |
+| `.claude/settings.json` | versioned: allowlist of verification/read-only commands, `deny` of `rm -rf`, and the `SessionStart` hook |
 | `.claude/settings.local.json` | personal preferences, not versioned |
-| `.claude/hooks/` | the scripts the hooks run (testable by hand: `echo '{}' \| ./.claude/hooks/<script>.sh`) |
-| `.claude/skills/` | `/add-ipc`, `/audit-page`, `/commit`, `/learn`, `/verify` (the pre-commit checks) |
+| `.claude/hooks/` | the script the hook runs (testable by hand: `echo '{}' \| ./.claude/hooks/<script>.sh`) |
+| `.claude/skills/` | `/add-ipc`, `/audit-page`, `/commit`, `/learn`, `/verify` (the pre-commit checks, plus one command and a map of every feature to drive the real app and bring back pictures; a change that moves a feature updates its file in `verify/features/`) |
 | `.claude/knowledge/` | atomic findings + `INDEX.md` |
 
 Destructive or outward-facing commands (`git commit`, `git push`, `npm install`,
@@ -451,11 +448,13 @@ npm run package:win|mac|linux  # build + electron-builder for that platform
   fire. See
   [`.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md`](.claude/knowledge/jsx-a11y-reads-one-element-so-every-delegated-keyboard-pattern-is-an-error.md),
   which also has the two traps of the directive's `-- reason` syntax.
-- **No `dangerouslySetInnerHTML`, ever.** To highlight matches, the primitive receives
-  **segments** (`{text, match}[]`), not a string with markup inside — so the unsafe version can't
-  even be written. The case that motivated it: FTS5's `snippet()` wraps the raw text
-  of the verse, which comes from a JSON the user imports, and the renderer has the generic IPC
-  bridge. See
+- **An effect synchronizes with something outside React** (the DOM, IPC, a timer, a media element), nothing
+  else. What depends on props or state is computed while rendering, reset with a `key`, or set in the handler that
+  caused it. `react-hooks/set-state-in-effect` fails on a new one. The ones from before 2026-12-29 are counted in
+  `eslint-suppressions.json`: replace them when you touch their file, then `npm run lint -- --prune-suppressions`.
+  A legitimate case is disabled on its line with the reason.
+- **No `dangerouslySetInnerHTML`, ever** (lint error). To highlight matches, the primitive receives
+  **segments** (`{text, match}[]`), not a string with markup inside. Why:
   [`.claude/knowledge/fts5-snippet-is-markup-wrapped-around-user-supplied-text.md`](.claude/knowledge/fts5-snippet-is-markup-wrapped-around-user-supplied-text.md).
 - **The unsaved order of service is mirrored to SQLite on its own (`program_draft`), and closing the
   window is decided by the control window, not by main.** `effects/draft-autosave.ts` writes the
