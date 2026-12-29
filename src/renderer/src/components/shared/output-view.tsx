@@ -149,15 +149,18 @@ function useMirroredMedia({
   // `releaseRef` so a changed callback never re-arms it mid-playback. The
   // player goes only after its last frame is taken (`releaseMedia`); a slide's
   // clip, which keeps no frame, lets go of it in the same commit too.
-  useLayoutEffect(
-    () => () => {
+  const releasedSrc = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    // StrictMode's extra cleanup (development) let go of an element that stays: its file goes back.
+    if (lastElementRef.current && releasedSrc.current !== null) lastElementRef.current.src = releasedSrc.current;
+    return () => {
       const element = lastElementRef.current;
       if (!element) return;
       releaseRef.current?.(element);
+      releasedSrc.current = element.getAttribute("src");
       releaseMedia(element);
-    },
-    [],
-  );
+    };
+  }, []);
 
   function attach(element: HTMLVideoElement | null) {
     elementRef.current = element;
@@ -186,8 +189,16 @@ function useMirroredMedia({
     const uncovered = wasCovered.current && !covered;
     wasCovered.current = covered;
     if (!element) return;
-    if (shouldPlay && !(uncovered && element.ended)) element.play().catch(() => undefined);
-    else element.pause();
+    if (!shouldPlay) return element.pause();
+    // Chromium pauses what ends, and moving it back does not play it: a slide's clip restarted from its row stayed on a
+    // still picture, the room's and every copy's, with the row saying it played.
+    const resume = () => {
+      if (element.paused && !element.ended) element.play().catch(() => undefined);
+    };
+    element.addEventListener("seeked", resume);
+    if (uncovered && element.ended) element.pause();
+    else element.play().catch(() => undefined);
+    return () => element.removeEventListener("seeked", resume);
   }, [shouldPlay, covered]);
 
   // Declarative, like `paused`: re-applied whenever the operator moves the
@@ -210,10 +221,17 @@ function useMirroredMedia({
   useEffect(() => {
     if (mode !== "monitor" || !status || status.epoch !== epoch) return;
     const element = elementRef.current;
-    if (!element || !canResync(element)) return;
-    if (Math.abs(element.currentTime - status.currentTimeSeconds) > MONITOR_DRIFT_THRESHOLD_SECONDS) {
-      element.currentTime = status.currentTimeSeconds;
-    }
+    if (!element) return;
+    const resync = () => {
+      if (Math.abs(element.currentTime - status.currentTimeSeconds) > MONITOR_DRIFT_THRESHOLD_SECONDS) {
+        element.currentTime = status.currentTimeSeconds;
+      }
+    };
+    if (canResync(element)) return resync();
+    // Paused, the projector sends no other report: this one waits for the seek in its way (two quick ones).
+    if (!status.paused) return;
+    element.addEventListener("seeked", resync, { once: true });
+    return () => element.removeEventListener("seeked", resync);
   }, [mode, status, epoch]);
 
   // The NDI window's copy keeps step with the projector's, whose sound NDI sends (`follow-projector.ts`).
@@ -682,15 +700,17 @@ function SongVideoLayer({
     if (covered) element.pause();
     else element.play().catch(() => undefined);
   }, [covered]);
-  // Captured on mount (the ref is detached before an unmount's cleanup runs).
-  // An engine background has no element, and another file always comes with
-  // another epoch, so another element: this one only ever plays one `src`.
+  // Captured as it mounts (the ref is detached before an unmount's cleanup runs).
+  // An engine background has no element, and gets one when it falls back to
+  // Chromium: same epoch, another url. Another file always comes with another
+  // epoch, so another element.
   useEffect(() => {
     const element = videoRef.current;
     return () => {
-      if (element) releaseMedia(element);
+      // Not one still on the page: StrictMode's extra cleanup (development).
+      if (element && !element.isConnected) releaseMedia(element);
     };
-  }, []);
+  }, [songVideo.url]);
   const fit = { objectFit: songVideo.fit } as const;
   return (
     <div className="absolute inset-0" data-song-video="">
@@ -1496,10 +1516,24 @@ export function OutputView({
   // new element for each video (its epoch), a plate put up again. Not a new
   // scene for a video: under BLACK/LOGO it is the same element, still broken,
   // and it never says so again (audit A18).
+  // A timer scene's own url is its background image, when it has one — the
+  // only file a generated scene can fail to load.
+  const sceneUrl =
+    output.kind === "slide"
+      ? (output.modelUrl ?? output.url)
+      : output.kind === "image"
+        ? output.url
+      : output.kind === "logo"
+        ? (output.url ?? output.backgroundUrl)
+      : output.kind === "timer"
+        ? output.backgroundUrl
+        : null;
   const sceneEpoch = output.transition.epoch;
-  useEffect(() => setFailedSceneUrl(null), [sceneEpoch]);
+  // Its url too, as for the video below: PREVIEW's epoch is always 0.
+  useEffect(() => setFailedSceneUrl(null), [sceneEpoch, sceneUrl]);
   const videoEpoch = output.videoUnderlay?.epoch;
-  useEffect(() => setFailedVideoUrl(null), [videoEpoch]);
+  // Its url too: PREVIEW reuses one element, at epoch 0, for every video.
+  useEffect(() => setFailedVideoUrl(null), [videoEpoch, output.videoUnderlay?.url]);
   const slideVideoEpoch = output.slideVideo?.epoch;
   useEffect(() => setFailedSlideVideoUrl(null), [slideVideoEpoch]);
   const songVideoEpoch = output.songVideo?.epoch;
@@ -1584,18 +1618,6 @@ export function OutputView({
   const videoUnderlayUrl = output.videoUnderlay?.url ?? null;
   const slideVideoUrl = output.slideVideo?.url ?? null;
   const songVideoUrl = output.songVideo?.url ?? null;
-  // A timer scene's own url is its background image, when it has one — the
-  // only file a generated scene can fail to load.
-  const sceneUrl =
-    output.kind === "slide"
-      ? (output.modelUrl ?? output.url)
-      : output.kind === "image"
-        ? output.url
-      : output.kind === "logo"
-        ? (output.url ?? output.backgroundUrl)
-      : output.kind === "timer"
-        ? output.backgroundUrl
-        : null;
   // `mode !== "live"` is belt-and-suspenders on top of the projector simply
   // not passing a label: whatever a future caller does, the congregation
   // never sees this.

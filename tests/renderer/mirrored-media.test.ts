@@ -8,7 +8,7 @@ import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { OutputView, type OutputViewMode } from "@renderer/components/shared/output-view";
-import { INSTANT_TRANSITION, type ProjectionOutput } from "@shared/types/projection";
+import { INSTANT_TRANSITION, type MediaStatus, type ProjectionOutput } from "@shared/types/projection";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,4 +74,58 @@ test("a slide's clip buffers like the full-screen video wherever it plays", () =
   expect(preloadOf(VIDEO, "preview")).toBe("metadata");
   expect(preloadOf(SLIDE_WITH_CLIP, "live")).toBe("auto");
   expect(preloadOf(SLIDE_WITH_CLIP, "monitor")).toBe("auto");
+});
+
+/** The mounted `<video>`, with the state jsdom does not have: `seeked` is dispatched by hand. */
+function playback(state: { paused: boolean; ended: boolean; seeking: boolean; currentTime: number }) {
+  const video = host.querySelector("video")!;
+  Object.defineProperty(video, "readyState", { value: 4 });
+  for (const key of ["paused", "ended", "seeking", "currentTime"] as const) {
+    Object.defineProperty(video, key, { get: () => state[key], set: (value: unknown) => Object.assign(state, { [key]: value }) });
+  }
+  video.play = () => {
+    state.paused = false;
+    return Promise.resolve();
+  };
+  video.pause = () => void (state.paused = true);
+  return { seeked: () => act(() => void video.dispatchEvent(new Event("seeked"))), state };
+}
+
+test("a slide's clip that ended plays on once it is restarted or moved back, as its row says", () => {
+  for (const mode of ["live", "monitor"] as const) {
+    preloadOf(SLIDE_WITH_CLIP, mode);
+    // Chromium pauses what ends; a seek alone does not play it again.
+    const { seeked, state } = playback({ paused: true, ended: true, seeking: false, currentTime: 10 });
+    Object.assign(state, { ended: false, currentTime: 0 });
+    seeked();
+    expect(state.paused, mode).toBe(false);
+  }
+});
+
+test("the operator's pause outlives a seek", () => {
+  const paused = { ...SLIDE_WITH_CLIP, slideVideo: { ...SLIDE_WITH_CLIP.slideVideo!, paused: true } };
+  preloadOf(paused, "live");
+  const { seeked, state } = playback({ paused: true, ended: false, seeking: false, currentTime: 0 });
+  seeked();
+  expect(state.paused).toBe(true);
+});
+
+test("two quick seeks on a paused video leave the LIVE monitor where the projector stopped", () => {
+  const show = (currentTimeSeconds: number) => {
+    const liveVideoStatus: MediaStatus = {
+      target: { kind: "video" }, epoch: 3, currentTimeSeconds, durationSeconds: 60, paused: true, ended: false,
+    };
+    const output = { ...VIDEO, videoUnderlay: { ...VIDEO.videoUnderlay!, paused: true } };
+    act(() => root.render(createElement(OutputView, { liveVideoStatus, mode: "monitor", output })));
+  };
+  show(0);
+  const { seeked, state } = playback({ paused: true, ended: false, seeking: false, currentTime: 0 });
+  show(5);
+  expect(state.currentTime).toBe(5);
+  // Still on its way there when the projector's last word arrives: paused, it says nothing more.
+  state.seeking = true;
+  show(10);
+  state.seeking = false;
+  seeked();
+  expect(state.currentTime).toBe(10);
 });

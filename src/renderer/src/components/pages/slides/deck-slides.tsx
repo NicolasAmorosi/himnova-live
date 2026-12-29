@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useT } from "@renderer/lib/i18n/i18n-provider";
 import {
   Badge,
@@ -59,14 +60,16 @@ function DeckPreviewTransport({ deck, title }: { deck: DeckDTO; title: string })
   const setVolume = usePreviewStore((s) => s.setVolume);
   const total = deck.slides.length;
   const soundtrackUrl = deck.soundtrack ? previewSoundtrackUrl(deck.soundtrack.url) : null;
-  const soundFailed = usePreviewEngineSound(soundtrackUrl) !== null;
+  const [musicFile, setMusicFile] = useState(0);
+  const soundFailed = usePreviewEngineSound(soundtrackUrl, musicFile) !== null;
   const duration = durationSeconds > 0 ? durationSeconds : (deck.soundtrack?.durationMs ?? 0) / 1000;
 
   /** A linked file keeps its url (`worship://linked-audio/<deck>`) whatever
    *  file it names, so PREVIEW's engine would go on playing the old one: it is
-   *  stopped, and the row starts over. */
+   *  stopped, and the row starts over, its error included. */
   function forgetPlayedMusic() {
     void api.preview.setVideo(null);
+    setMusicFile((file) => file + 1);
     const preview = usePreviewStore.getState();
     preview.setPlaying(false);
     preview.setPositionSeconds(0);

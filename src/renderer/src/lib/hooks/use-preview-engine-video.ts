@@ -27,6 +27,8 @@ function usePreviewEngine(url: string | null, paused: boolean, picture: boolean)
     return () => {
       attachPreviewEngine(null);
       void api.preview.setVideo(null);
+      // The failure was this session's: the same url played again is tried again.
+      setFailedUrl(null);
     };
   }, [url]);
 
@@ -70,15 +72,18 @@ export function usePreviewEngineVideo(output: ProjectionOutput | null): string |
  *  the PREVIEW row's own button sets; and no engine is started until that
  *  first play — a click through the library must not spin one up per item, the
  *  pattern `PreviewStore.playing` already warns about. Kept after a pause, so
- *  play resumes where it stopped. */
-export function usePreviewEngineSound(url: string | null): string | null {
+ *  play resumes where it stopped. `file` tells apart two files under one url (a
+ *  deck's linked music): another one starts unplayed, like another url. */
+export function usePreviewEngineSound(url: string | null, file = 0): string | null {
   const playing = usePreviewStore((s) => s.playing);
   const [startedFor, setStartedFor] = useState<string | null>(null);
   const [seenUrl, setSeenUrl] = useState(url);
+  const [seenFile, setSeenFile] = useState(file);
   // Adjusted while rendering: the first play has to reach main in this commit,
   // and another url — back to one played before included — starts unplayed.
-  if (url !== seenUrl) {
+  if (url !== seenUrl || file !== seenFile) {
     setSeenUrl(url);
+    setSeenFile(file);
     setStartedFor(null);
   } else if (playing && url !== null && startedFor !== url) setStartedFor(url);
   return usePreviewEngine(startedFor === url ? url : null, !playing, false);
