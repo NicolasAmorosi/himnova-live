@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { invoke } from "@renderer/lib/ipc";
 import type { MediaTarget } from "@shared/types/projection";
 
@@ -22,14 +22,22 @@ export function useMediaStatusReporter(
   trackId: string | null,
   epoch: number,
   singleSlot: "video" | "slideVideo" = "video",
+  /** A file the engine gives back mid-play mounts its `<video>` under the same epoch: without this nobody heard it. */
+  url?: string,
 ): void {
+  const lastEpoch = useRef<number | null>(null);
   useEffect(() => {
+    // The same play again: this element goes on with what another one, or the engine, was playing.
+    const takesOver = lastEpoch.current === epoch;
+    lastEpoch.current = epoch;
     const el = ref.current;
     if (!el) return;
 
     const target: MediaTarget = trackId === null ? { kind: singleSlot } : { kind: "audio", trackId };
 
     const report = () => {
+      // It reads 0:00 until its file opens, and every copy (NDI, the stage, the monitors) went back there with it.
+      if (takesOver && el.readyState === HTMLMediaElement.HAVE_NOTHING) return;
       void invoke("projection:reportMediaStatus", {
         target,
         epoch,
@@ -47,5 +55,5 @@ export function useMediaStatusReporter(
     return () => {
       for (const event of events) el.removeEventListener(event, report);
     };
-  }, [ref, trackId, epoch, singleSlot]);
+  }, [ref, trackId, epoch, singleSlot, url]);
 }

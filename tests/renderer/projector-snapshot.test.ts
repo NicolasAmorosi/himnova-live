@@ -3,7 +3,7 @@
  * answer. One flag served both the picture and the sound: a track that ended in those milliseconds threw the picture
  * away, and the projector stayed black until the next scene went live (2026-12-25).
  */
-import { act, createElement } from "react";
+import { act, createElement, StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { ProjectionApp } from "@renderer/projection/ProjectionApp";
@@ -79,4 +79,15 @@ test("a newer picture is not taken back by the answer, which still brings the so
   expect(picture(2)).not.toBeNull();
   expect(picture(1)).toBeNull();
   expect(sound()).not.toBeNull();
+});
+
+// In development StrictMode runs every effect's cleanup once with the element still there: it took the `src` away, React
+// never put the same one back, and the projector was silent.
+test("StrictMode's extra cleanup leaves the sound its file, and a track that ends still lets go of it", async () => {
+  await settle(() => root.render(createElement(StrictMode, null, createElement(ProjectionApp))));
+  await settle(() => answer());
+  const audio = sound()!;
+  expect(audio.getAttribute("src")).toBe(TRACK.url);
+  act(() => listeners.get("audio-tracks")!([]));
+  expect(audio.hasAttribute("src")).toBe(false);
 });

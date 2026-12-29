@@ -114,7 +114,8 @@ function AudioTrackElement({ registry, track }: AudioTrackElementProps) {
   useEffect(() => {
     const element = elementRef.current;
     return () => {
-      if (element) releaseMedia(element);
+      // Still in the page: StrictMode's extra cleanup (development), and nothing would give it its `src` back.
+      if (element && !element.isConnected) releaseMedia(element);
     };
   }, []);
 
@@ -303,8 +304,8 @@ export function ProjectionApp() {
 
   const fit = useProjectorFit();
 
-  useMediaStatusReporter(videoRef, null, output.videoUnderlay?.epoch ?? 0);
-  useMediaStatusReporter(slideVideoRef, null, output.slideVideo?.epoch ?? 0, "slideVideo");
+  useMediaStatusReporter(videoRef, null, output.videoUnderlay?.epoch ?? 0, "video", output.videoUnderlay?.url);
+  useMediaStatusReporter(slideVideoRef, null, output.slideVideo?.epoch ?? 0, "slideVideo", output.slideVideo?.url);
 
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-black">
