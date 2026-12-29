@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@renderer/lib/utils";
+import { isPointerFocused, restorePointerFocus } from "@renderer/lib/focus-modality";
 import { Dialog } from "@renderer/components/ui";
 import { getTopModalId, popModal, pushModal, subscribeModalStack } from "./modal-stack";
 import { ModalTitleIdContext } from "./modal-title-id";
@@ -103,7 +104,10 @@ export function Modal({ children, className, onOpenChange, open, size }: ModalPr
     // whole dialog — or, with unsaved edits, opened the discard prompt —
     // when the operator only meant to close a dropdown.
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !e.defaultPrevented && getTopModalId() === id) onOpenChange(false);
+      if (e.key !== "Escape" || e.defaultPrevented || getTopModalId() !== id) return;
+      // Used up: this dialog can be gone before the next listener of the same press, and the one under it closed too.
+      e.preventDefault();
+      onOpenChange(false);
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -112,6 +116,8 @@ export function Modal({ children, className, onOpenChange, open, size }: ModalPr
   useEffect(() => {
     if (!open) return;
     openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Clicked, it keeps no key once this closes, or → stopped moving what is live until the next click.
+    const clicked = isPointerFocused(openerRef.current);
     const dialog = dialogRef.current;
     // The dialog itself is the fallback (it carries tabIndex={-1}): a modal
     // with nothing focusable still has to take the focus off whatever is now
@@ -125,7 +131,8 @@ export function Modal({ children, className, onOpenChange, open, size }: ModalPr
       // declaration order — so the background is no longer `inert` by the
       // time this tries to focus into it. Without the restore, focus lands on
       // <body> and the next Tab starts over from the top of the document.
-      if (opener?.isConnected) opener.focus();
+      if (opener?.isConnected && clicked) restorePointerFocus(opener);
+      else if (opener?.isConnected) opener.focus();
       // Gone with what the dialog did («Descartar»): the dialog under it, so its keys still answer.
       else Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"]')).at(-1)?.focus();
     };

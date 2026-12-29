@@ -56,6 +56,12 @@ export function trackFocusModality(): () => void {
   };
 }
 
+/** Focus given back to what the mouse had focused: by code it would read as the keyboard's (a dialog that closes). */
+export function restorePointerFocus(target: HTMLElement): void {
+  pointerFocused = target;
+  target.focus();
+}
+
 export function isPointerFocused(target: EventTarget | null): boolean {
   return target !== null && target === pointerFocused;
 }
